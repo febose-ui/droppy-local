@@ -1,0 +1,2745 @@
+{
+  "config": "release",
+  "finished": "2026-12-12T14:18:05+00:00",
+  "generated": "2026-12-12T14:02:18+00:00",
+  "git": "fb8e2a396f14abeb75bba5b2d78f5092b06b6eda",
+  "load_average_end": [
+    3.62,
+    5.98,
+    6.75
+  ],
+  "load_average_start": [
+    7.95,
+    8.24,
+    7.98
+  ],
+  "repetitions_requested": 3,
+  "scope": "Fresh isolated offscreen app per repetition; no input devices, real preferences or real pasteboards. External CPU/wakeups are whole-process proc_pid_rusage counters. Internal wakeups are main-run-loop afterWaiting events. Timer inventory covers app-registered Timer/BackgroundTicker instances; direct display links are zero, while SwiftUI animation cost appears as timer batches, commit passes, wakeups and CPU.",
+  "seconds_per_state": 30,
+  "states": {
+    "basket": {
+      "median": {
+        "billed_energy_delta": 271990.0,
+        "billed_energy_delta_spread": [
+          39321.0,
+          1010082.0
+        ],
+        "busy_ms_max": 1.839,
+        "busy_ms_max_spread": [
+          1.247,
+          2.582
+        ],
+        "busy_ms_total": 39.036,
+        "busy_ms_total_spread": [
+          37.724,
+          100.514
+        ],
+        "busy_turns_per_s": 25.6451,
+        "busy_turns_per_s_spread": [
+          25.4755,
+          26.0693
+        ],
+        "commit_passes_per_s": 25.6784,
+        "commit_passes_per_s_spread": [
+          25.5087,
+          26.1026
+        ],
+        "cpu_percent_mean": 0.00703,
+        "cpu_percent_mean_spread": [
+          0.00648,
+          0.01687
+        ],
+        "cpu_percent_median": 0.00477,
+        "cpu_percent_median_spread": [
+          0.00375,
+          0.01562
+        ],
+        "cpu_time_s": 0.00211,
+        "cpu_time_s_spread": [
+          0.00195,
+          0.00507
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.068,
+        "duration_s_spread": [
+          30.064,
+          30.074
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 46.079,
+        "footprint_mib_first_spread": [
+          46.017,
+          46.079
+        ],
+        "footprint_mib_last": 46.11,
+        "footprint_mib_last_spread": [
+          46.032,
+          46.126
+        ],
+        "footprint_mib_max": 46.126,
+        "footprint_mib_max_spread": [
+          46.126,
+          46.126
+        ],
+        "footprint_mib_mean": 46.087,
+        "footprint_mib_mean_spread": [
+          46.045,
+          46.097
+        ],
+        "footprint_mib_min": 46.063,
+        "footprint_mib_min_spread": [
+          46.017,
+          46.079
+        ],
+        "interrupt_wakeups_per_s": 24.7921,
+        "interrupt_wakeups_per_s_median": 24.7689,
+        "interrupt_wakeups_per_s_median_spread": [
+          24.351,
+          24.8573
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          24.4185,
+          24.8953
+        ],
+        "interrupt_wakeups_total": 745.002,
+        "interrupt_wakeups_total_spread": [
+          733.995,
+          748.004
+        ],
+        "main_wakeups_per_s": 25.6784,
+        "main_wakeups_per_s_spread": [
+          25.5087,
+          26.1026
+        ],
+        "package_idle_wakeups_per_s": 2.2965,
+        "package_idle_wakeups_per_s_spread": [
+          1.8962,
+          9.5841
+        ],
+        "resident_mib_last": 119.719,
+        "resident_mib_last_spread": [
+          119.625,
+          119.875
+        ],
+        "resident_mib_mean": 119.672,
+        "resident_mib_mean_spread": [
+          119.625,
+          119.888
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 50.8578,
+        "source_batches_per_s_spread": [
+          50.6849,
+          51.3406
+        ],
+        "timer_batches_per_s": 50.8578,
+        "timer_batches_per_s_spread": [
+          50.6849,
+          51.3406
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-basket.csv",
+          "external": {
+            "billed_energy_delta": 271990,
+            "cpu_percent_mean": 0.00648,
+            "cpu_percent_median": 0.00375,
+            "cpu_time_s": 0.00195,
+            "duration_s": 30.046,
+            "expected_samples": 6,
+            "footprint_mib_first": 46.017,
+            "footprint_mib_last": 46.032,
+            "footprint_mib_max": 46.126,
+            "footprint_mib_mean": 46.045,
+            "footprint_mib_min": 46.017,
+            "interrupt_wakeups_per_s": 24.8953,
+            "interrupt_wakeups_per_s_median": 24.8573,
+            "interrupt_wakeups_total": 748.004,
+            "package_idle_wakeups_per_s": 2.2965,
+            "resident_mib_last": 119.625,
+            "resident_mib_mean": 119.625,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.839,
+            "busy_ms_total": 39.036,
+            "busy_turns_per_s": 25.6451,
+            "commit_passes_per_s": 25.6784,
+            "direct_display_links": 0.0,
+            "duration_s": 30.064,
+            "main_wakeups_per_s": 25.6784,
+            "source_batches_per_s": 50.8578,
+            "timer_batches_per_s": 50.8578,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-basket.csv",
+          "external": {
+            "billed_energy_delta": 1010082,
+            "cpu_percent_mean": 0.00703,
+            "cpu_percent_median": 0.00477,
+            "cpu_time_s": 0.00211,
+            "duration_s": 30.059,
+            "expected_samples": 6,
+            "footprint_mib_first": 46.079,
+            "footprint_mib_last": 46.126,
+            "footprint_mib_max": 46.126,
+            "footprint_mib_mean": 46.087,
+            "footprint_mib_min": 46.063,
+            "interrupt_wakeups_per_s": 24.4185,
+            "interrupt_wakeups_per_s_median": 24.351,
+            "interrupt_wakeups_total": 733.995,
+            "package_idle_wakeups_per_s": 1.8962,
+            "resident_mib_last": 119.719,
+            "resident_mib_mean": 119.672,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.247,
+            "busy_ms_total": 37.724,
+            "busy_turns_per_s": 26.0693,
+            "commit_passes_per_s": 26.1026,
+            "direct_display_links": 0.0,
+            "duration_s": 30.074,
+            "main_wakeups_per_s": 26.1026,
+            "source_batches_per_s": 51.3406,
+            "timer_batches_per_s": 51.3406,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-basket.csv",
+          "external": {
+            "billed_energy_delta": 39321,
+            "cpu_percent_mean": 0.01687,
+            "cpu_percent_median": 0.01562,
+            "cpu_time_s": 0.00507,
+            "duration_s": 30.05,
+            "expected_samples": 6,
+            "footprint_mib_first": 46.079,
+            "footprint_mib_last": 46.11,
+            "footprint_mib_max": 46.126,
+            "footprint_mib_mean": 46.097,
+            "footprint_mib_min": 46.079,
+            "interrupt_wakeups_per_s": 24.7921,
+            "interrupt_wakeups_per_s_median": 24.7689,
+            "interrupt_wakeups_total": 745.002,
+            "package_idle_wakeups_per_s": 9.5841,
+            "resident_mib_last": 119.875,
+            "resident_mib_mean": 119.888,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.582,
+            "busy_ms_total": 100.514,
+            "busy_turns_per_s": 25.4755,
+            "commit_passes_per_s": 25.5087,
+            "direct_display_links": 0.0,
+            "duration_s": 30.068,
+            "main_wakeups_per_s": 25.5087,
+            "source_batches_per_s": 50.6849,
+            "timer_batches_per_s": 50.6849,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "collapsed": {
+      "median": {
+        "billed_energy_delta": 790850.0,
+        "billed_energy_delta_spread": [
+          5522.0,
+          1010282.0
+        ],
+        "busy_ms_max": 1.15,
+        "busy_ms_max_spread": [
+          0.414,
+          3.953
+        ],
+        "busy_ms_total": 5.647,
+        "busy_ms_total_spread": [
+          1.408,
+          15.296
+        ],
+        "busy_turns_per_s": 1.0254,
+        "busy_turns_per_s_spread": [
+          0.5648,
+          1.1297
+        ],
+        "commit_passes_per_s": 1.0584,
+        "commit_passes_per_s_spread": [
+          0.5981,
+          1.1629
+        ],
+        "cpu_percent_mean": 0.00046,
+        "cpu_percent_mean_spread": [
+          0.00039,
+          0.00153
+        ],
+        "cpu_percent_median": 0.0004,
+        "cpu_percent_median_spread": [
+          0.00033,
+          0.00095
+        ],
+        "cpu_time_s": 0.00014,
+        "cpu_time_s_spread": [
+          0.00012,
+          0.00046
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.097,
+        "duration_s_spread": [
+          30.096,
+          30.233
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 28.407,
+        "footprint_mib_first_spread": [
+          28.329,
+          28.47
+        ],
+        "footprint_mib_last": 28.485,
+        "footprint_mib_last_spread": [
+          28.329,
+          28.532
+        ],
+        "footprint_mib_max": 28.532,
+        "footprint_mib_max_spread": [
+          28.376,
+          28.595
+        ],
+        "footprint_mib_mean": 28.49,
+        "footprint_mib_mean_spread": [
+          28.34,
+          28.503
+        ],
+        "footprint_mib_min": 28.407,
+        "footprint_mib_min_spread": [
+          28.329,
+          28.47
+        ],
+        "interrupt_wakeups_per_s": 1.1651,
+        "interrupt_wakeups_per_s_median": 1.0987,
+        "interrupt_wakeups_per_s_median_spread": [
+          0.9992,
+          1.0989
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.1319,
+          1.1981
+        ],
+        "interrupt_wakeups_total": 35.001,
+        "interrupt_wakeups_total_spread": [
+          33.999,
+          36.0
+        ],
+        "main_wakeups_per_s": 1.0584,
+        "main_wakeups_per_s_spread": [
+          0.5981,
+          1.1629
+        ],
+        "package_idle_wakeups_per_s": 0.0998,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.2996
+        ],
+        "resident_mib_last": 93.016,
+        "resident_mib_last_spread": [
+          92.922,
+          93.125
+        ],
+        "resident_mib_mean": 93.049,
+        "resident_mib_mean_spread": [
+          92.953,
+          93.104
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 1.3561,
+        "source_batches_per_s_spread": [
+          0.8306,
+          1.4287
+        ],
+        "timer_batches_per_s": 1.3561,
+        "timer_batches_per_s_spread": [
+          0.8306,
+          1.4287
+        ],
+        "timers_registered": 4.0,
+        "timers_registered_spread": [
+          4.0,
+          4.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 790850,
+            "cpu_percent_mean": 0.00046,
+            "cpu_percent_median": 0.0004,
+            "cpu_time_s": 0.00014,
+            "duration_s": 30.038,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.47,
+            "footprint_mib_last": 28.485,
+            "footprint_mib_max": 28.532,
+            "footprint_mib_mean": 28.49,
+            "footprint_mib_min": 28.47,
+            "interrupt_wakeups_per_s": 1.1319,
+            "interrupt_wakeups_per_s_median": 1.0987,
+            "interrupt_wakeups_total": 33.999,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 93.016,
+            "resident_mib_mean": 93.049,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.15,
+            "busy_ms_total": 5.647,
+            "busy_turns_per_s": 1.0254,
+            "commit_passes_per_s": 1.0584,
+            "direct_display_links": 0.0,
+            "duration_s": 30.233,
+            "main_wakeups_per_s": 1.0584,
+            "source_batches_per_s": 1.3561,
+            "timer_batches_per_s": 1.3561,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 5522,
+            "cpu_percent_mean": 0.00039,
+            "cpu_percent_median": 0.00033,
+            "cpu_time_s": 0.00012,
+            "duration_s": 30.048,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.329,
+            "footprint_mib_last": 28.329,
+            "footprint_mib_max": 28.376,
+            "footprint_mib_mean": 28.34,
+            "footprint_mib_min": 28.329,
+            "interrupt_wakeups_per_s": 1.1981,
+            "interrupt_wakeups_per_s_median": 1.0989,
+            "interrupt_wakeups_total": 36.0,
+            "package_idle_wakeups_per_s": 0.0998,
+            "resident_mib_last": 92.922,
+            "resident_mib_mean": 92.953,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.414,
+            "busy_ms_total": 1.408,
+            "busy_turns_per_s": 0.5648,
+            "commit_passes_per_s": 0.5981,
+            "direct_display_links": 0.0,
+            "duration_s": 30.097,
+            "main_wakeups_per_s": 0.5981,
+            "source_batches_per_s": 0.8306,
+            "timer_batches_per_s": 0.8306,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 1010282,
+            "cpu_percent_mean": 0.00153,
+            "cpu_percent_median": 0.00095,
+            "cpu_time_s": 0.00046,
+            "duration_s": 30.041,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.407,
+            "footprint_mib_last": 28.532,
+            "footprint_mib_max": 28.595,
+            "footprint_mib_mean": 28.503,
+            "footprint_mib_min": 28.407,
+            "interrupt_wakeups_per_s": 1.1651,
+            "interrupt_wakeups_per_s_median": 0.9992,
+            "interrupt_wakeups_total": 35.001,
+            "package_idle_wakeups_per_s": 0.2996,
+            "resident_mib_last": 93.125,
+            "resident_mib_mean": 93.104,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 3.953,
+            "busy_ms_total": 15.296,
+            "busy_turns_per_s": 1.1297,
+            "commit_passes_per_s": 1.1629,
+            "direct_display_links": 0.0,
+            "duration_s": 30.096,
+            "main_wakeups_per_s": 1.1629,
+            "source_batches_per_s": 1.4287,
+            "timer_batches_per_s": 1.4287,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-agents": {
+      "median": {
+        "billed_energy_delta": 19916860.0,
+        "billed_energy_delta_spread": [
+          19080189.0,
+          29302956.0
+        ],
+        "busy_ms_max": 3.822,
+        "busy_ms_max_spread": [
+          0.767,
+          4.262
+        ],
+        "busy_ms_total": 1453.858,
+        "busy_ms_total_spread": [
+          550.685,
+          2882.289
+        ],
+        "busy_turns_per_s": 86.9666,
+        "busy_turns_per_s_spread": [
+          86.9656,
+          87.0651
+        ],
+        "commit_passes_per_s": 86.9998,
+        "commit_passes_per_s_spread": [
+          86.9989,
+          87.0984
+        ],
+        "cpu_percent_mean": 0.1226,
+        "cpu_percent_mean_spread": [
+          0.0492,
+          0.24217
+        ],
+        "cpu_percent_median": 0.04848,
+        "cpu_percent_median_spread": [
+          0.0439,
+          0.27041
+        ],
+        "cpu_time_s": 0.03685,
+        "cpu_time_s_spread": [
+          0.01478,
+          0.07277
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.092,
+        "duration_s_spread": [
+          30.081,
+          30.104
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 38.235,
+        "footprint_mib_first_spread": [
+          38.079,
+          38.267
+        ],
+        "footprint_mib_last": 38.345,
+        "footprint_mib_last_spread": [
+          38.251,
+          38.36
+        ],
+        "footprint_mib_max": 38.345,
+        "footprint_mib_max_spread": [
+          38.251,
+          38.36
+        ],
+        "footprint_mib_mean": 38.303,
+        "footprint_mib_mean_spread": [
+          38.162,
+          38.306
+        ],
+        "footprint_mib_min": 38.235,
+        "footprint_mib_min_spread": [
+          38.079,
+          38.267
+        ],
+        "interrupt_wakeups_per_s": 84.0072,
+        "interrupt_wakeups_per_s_median": 83.8325,
+        "interrupt_wakeups_per_s_median_spread": [
+          83.3645,
+          84.3775
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          83.6341,
+          84.3927
+        ],
+        "interrupt_wakeups_total": 2525.005,
+        "interrupt_wakeups_total_spread": [
+          2513.039,
+          2536.002
+        ],
+        "main_wakeups_per_s": 86.9998,
+        "main_wakeups_per_s_spread": [
+          86.9989,
+          87.0984
+        ],
+        "package_idle_wakeups_per_s": 12.9088,
+        "package_idle_wakeups_per_s_spread": [
+          5.2579,
+          26.8232
+        ],
+        "resident_mib_last": 103.797,
+        "resident_mib_last_spread": [
+          103.766,
+          103.938
+        ],
+        "resident_mib_mean": 105.76,
+        "resident_mib_mean_spread": [
+          105.682,
+          105.883
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 224.7083,
+        "source_batches_per_s_spread": [
+          222.3003,
+          225.9869
+        ],
+        "timer_batches_per_s": 224.7083,
+        "timer_batches_per_s_spread": [
+          222.3003,
+          225.9869
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-agents.csv",
+          "external": {
+            "billed_energy_delta": 19916860,
+            "cpu_percent_mean": 0.24217,
+            "cpu_percent_median": 0.27041,
+            "cpu_time_s": 0.07277,
+            "duration_s": 30.048,
+            "expected_samples": 6,
+            "footprint_mib_first": 38.267,
+            "footprint_mib_last": 38.345,
+            "footprint_mib_max": 38.345,
+            "footprint_mib_mean": 38.306,
+            "footprint_mib_min": 38.267,
+            "interrupt_wakeups_per_s": 83.6341,
+            "interrupt_wakeups_per_s_median": 83.3645,
+            "interrupt_wakeups_total": 2513.039,
+            "package_idle_wakeups_per_s": 26.8232,
+            "resident_mib_last": 103.797,
+            "resident_mib_mean": 105.76,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 4.262,
+            "busy_ms_total": 2882.289,
+            "busy_turns_per_s": 87.0651,
+            "commit_passes_per_s": 87.0984,
+            "direct_display_links": 0.0,
+            "duration_s": 30.081,
+            "main_wakeups_per_s": 87.0984,
+            "source_batches_per_s": 222.3003,
+            "timer_batches_per_s": 222.3003,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-agents.csv",
+          "external": {
+            "billed_energy_delta": 19080189,
+            "cpu_percent_mean": 0.1226,
+            "cpu_percent_median": 0.0439,
+            "cpu_time_s": 0.03685,
+            "duration_s": 30.057,
+            "expected_samples": 6,
+            "footprint_mib_first": 38.079,
+            "footprint_mib_last": 38.251,
+            "footprint_mib_max": 38.251,
+            "footprint_mib_mean": 38.162,
+            "footprint_mib_min": 38.079,
+            "interrupt_wakeups_per_s": 84.0072,
+            "interrupt_wakeups_per_s_median": 83.8325,
+            "interrupt_wakeups_total": 2525.005,
+            "package_idle_wakeups_per_s": 12.9088,
+            "resident_mib_last": 103.766,
+            "resident_mib_mean": 105.682,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 3.822,
+            "busy_ms_total": 1453.858,
+            "busy_turns_per_s": 86.9666,
+            "commit_passes_per_s": 86.9998,
+            "direct_display_links": 0.0,
+            "duration_s": 30.104,
+            "main_wakeups_per_s": 86.9998,
+            "source_batches_per_s": 225.9869,
+            "timer_batches_per_s": 225.9869,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-agents.csv",
+          "external": {
+            "billed_energy_delta": 29302956,
+            "cpu_percent_mean": 0.0492,
+            "cpu_percent_median": 0.04848,
+            "cpu_time_s": 0.01478,
+            "duration_s": 30.05,
+            "expected_samples": 6,
+            "footprint_mib_first": 38.235,
+            "footprint_mib_last": 38.36,
+            "footprint_mib_max": 38.36,
+            "footprint_mib_mean": 38.303,
+            "footprint_mib_min": 38.235,
+            "interrupt_wakeups_per_s": 84.3927,
+            "interrupt_wakeups_per_s_median": 84.3775,
+            "interrupt_wakeups_total": 2536.002,
+            "package_idle_wakeups_per_s": 5.2579,
+            "resident_mib_last": 103.938,
+            "resident_mib_mean": 105.883,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.767,
+            "busy_ms_total": 550.685,
+            "busy_turns_per_s": 86.9656,
+            "commit_passes_per_s": 86.9989,
+            "direct_display_links": 0.0,
+            "duration_s": 30.092,
+            "main_wakeups_per_s": 86.9989,
+            "source_batches_per_s": 224.7083,
+            "timer_batches_per_s": 224.7083,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-clipboard": {
+      "median": {
+        "billed_energy_delta": 201207.0,
+        "billed_energy_delta_spread": [
+          41468.0,
+          7828871.0
+        ],
+        "busy_ms_max": 0.618,
+        "busy_ms_max_spread": [
+          0.421,
+          1.872
+        ],
+        "busy_ms_total": 34.805,
+        "busy_ms_total_spread": [
+          20.154,
+          88.514
+        ],
+        "busy_turns_per_s": 25.7129,
+        "busy_turns_per_s_spread": [
+          25.6135,
+          25.8211
+        ],
+        "commit_passes_per_s": 25.7462,
+        "commit_passes_per_s_spread": [
+          25.6468,
+          25.8543
+        ],
+        "cpu_percent_mean": 0.00731,
+        "cpu_percent_mean_spread": [
+          0.00396,
+          0.01461
+        ],
+        "cpu_percent_median": 0.00602,
+        "cpu_percent_median_spread": [
+          0.00396,
+          0.01456
+        ],
+        "cpu_time_s": 0.0022,
+        "cpu_time_s_spread": [
+          0.00119,
+          0.00439
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.092,
+        "duration_s_spread": [
+          30.063,
+          30.101
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 42.048,
+        "footprint_mib_first_spread": [
+          42.032,
+          42.079
+        ],
+        "footprint_mib_last": 42.095,
+        "footprint_mib_last_spread": [
+          42.079,
+          42.126
+        ],
+        "footprint_mib_max": 42.095,
+        "footprint_mib_max_spread": [
+          42.079,
+          42.126
+        ],
+        "footprint_mib_mean": 42.066,
+        "footprint_mib_mean_spread": [
+          42.053,
+          42.092
+        ],
+        "footprint_mib_min": 42.048,
+        "footprint_mib_min_spread": [
+          42.032,
+          42.079
+        ],
+        "interrupt_wakeups_per_s": 24.8501,
+        "interrupt_wakeups_per_s_median": 24.7628,
+        "interrupt_wakeups_per_s_median_spread": [
+          24.7503,
+          24.9538
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          24.7973,
+          24.9228
+        ],
+        "interrupt_wakeups_total": 746.993,
+        "interrupt_wakeups_total_spread": [
+          745.011,
+          749.004
+        ],
+        "main_wakeups_per_s": 25.7462,
+        "main_wakeups_per_s_spread": [
+          25.6468,
+          25.8543
+        ],
+        "package_idle_wakeups_per_s": 0.0998,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          4.5934
+        ],
+        "resident_mib_last": 113.484,
+        "resident_mib_last_spread": [
+          113.453,
+          113.781
+        ],
+        "resident_mib_mean": 113.461,
+        "resident_mib_mean_spread": [
+          113.417,
+          113.781
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 51.0267,
+        "source_batches_per_s_spread": [
+          50.8949,
+          51.1769
+        ],
+        "timer_batches_per_s": 51.0267,
+        "timer_batches_per_s_spread": [
+          50.8949,
+          51.1769
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-clipboard.csv",
+          "external": {
+            "billed_energy_delta": 7828871,
+            "cpu_percent_mean": 0.00731,
+            "cpu_percent_median": 0.00602,
+            "cpu_time_s": 0.0022,
+            "duration_s": 30.053,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.032,
+            "footprint_mib_last": 42.126,
+            "footprint_mib_max": 42.126,
+            "footprint_mib_mean": 42.066,
+            "footprint_mib_min": 42.032,
+            "interrupt_wakeups_per_s": 24.9228,
+            "interrupt_wakeups_per_s_median": 24.9538,
+            "interrupt_wakeups_total": 749.004,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 113.453,
+            "resident_mib_mean": 113.417,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.618,
+            "busy_ms_total": 34.805,
+            "busy_turns_per_s": 25.8211,
+            "commit_passes_per_s": 25.8543,
+            "direct_display_links": 0.0,
+            "duration_s": 30.092,
+            "main_wakeups_per_s": 25.8543,
+            "source_batches_per_s": 51.1769,
+            "timer_batches_per_s": 51.1769,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-clipboard.csv",
+          "external": {
+            "billed_energy_delta": 41468,
+            "cpu_percent_mean": 0.00396,
+            "cpu_percent_median": 0.00396,
+            "cpu_time_s": 0.00119,
+            "duration_s": 30.06,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.048,
+            "footprint_mib_last": 42.079,
+            "footprint_mib_max": 42.079,
+            "footprint_mib_mean": 42.053,
+            "footprint_mib_min": 42.048,
+            "interrupt_wakeups_per_s": 24.8501,
+            "interrupt_wakeups_per_s_median": 24.7503,
+            "interrupt_wakeups_total": 746.993,
+            "package_idle_wakeups_per_s": 0.0998,
+            "resident_mib_last": 113.484,
+            "resident_mib_mean": 113.461,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.421,
+            "busy_ms_total": 20.154,
+            "busy_turns_per_s": 25.6135,
+            "commit_passes_per_s": 25.6468,
+            "direct_display_links": 0.0,
+            "duration_s": 30.101,
+            "main_wakeups_per_s": 25.6468,
+            "source_batches_per_s": 50.8949,
+            "timer_batches_per_s": 50.8949,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-clipboard.csv",
+          "external": {
+            "billed_energy_delta": 201207,
+            "cpu_percent_mean": 0.01461,
+            "cpu_percent_median": 0.01456,
+            "cpu_time_s": 0.00439,
+            "duration_s": 30.044,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.079,
+            "footprint_mib_last": 42.095,
+            "footprint_mib_max": 42.095,
+            "footprint_mib_mean": 42.092,
+            "footprint_mib_min": 42.079,
+            "interrupt_wakeups_per_s": 24.7973,
+            "interrupt_wakeups_per_s_median": 24.7628,
+            "interrupt_wakeups_total": 745.011,
+            "package_idle_wakeups_per_s": 4.5934,
+            "resident_mib_last": 113.781,
+            "resident_mib_mean": 113.781,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.872,
+            "busy_ms_total": 88.514,
+            "busy_turns_per_s": 25.7129,
+            "commit_passes_per_s": 25.7462,
+            "direct_display_links": 0.0,
+            "duration_s": 30.063,
+            "main_wakeups_per_s": 25.7462,
+            "source_batches_per_s": 51.0267,
+            "timer_batches_per_s": 51.0267,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-files": {
+      "median": {
+        "billed_energy_delta": 29965.0,
+        "billed_energy_delta_spread": [
+          18253.0,
+          320764.0
+        ],
+        "busy_ms_max": 1.728,
+        "busy_ms_max_spread": [
+          0.646,
+          1.8
+        ],
+        "busy_ms_total": 67.902,
+        "busy_ms_total_spread": [
+          37.453,
+          93.271
+        ],
+        "busy_turns_per_s": 25.3828,
+        "busy_turns_per_s_spread": [
+          25.3754,
+          25.3918
+        ],
+        "commit_passes_per_s": 25.416,
+        "commit_passes_per_s_spread": [
+          25.4086,
+          25.4251
+        ],
+        "cpu_percent_mean": 0.01214,
+        "cpu_percent_mean_spread": [
+          0.00744,
+          0.01572
+        ],
+        "cpu_percent_median": 0.01217,
+        "cpu_percent_median_spread": [
+          0.00649,
+          0.01516
+        ],
+        "cpu_time_s": 0.00365,
+        "cpu_time_s_spread": [
+          0.00224,
+          0.00472
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.06,
+        "duration_s_spread": [
+          30.049,
+          30.069
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 41.626,
+        "footprint_mib_first_spread": [
+          41.579,
+          41.626
+        ],
+        "footprint_mib_last": 41.595,
+        "footprint_mib_last_spread": [
+          41.563,
+          41.657
+        ],
+        "footprint_mib_max": 41.626,
+        "footprint_mib_max_spread": [
+          41.595,
+          41.657
+        ],
+        "footprint_mib_mean": 41.61,
+        "footprint_mib_mean_spread": [
+          41.584,
+          41.652
+        ],
+        "footprint_mib_min": 41.579,
+        "footprint_mib_min_spread": [
+          41.563,
+          41.626
+        ],
+        "interrupt_wakeups_per_s": 24.701,
+        "interrupt_wakeups_per_s_median": 24.6636,
+        "interrupt_wakeups_per_s_median_spread": [
+          24.1719,
+          24.9495
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          24.1579,
+          24.8917
+        ],
+        "interrupt_wakeups_total": 741.994,
+        "interrupt_wakeups_total_spread": [
+          725.994,
+          747.996
+        ],
+        "main_wakeups_per_s": 25.416,
+        "main_wakeups_per_s_spread": [
+          25.4086,
+          25.4251
+        ],
+        "package_idle_wakeups_per_s": 7.3571,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          7.9861
+        ],
+        "resident_mib_last": 112.703,
+        "resident_mib_last_spread": [
+          112.688,
+          113.062
+        ],
+        "resident_mib_mean": 112.709,
+        "resident_mib_mean_spread": [
+          112.688,
+          113.057
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 50.6172,
+        "source_batches_per_s_spread": [
+          50.5992,
+          50.6177
+        ],
+        "timer_batches_per_s": 50.6172,
+        "timer_batches_per_s_spread": [
+          50.5992,
+          50.6177
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-files.csv",
+          "external": {
+            "billed_energy_delta": 320764,
+            "cpu_percent_mean": 0.00744,
+            "cpu_percent_median": 0.00649,
+            "cpu_time_s": 0.00224,
+            "duration_s": 30.05,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.579,
+            "footprint_mib_last": 41.595,
+            "footprint_mib_max": 41.595,
+            "footprint_mib_mean": 41.584,
+            "footprint_mib_min": 41.579,
+            "interrupt_wakeups_per_s": 24.8917,
+            "interrupt_wakeups_per_s_median": 24.9495,
+            "interrupt_wakeups_total": 747.996,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 112.703,
+            "resident_mib_mean": 112.709,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.646,
+            "busy_ms_total": 37.453,
+            "busy_turns_per_s": 25.3828,
+            "commit_passes_per_s": 25.416,
+            "direct_display_links": 0.0,
+            "duration_s": 30.06,
+            "main_wakeups_per_s": 25.416,
+            "source_batches_per_s": 50.5992,
+            "timer_batches_per_s": 50.5992,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-files.csv",
+          "external": {
+            "billed_energy_delta": 29965,
+            "cpu_percent_mean": 0.01214,
+            "cpu_percent_median": 0.01217,
+            "cpu_time_s": 0.00365,
+            "duration_s": 30.039,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.626,
+            "footprint_mib_last": 41.563,
+            "footprint_mib_max": 41.626,
+            "footprint_mib_mean": 41.61,
+            "footprint_mib_min": 41.563,
+            "interrupt_wakeups_per_s": 24.701,
+            "interrupt_wakeups_per_s_median": 24.6636,
+            "interrupt_wakeups_total": 741.994,
+            "package_idle_wakeups_per_s": 7.3571,
+            "resident_mib_last": 112.688,
+            "resident_mib_mean": 112.688,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.728,
+            "busy_ms_total": 67.902,
+            "busy_turns_per_s": 25.3918,
+            "commit_passes_per_s": 25.4251,
+            "direct_display_links": 0.0,
+            "duration_s": 30.049,
+            "main_wakeups_per_s": 25.4251,
+            "source_batches_per_s": 50.6172,
+            "timer_batches_per_s": 50.6172,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-files.csv",
+          "external": {
+            "billed_energy_delta": 18253,
+            "cpu_percent_mean": 0.01572,
+            "cpu_percent_median": 0.01516,
+            "cpu_time_s": 0.00472,
+            "duration_s": 30.052,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.626,
+            "footprint_mib_last": 41.657,
+            "footprint_mib_max": 41.657,
+            "footprint_mib_mean": 41.652,
+            "footprint_mib_min": 41.626,
+            "interrupt_wakeups_per_s": 24.1579,
+            "interrupt_wakeups_per_s_median": 24.1719,
+            "interrupt_wakeups_total": 725.994,
+            "package_idle_wakeups_per_s": 7.9861,
+            "resident_mib_last": 113.062,
+            "resident_mib_mean": 113.057,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.8,
+            "busy_ms_total": 93.271,
+            "busy_turns_per_s": 25.3754,
+            "commit_passes_per_s": 25.4086,
+            "direct_display_links": 0.0,
+            "duration_s": 30.069,
+            "main_wakeups_per_s": 25.4086,
+            "source_batches_per_s": 50.6177,
+            "timer_batches_per_s": 50.6177,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-homework": {
+      "median": {
+        "billed_energy_delta": 344004.0,
+        "billed_energy_delta_spread": [
+          255615.0,
+          1757658.0
+        ],
+        "busy_ms_max": 1.317,
+        "busy_ms_max_spread": [
+          0.599,
+          2.084
+        ],
+        "busy_ms_total": 37.324,
+        "busy_ms_total_spread": [
+          27.184,
+          97.828
+        ],
+        "busy_turns_per_s": 25.5157,
+        "busy_turns_per_s_spread": [
+          25.3571,
+          25.6799
+        ],
+        "commit_passes_per_s": 25.549,
+        "commit_passes_per_s_spread": [
+          25.3903,
+          25.7132
+        ],
+        "cpu_percent_mean": 0.00709,
+        "cpu_percent_mean_spread": [
+          0.00492,
+          0.01544
+        ],
+        "cpu_percent_median": 0.00645,
+        "cpu_percent_median_spread": [
+          0.00465,
+          0.01516
+        ],
+        "cpu_time_s": 0.00213,
+        "cpu_time_s_spread": [
+          0.00148,
+          0.00464
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.062,
+        "duration_s_spread": [
+          30.06,
+          30.09
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 40.688,
+        "footprint_mib_first_spread": [
+          40.61,
+          40.813
+        ],
+        "footprint_mib_last": 40.642,
+        "footprint_mib_last_spread": [
+          40.61,
+          40.829
+        ],
+        "footprint_mib_max": 40.688,
+        "footprint_mib_max_spread": [
+          40.642,
+          40.829
+        ],
+        "footprint_mib_mean": 40.642,
+        "footprint_mib_mean_spread": [
+          40.615,
+          40.824
+        ],
+        "footprint_mib_min": 40.626,
+        "footprint_mib_min_spread": [
+          40.61,
+          40.813
+        ],
+        "interrupt_wakeups_per_s": 24.83,
+        "interrupt_wakeups_per_s_median": 24.7908,
+        "interrupt_wakeups_per_s_median_spread": [
+          24.7536,
+          24.9586
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          24.6988,
+          24.9589
+        ],
+        "interrupt_wakeups_total": 745.993,
+        "interrupt_wakeups_total_spread": [
+          742.001,
+          749.99
+        ],
+        "main_wakeups_per_s": 25.549,
+        "main_wakeups_per_s_spread": [
+          25.3903,
+          25.7132
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          12.0489
+        ],
+        "resident_mib_last": 110.562,
+        "resident_mib_last_spread": [
+          110.438,
+          110.672
+        ],
+        "resident_mib_mean": 110.557,
+        "resident_mib_mean_spread": [
+          110.443,
+          110.661
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 50.7653,
+        "source_batches_per_s_spread": [
+          50.6145,
+          50.9607
+        ],
+        "timer_batches_per_s": 50.7653,
+        "timer_batches_per_s_spread": [
+          50.6145,
+          50.9607
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-homework.csv",
+          "external": {
+            "billed_energy_delta": 344004,
+            "cpu_percent_mean": 0.00709,
+            "cpu_percent_median": 0.00645,
+            "cpu_time_s": 0.00213,
+            "duration_s": 30.042,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.61,
+            "footprint_mib_last": 40.61,
+            "footprint_mib_max": 40.642,
+            "footprint_mib_mean": 40.615,
+            "footprint_mib_min": 40.61,
+            "interrupt_wakeups_per_s": 24.6988,
+            "interrupt_wakeups_per_s_median": 24.7536,
+            "interrupt_wakeups_total": 742.001,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 110.438,
+            "resident_mib_mean": 110.443,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.599,
+            "busy_ms_total": 37.324,
+            "busy_turns_per_s": 25.3571,
+            "commit_passes_per_s": 25.3903,
+            "direct_display_links": 0.0,
+            "duration_s": 30.09,
+            "main_wakeups_per_s": 25.3903,
+            "source_batches_per_s": 50.6145,
+            "timer_batches_per_s": 50.6145,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-homework.csv",
+          "external": {
+            "billed_energy_delta": 1757658,
+            "cpu_percent_mean": 0.01544,
+            "cpu_percent_median": 0.01516,
+            "cpu_time_s": 0.00464,
+            "duration_s": 30.044,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.813,
+            "footprint_mib_last": 40.829,
+            "footprint_mib_max": 40.829,
+            "footprint_mib_mean": 40.824,
+            "footprint_mib_min": 40.813,
+            "interrupt_wakeups_per_s": 24.83,
+            "interrupt_wakeups_per_s_median": 24.7908,
+            "interrupt_wakeups_total": 745.993,
+            "package_idle_wakeups_per_s": 12.0489,
+            "resident_mib_last": 110.562,
+            "resident_mib_mean": 110.557,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.084,
+            "busy_ms_total": 97.828,
+            "busy_turns_per_s": 25.6799,
+            "commit_passes_per_s": 25.7132,
+            "direct_display_links": 0.0,
+            "duration_s": 30.062,
+            "main_wakeups_per_s": 25.7132,
+            "source_batches_per_s": 50.9607,
+            "timer_batches_per_s": 50.9607,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-homework.csv",
+          "external": {
+            "billed_energy_delta": 255615,
+            "cpu_percent_mean": 0.00492,
+            "cpu_percent_median": 0.00465,
+            "cpu_time_s": 0.00148,
+            "duration_s": 30.049,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.688,
+            "footprint_mib_last": 40.642,
+            "footprint_mib_max": 40.688,
+            "footprint_mib_mean": 40.642,
+            "footprint_mib_min": 40.626,
+            "interrupt_wakeups_per_s": 24.9589,
+            "interrupt_wakeups_per_s_median": 24.9586,
+            "interrupt_wakeups_total": 749.99,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 110.672,
+            "resident_mib_mean": 110.661,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.317,
+            "busy_ms_total": 27.184,
+            "busy_turns_per_s": 25.5157,
+            "commit_passes_per_s": 25.549,
+            "direct_display_links": 0.0,
+            "duration_s": 30.06,
+            "main_wakeups_per_s": 25.549,
+            "source_batches_per_s": 50.7653,
+            "timer_batches_per_s": 50.7653,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-notes": {
+      "median": {
+        "billed_energy_delta": 563184.0,
+        "billed_energy_delta_spread": [
+          160815.0,
+          11147227.0
+        ],
+        "busy_ms_max": 0.539,
+        "busy_ms_max_spread": [
+          0.531,
+          1.235
+        ],
+        "busy_ms_total": 34.109,
+        "busy_ms_total_spread": [
+          25.822,
+          37.91
+        ],
+        "busy_turns_per_s": 25.5498,
+        "busy_turns_per_s_spread": [
+          25.5149,
+          25.9742
+        ],
+        "commit_passes_per_s": 25.583,
+        "commit_passes_per_s_spread": [
+          25.5481,
+          26.0075
+        ],
+        "cpu_percent_mean": 0.00651,
+        "cpu_percent_mean_spread": [
+          0.00517,
+          0.00738
+        ],
+        "cpu_percent_median": 0.00553,
+        "cpu_percent_median_spread": [
+          0.00451,
+          0.00613
+        ],
+        "cpu_time_s": 0.00196,
+        "cpu_time_s_spread": [
+          0.00155,
+          0.00222
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.098,
+        "duration_s_spread": [
+          30.068,
+          30.1
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 41.501,
+        "footprint_mib_first_spread": [
+          41.485,
+          41.595
+        ],
+        "footprint_mib_last": 41.548,
+        "footprint_mib_last_spread": [
+          41.517,
+          41.657
+        ],
+        "footprint_mib_max": 41.548,
+        "footprint_mib_max_spread": [
+          41.517,
+          41.657
+        ],
+        "footprint_mib_mean": 41.504,
+        "footprint_mib_mean_spread": [
+          41.498,
+          41.605
+        ],
+        "footprint_mib_min": 41.501,
+        "footprint_mib_min_spread": [
+          41.485,
+          41.595
+        ],
+        "interrupt_wakeups_per_s": 24.8889,
+        "interrupt_wakeups_per_s_median": 24.8635,
+        "interrupt_wakeups_per_s_median_spread": [
+          24.7613,
+          24.9498
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          24.7601,
+          25.0247
+        ],
+        "interrupt_wakeups_total": 748.01,
+        "interrupt_wakeups_total_spread": [
+          743.992,
+          751.993
+        ],
+        "main_wakeups_per_s": 25.583,
+        "main_wakeups_per_s_spread": [
+          25.5481,
+          26.0075
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          3.6605
+        ],
+        "resident_mib_last": 112.391,
+        "resident_mib_last_spread": [
+          112.359,
+          112.594
+        ],
+        "resident_mib_mean": 112.33,
+        "resident_mib_mean_spread": [
+          112.307,
+          112.565
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 50.8005,
+        "source_batches_per_s_spread": [
+          50.7972,
+          51.2833
+        ],
+        "timer_batches_per_s": 50.8005,
+        "timer_batches_per_s_spread": [
+          50.7972,
+          51.2833
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-notes.csv",
+          "external": {
+            "billed_energy_delta": 11147227,
+            "cpu_percent_mean": 0.00738,
+            "cpu_percent_median": 0.00613,
+            "cpu_time_s": 0.00222,
+            "duration_s": 30.048,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.485,
+            "footprint_mib_last": 41.548,
+            "footprint_mib_max": 41.548,
+            "footprint_mib_mean": 41.498,
+            "footprint_mib_min": 41.485,
+            "interrupt_wakeups_per_s": 24.7601,
+            "interrupt_wakeups_per_s_median": 24.7613,
+            "interrupt_wakeups_total": 743.992,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 112.359,
+            "resident_mib_mean": 112.307,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.539,
+            "busy_ms_total": 34.109,
+            "busy_turns_per_s": 25.5498,
+            "commit_passes_per_s": 25.583,
+            "direct_display_links": 0.0,
+            "duration_s": 30.098,
+            "main_wakeups_per_s": 25.583,
+            "source_batches_per_s": 50.8005,
+            "timer_batches_per_s": 50.8005,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-notes.csv",
+          "external": {
+            "billed_energy_delta": 563184,
+            "cpu_percent_mean": 0.00651,
+            "cpu_percent_median": 0.00553,
+            "cpu_time_s": 0.00196,
+            "duration_s": 30.05,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.595,
+            "footprint_mib_last": 41.657,
+            "footprint_mib_max": 41.657,
+            "footprint_mib_mean": 41.605,
+            "footprint_mib_min": 41.595,
+            "interrupt_wakeups_per_s": 25.0247,
+            "interrupt_wakeups_per_s_median": 24.8635,
+            "interrupt_wakeups_total": 751.993,
+            "package_idle_wakeups_per_s": 3.6605,
+            "resident_mib_last": 112.391,
+            "resident_mib_mean": 112.33,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.235,
+            "busy_ms_total": 37.91,
+            "busy_turns_per_s": 25.9742,
+            "commit_passes_per_s": 26.0075,
+            "direct_display_links": 0.0,
+            "duration_s": 30.068,
+            "main_wakeups_per_s": 26.0075,
+            "source_batches_per_s": 51.2833,
+            "timer_batches_per_s": 51.2833,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-notes.csv",
+          "external": {
+            "billed_energy_delta": 160815,
+            "cpu_percent_mean": 0.00517,
+            "cpu_percent_median": 0.00451,
+            "cpu_time_s": 0.00155,
+            "duration_s": 30.054,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.501,
+            "footprint_mib_last": 41.517,
+            "footprint_mib_max": 41.517,
+            "footprint_mib_mean": 41.504,
+            "footprint_mib_min": 41.501,
+            "interrupt_wakeups_per_s": 24.8889,
+            "interrupt_wakeups_per_s_median": 24.9498,
+            "interrupt_wakeups_total": 748.01,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 112.594,
+            "resident_mib_mean": 112.565,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.531,
+            "busy_ms_total": 25.822,
+            "busy_turns_per_s": 25.5149,
+            "commit_passes_per_s": 25.5481,
+            "direct_display_links": 0.0,
+            "duration_s": 30.1,
+            "main_wakeups_per_s": 25.5481,
+            "source_batches_per_s": 50.7972,
+            "timer_batches_per_s": 50.7972,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-shelf": {
+      "median": {
+        "billed_energy_delta": 395740.0,
+        "billed_energy_delta_spread": [
+          26915.0,
+          1006894.0
+        ],
+        "busy_ms_max": 2.493,
+        "busy_ms_max_spread": [
+          2.427,
+          2.545
+        ],
+        "busy_ms_total": 94.472,
+        "busy_ms_total_spread": [
+          69.16,
+          95.766
+        ],
+        "busy_turns_per_s": 25.5101,
+        "busy_turns_per_s_spread": [
+          25.5088,
+          25.5822
+        ],
+        "commit_passes_per_s": 25.5433,
+        "commit_passes_per_s_spread": [
+          25.5421,
+          25.6155
+        ],
+        "cpu_percent_mean": 0.01565,
+        "cpu_percent_mean_spread": [
+          0.0117,
+          0.01573
+        ],
+        "cpu_percent_median": 0.01517,
+        "cpu_percent_median_spread": [
+          0.01336,
+          0.01517
+        ],
+        "cpu_time_s": 0.0047,
+        "cpu_time_s_spread": [
+          0.00352,
+          0.00473
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.068,
+        "duration_s_spread": [
+          30.067,
+          30.099
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 45.407,
+        "footprint_mib_first_spread": [
+          45.36,
+          45.454
+        ],
+        "footprint_mib_last": 45.407,
+        "footprint_mib_last_spread": [
+          45.345,
+          45.47
+        ],
+        "footprint_mib_max": 45.407,
+        "footprint_mib_max_spread": [
+          45.376,
+          45.485
+        ],
+        "footprint_mib_mean": 45.407,
+        "footprint_mib_mean_spread": [
+          45.35,
+          45.477
+        ],
+        "footprint_mib_min": 45.407,
+        "footprint_mib_min_spread": [
+          45.329,
+          45.454
+        ],
+        "interrupt_wakeups_per_s": 24.6267,
+        "interrupt_wakeups_per_s_median": 24.5502,
+        "interrupt_wakeups_per_s_median_spread": [
+          24.4506,
+          24.7489
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          24.3864,
+          24.6563
+        ],
+        "interrupt_wakeups_total": 740.006,
+        "interrupt_wakeups_total_spread": [
+          733.006,
+          740.996
+        ],
+        "main_wakeups_per_s": 25.5433,
+        "main_wakeups_per_s_spread": [
+          25.5421,
+          25.6155
+        ],
+        "package_idle_wakeups_per_s": 6.9876,
+        "package_idle_wakeups_per_s_spread": [
+          4.1256,
+          7.7208
+        ],
+        "resident_mib_last": 118.484,
+        "resident_mib_last_spread": [
+          118.391,
+          118.766
+        ],
+        "resident_mib_mean": 118.484,
+        "resident_mib_mean_spread": [
+          118.396,
+          118.799
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 50.7541,
+        "source_batches_per_s_spread": [
+          50.7516,
+          50.8655
+        ],
+        "timer_batches_per_s": 50.7541,
+        "timer_batches_per_s_spread": [
+          50.7516,
+          50.8655
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-shelf.csv",
+          "external": {
+            "billed_energy_delta": 26915,
+            "cpu_percent_mean": 0.01565,
+            "cpu_percent_median": 0.01517,
+            "cpu_time_s": 0.0047,
+            "duration_s": 30.053,
+            "expected_samples": 6,
+            "footprint_mib_first": 45.36,
+            "footprint_mib_last": 45.345,
+            "footprint_mib_max": 45.376,
+            "footprint_mib_mean": 45.35,
+            "footprint_mib_min": 45.329,
+            "interrupt_wakeups_per_s": 24.6563,
+            "interrupt_wakeups_per_s_median": 24.7489,
+            "interrupt_wakeups_total": 740.996,
+            "package_idle_wakeups_per_s": 6.9876,
+            "resident_mib_last": 118.391,
+            "resident_mib_mean": 118.396,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.545,
+            "busy_ms_total": 94.472,
+            "busy_turns_per_s": 25.5088,
+            "commit_passes_per_s": 25.5421,
+            "direct_display_links": 0.0,
+            "duration_s": 30.068,
+            "main_wakeups_per_s": 25.5421,
+            "source_batches_per_s": 50.7516,
+            "timer_batches_per_s": 50.7516,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-shelf.csv",
+          "external": {
+            "billed_energy_delta": 395740,
+            "cpu_percent_mean": 0.0117,
+            "cpu_percent_median": 0.01336,
+            "cpu_time_s": 0.00352,
+            "duration_s": 30.058,
+            "expected_samples": 6,
+            "footprint_mib_first": 45.407,
+            "footprint_mib_last": 45.407,
+            "footprint_mib_max": 45.407,
+            "footprint_mib_mean": 45.407,
+            "footprint_mib_min": 45.407,
+            "interrupt_wakeups_per_s": 24.3864,
+            "interrupt_wakeups_per_s_median": 24.4506,
+            "interrupt_wakeups_total": 733.006,
+            "package_idle_wakeups_per_s": 4.1256,
+            "resident_mib_last": 118.484,
+            "resident_mib_mean": 118.484,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.427,
+            "busy_ms_total": 69.16,
+            "busy_turns_per_s": 25.5822,
+            "commit_passes_per_s": 25.6155,
+            "direct_display_links": 0.0,
+            "duration_s": 30.099,
+            "main_wakeups_per_s": 25.6155,
+            "source_batches_per_s": 50.8655,
+            "timer_batches_per_s": 50.8655,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-shelf.csv",
+          "external": {
+            "billed_energy_delta": 1006894,
+            "cpu_percent_mean": 0.01573,
+            "cpu_percent_median": 0.01517,
+            "cpu_time_s": 0.00473,
+            "duration_s": 30.049,
+            "expected_samples": 6,
+            "footprint_mib_first": 45.454,
+            "footprint_mib_last": 45.47,
+            "footprint_mib_max": 45.485,
+            "footprint_mib_mean": 45.477,
+            "footprint_mib_min": 45.454,
+            "interrupt_wakeups_per_s": 24.6267,
+            "interrupt_wakeups_per_s_median": 24.5502,
+            "interrupt_wakeups_total": 740.006,
+            "package_idle_wakeups_per_s": 7.7208,
+            "resident_mib_last": 118.766,
+            "resident_mib_mean": 118.799,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.493,
+            "busy_ms_total": 95.766,
+            "busy_turns_per_s": 25.5101,
+            "commit_passes_per_s": 25.5433,
+            "direct_display_links": 0.0,
+            "duration_s": 30.067,
+            "main_wakeups_per_s": 25.5433,
+            "source_batches_per_s": 50.7541,
+            "timer_batches_per_s": 50.7541,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-today": {
+      "median": {
+        "billed_energy_delta": 123377.0,
+        "billed_energy_delta_spread": [
+          59341.0,
+          486043.0
+        ],
+        "busy_ms_max": 2.804,
+        "busy_ms_max_spread": [
+          1.649,
+          5.237
+        ],
+        "busy_ms_total": 47.174,
+        "busy_ms_total_spread": [
+          29.445,
+          116.679
+        ],
+        "busy_turns_per_s": 25.5326,
+        "busy_turns_per_s_spread": [
+          25.4655,
+          26.1704
+        ],
+        "commit_passes_per_s": 25.5659,
+        "commit_passes_per_s_spread": [
+          25.4988,
+          26.2037
+        ],
+        "cpu_percent_mean": 0.00833,
+        "cpu_percent_mean_spread": [
+          0.00529,
+          0.01794
+        ],
+        "cpu_percent_median": 0.00735,
+        "cpu_percent_median_spread": [
+          0.00479,
+          0.01679
+        ],
+        "cpu_time_s": 0.0025,
+        "cpu_time_s_spread": [
+          0.00159,
+          0.00539
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.079,
+        "duration_s_spread": [
+          30.072,
+          30.08
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 40.188,
+        "footprint_mib_first_spread": [
+          40.095,
+          40.204
+        ],
+        "footprint_mib_last": 40.22,
+        "footprint_mib_last_spread": [
+          40.048,
+          40.267
+        ],
+        "footprint_mib_max": 40.22,
+        "footprint_mib_max_spread": [
+          40.157,
+          40.267
+        ],
+        "footprint_mib_mean": 40.204,
+        "footprint_mib_mean_spread": [
+          40.121,
+          40.215
+        ],
+        "footprint_mib_min": 40.188,
+        "footprint_mib_min_spread": [
+          40.048,
+          40.204
+        ],
+        "interrupt_wakeups_per_s": 24.8029,
+        "interrupt_wakeups_per_s_median": 24.7959,
+        "interrupt_wakeups_per_s_median_spread": [
+          24.5505,
+          24.8825
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          24.4504,
+          24.8137
+        ],
+        "interrupt_wakeups_total": 745.004,
+        "interrupt_wakeups_total_spread": [
+          735.004,
+          745.007
+        ],
+        "main_wakeups_per_s": 25.5659,
+        "main_wakeups_per_s_spread": [
+          25.4988,
+          26.2037
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          12.2752
+        ],
+        "resident_mib_last": 108.641,
+        "resident_mib_last_spread": [
+          108.453,
+          108.766
+        ],
+        "resident_mib_mean": 108.589,
+        "resident_mib_mean_spread": [
+          108.44,
+          108.75
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 51.032,
+        "source_batches_per_s_spread": [
+          50.9311,
+          51.709
+        ],
+        "timer_batches_per_s": 51.032,
+        "timer_batches_per_s_spread": [
+          50.9311,
+          51.709
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-today.csv",
+          "external": {
+            "billed_energy_delta": 486043,
+            "cpu_percent_mean": 0.00833,
+            "cpu_percent_median": 0.00735,
+            "cpu_time_s": 0.0025,
+            "duration_s": 30.024,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.095,
+            "footprint_mib_last": 40.048,
+            "footprint_mib_max": 40.157,
+            "footprint_mib_mean": 40.121,
+            "footprint_mib_min": 40.048,
+            "interrupt_wakeups_per_s": 24.8137,
+            "interrupt_wakeups_per_s_median": 24.8825,
+            "interrupt_wakeups_total": 745.007,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 108.453,
+            "resident_mib_mean": 108.44,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.804,
+            "busy_ms_total": 47.174,
+            "busy_turns_per_s": 26.1704,
+            "commit_passes_per_s": 26.2037,
+            "direct_display_links": 0.0,
+            "duration_s": 30.072,
+            "main_wakeups_per_s": 26.2037,
+            "source_batches_per_s": 51.709,
+            "timer_batches_per_s": 51.709,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-today.csv",
+          "external": {
+            "billed_energy_delta": 59341,
+            "cpu_percent_mean": 0.01794,
+            "cpu_percent_median": 0.01679,
+            "cpu_time_s": 0.00539,
+            "duration_s": 30.061,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.204,
+            "footprint_mib_last": 40.267,
+            "footprint_mib_max": 40.267,
+            "footprint_mib_mean": 40.215,
+            "footprint_mib_min": 40.204,
+            "interrupt_wakeups_per_s": 24.4504,
+            "interrupt_wakeups_per_s_median": 24.5505,
+            "interrupt_wakeups_total": 735.004,
+            "package_idle_wakeups_per_s": 12.2752,
+            "resident_mib_last": 108.641,
+            "resident_mib_mean": 108.589,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 5.237,
+            "busy_ms_total": 116.679,
+            "busy_turns_per_s": 25.4655,
+            "commit_passes_per_s": 25.4988,
+            "direct_display_links": 0.0,
+            "duration_s": 30.08,
+            "main_wakeups_per_s": 25.4988,
+            "source_batches_per_s": 50.9311,
+            "timer_batches_per_s": 50.9311,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-today.csv",
+          "external": {
+            "billed_energy_delta": 123377,
+            "cpu_percent_mean": 0.00529,
+            "cpu_percent_median": 0.00479,
+            "cpu_time_s": 0.00159,
+            "duration_s": 30.037,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.188,
+            "footprint_mib_last": 40.22,
+            "footprint_mib_max": 40.22,
+            "footprint_mib_mean": 40.204,
+            "footprint_mib_min": 40.188,
+            "interrupt_wakeups_per_s": 24.8029,
+            "interrupt_wakeups_per_s_median": 24.7959,
+            "interrupt_wakeups_total": 745.004,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 108.766,
+            "resident_mib_mean": 108.75,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.649,
+            "busy_ms_total": 29.445,
+            "busy_turns_per_s": 25.5326,
+            "commit_passes_per_s": 25.5659,
+            "direct_display_links": 0.0,
+            "duration_s": 30.079,
+            "main_wakeups_per_s": 25.5659,
+            "source_batches_per_s": 51.032,
+            "timer_batches_per_s": 51.032,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-usage": {
+      "median": {
+        "billed_energy_delta": 25669905.0,
+        "billed_energy_delta_spread": [
+          13720356.0,
+          30397562.0
+        ],
+        "busy_ms_max": 0.981,
+        "busy_ms_max_spread": [
+          0.701,
+          3.538
+        ],
+        "busy_ms_total": 667.726,
+        "busy_ms_total_spread": [
+          564.893,
+          2418.586
+        ],
+        "busy_turns_per_s": 85.8631,
+        "busy_turns_per_s_spread": [
+          85.7148,
+          86.3343
+        ],
+        "commit_passes_per_s": 85.8963,
+        "commit_passes_per_s_spread": [
+          85.748,
+          86.3676
+        ],
+        "cpu_percent_mean": 0.05864,
+        "cpu_percent_mean_spread": [
+          0.05002,
+          0.20752
+        ],
+        "cpu_percent_median": 0.05967,
+        "cpu_percent_median_spread": [
+          0.04981,
+          0.21149
+        ],
+        "cpu_time_s": 0.01762,
+        "cpu_time_s_spread": [
+          0.01503,
+          0.06234
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.083,
+        "duration_s_spread": [
+          30.058,
+          30.088
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 40.47,
+        "footprint_mib_first_spread": [
+          40.391,
+          40.47
+        ],
+        "footprint_mib_last": 40.282,
+        "footprint_mib_last_spread": [
+          40.267,
+          40.345
+        ],
+        "footprint_mib_max": 40.47,
+        "footprint_mib_max_spread": [
+          40.391,
+          40.47
+        ],
+        "footprint_mib_mean": 40.358,
+        "footprint_mib_mean_spread": [
+          40.337,
+          40.384
+        ],
+        "footprint_mib_min": 40.282,
+        "footprint_mib_min_spread": [
+          40.267,
+          40.345
+        ],
+        "interrupt_wakeups_per_s": 83.9547,
+        "interrupt_wakeups_per_s_median": 83.9968,
+        "interrupt_wakeups_per_s_median_spread": [
+          83.8862,
+          84.4003
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          83.7833,
+          84.2592
+        ],
+        "interrupt_wakeups_total": 2522.0,
+        "interrupt_wakeups_total_spread": [
+          2517.018,
+          2531.989
+        ],
+        "main_wakeups_per_s": 85.8963,
+        "main_wakeups_per_s_spread": [
+          85.748,
+          86.3676
+        ],
+        "package_idle_wakeups_per_s": 0.1664,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          39.7114
+        ],
+        "resident_mib_last": 107.875,
+        "resident_mib_last_spread": [
+          107.594,
+          107.984
+        ],
+        "resident_mib_mean": 107.925,
+        "resident_mib_mean_spread": [
+          107.771,
+          108.031
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 223.3836,
+        "source_batches_per_s_spread": [
+          221.9146,
+          223.7706
+        ],
+        "timer_batches_per_s": 223.3836,
+        "timer_batches_per_s_spread": [
+          221.9146,
+          223.7706
+        ],
+        "timers_registered": 3.0,
+        "timers_registered_spread": [
+          3.0,
+          3.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep1-page-usage.csv",
+          "external": {
+            "billed_energy_delta": 25669905,
+            "cpu_percent_mean": 0.05864,
+            "cpu_percent_median": 0.05967,
+            "cpu_time_s": 0.01762,
+            "duration_s": 30.05,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.47,
+            "footprint_mib_last": 40.267,
+            "footprint_mib_max": 40.47,
+            "footprint_mib_mean": 40.384,
+            "footprint_mib_min": 40.267,
+            "interrupt_wakeups_per_s": 84.2592,
+            "interrupt_wakeups_per_s_median": 84.4003,
+            "interrupt_wakeups_total": 2531.989,
+            "package_idle_wakeups_per_s": 0.1664,
+            "resident_mib_last": 107.594,
+            "resident_mib_mean": 107.771,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.981,
+            "busy_ms_total": 667.726,
+            "busy_turns_per_s": 86.3343,
+            "commit_passes_per_s": 86.3676,
+            "direct_display_links": 0.0,
+            "duration_s": 30.058,
+            "main_wakeups_per_s": 86.3676,
+            "source_batches_per_s": 223.7706,
+            "timer_batches_per_s": 223.7706,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep2-page-usage.csv",
+          "external": {
+            "billed_energy_delta": 13720356,
+            "cpu_percent_mean": 0.20752,
+            "cpu_percent_median": 0.21149,
+            "cpu_time_s": 0.06234,
+            "duration_s": 30.042,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.391,
+            "footprint_mib_last": 40.345,
+            "footprint_mib_max": 40.391,
+            "footprint_mib_mean": 40.358,
+            "footprint_mib_min": 40.345,
+            "interrupt_wakeups_per_s": 83.7833,
+            "interrupt_wakeups_per_s_median": 83.8862,
+            "interrupt_wakeups_total": 2517.018,
+            "package_idle_wakeups_per_s": 39.7114,
+            "resident_mib_last": 107.875,
+            "resident_mib_mean": 107.925,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 3.538,
+            "busy_ms_total": 2418.586,
+            "busy_turns_per_s": 85.7148,
+            "commit_passes_per_s": 85.748,
+            "direct_display_links": 0.0,
+            "duration_s": 30.088,
+            "main_wakeups_per_s": 85.748,
+            "source_batches_per_s": 221.9146,
+            "timer_batches_per_s": 221.9146,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-pjmixpsi/idle-rep3-page-usage.csv",
+          "external": {
+            "billed_energy_delta": 30397562,
+            "cpu_percent_mean": 0.05002,
+            "cpu_percent_median": 0.04981,
+            "cpu_time_s": 0.01503,
+            "duration_s": 30.04,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.47,
+            "footprint_mib_last": 40.282,
+            "footprint_mib_max": 40.47,
+            "footprint_mib_mean": 40.337,
+            "footprint_mib_min": 40.282,
+            "interrupt_wakeups_per_s": 83.9547,
+            "interrupt_wakeups_per_s_median": 83.9968,
+            "interrupt_wakeups_total": 2522.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 107.984,
+            "resident_mib_mean": 108.031,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.701,
+            "busy_ms_total": 564.893,
+            "busy_turns_per_s": 85.8631,
+            "commit_passes_per_s": 85.8963,
+            "direct_display_links": 0.0,
+            "duration_s": 30.083,
+            "main_wakeups_per_s": 85.8963,
+            "source_batches_per_s": 223.3836,
+            "timer_batches_per_s": 223.3836,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 3.0
+          },
+          "repetition": 3
+        }
+      ]
+    }
+  },
+  "workdir": "/tmp/swarm-perf-energy-runtime-pjmixpsi"
+}
