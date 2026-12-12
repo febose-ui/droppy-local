@@ -10,7 +10,8 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
 
     // MARK: - Populated AX Label Audit (Island, Modals, Utility Surfaces)
 
-    func testPopulatedIslandPagesAndModalsExposeAccessibilityLabels() async {
+    func testPopulatedIslandPagesAndModalsExposeAccessibilityLabels() async throws {
+        try AccessibilityAuditEnvironment.skipIfScreenLocked()
         _ = NSApplication.shared
         let env = Harness()
         env.seedPopulatedState()
@@ -130,7 +131,8 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
     /// Every Settings pane, not just the island pages: a pane that ships an
     /// unlabeled icon button is a VoiceOver dead end even though the window's
     /// key loop is fine.
-    func testSettingsPanesExposeAccessibilityLabels() async {
+    func testSettingsPanesExposeAccessibilityLabels() async throws {
+        try AccessibilityAuditEnvironment.skipIfScreenLocked()
         _ = NSApplication.shared
         let env = Harness()
         defer { env.restore() }

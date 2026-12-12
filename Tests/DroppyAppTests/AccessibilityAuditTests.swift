@@ -24,6 +24,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// SwiftUI tree is itself unstable. One continuous audit keeps the harness
     /// from turning that implementation detail into a flaky test.
     func testEverySurfaceExposesLabelsForEveryControl() async throws {
+        try AccessibilityAuditEnvironment.skipIfScreenLocked()
         defer { Self.releaseHost() }
         let fixture = Fixture()
         var failures: [String] = []
