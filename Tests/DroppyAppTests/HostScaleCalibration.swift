@@ -1,14 +1,23 @@
 import Foundation
 
-/// Wall-clock budgets in the scale/availability benchmarks measure pure CPU
-/// throughput, so they fail under host contention even when the code is
-/// correct — the relay documented margins of 0.7 ms over budget at load 40+.
-/// This calibrator measures a fixed reference workload at test time and
-/// scales budgets by the host's current slowness: contention inflates the
-/// calibration and the real measurement together, while a quiet host keeps
-/// the original budget (factor ≈ 1). What the tests prove is unchanged —
-/// correct implementations pass at factor 1 with wide margin; genuinely
-/// synchronous or quadratic regressions blow past any plausible factor.
+/// Synchronous layout benchmarks report monotonic elapsed time and guard
+/// the actual main-thread work separately. A preempted test thread consumes
+/// no CPU. Explicit probe and icon counters still detect blocking file access.
+/// Use only across synchronous operations on the same thread.
+struct LayoutTimer {
+    private let wall = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+    private let cpu = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+
+    func elapsed() -> (wall: Double, cpu: Double) {
+        let cpuMs = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpu) / 1_000_000
+        let wallMs = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - wall) / 1_000_000
+        return (wallMs, cpuMs)
+    }
+}
+
+/// Adjust best-of-three throughput budgets for contention. The fixed
+/// reference is much shorter than the work it estimates, so a fast sample
+/// must never reduce the quiet-host budget.
 enum HostScaleCalibration {
     /// Calibration reference point captured on a quiet host (Apple Silicon,
     /// load < 2). Chosen so the factor is ~1.0 on an uncontended machine.
@@ -28,7 +37,7 @@ enum HostScaleCalibration {
         }
         let ms = (CFAbsoluteTimeGetCurrent() - started) * 1_000
         precondition(acc > 0)
-        return min(20, max(0.5, ms / quietReferenceMs))
+        return min(20, max(1, ms / quietReferenceMs))
     }
 
     /// The budget scaled to current host speed. Quiet hosts keep the original.

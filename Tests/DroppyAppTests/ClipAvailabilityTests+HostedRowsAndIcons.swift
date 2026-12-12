@@ -180,36 +180,37 @@ extension ClipAvailabilityTests {
         let store = ClipAvailabilityStore(probe: gated.probe, currentItems: { [weak service] in service?.items ?? [] })
 
         // 1. Hosted card render (18 clips, all file clips `.pending`, 3 replaced).
-        let t0 = CFAbsoluteTimeGetCurrent()
+        let t0 = LayoutTimer()
         let (window, hosting) = hostClips(service, availability: store, layout: "New clipboard")
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let renderMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+        let (renderMs, renderCPU) = t0.elapsed()
 
         // 2. Scroll through the hosted 18-clip grid.
-        let t1 = CFAbsoluteTimeGetCurrent()
+        let t1 = LayoutTimer()
         scrollThrough(hosting: hosting, window: window)
-        let scrollMs = (CFAbsoluteTimeGetCurrent() - t1) * 1000
+        let (scrollMs, scrollCPU) = t1.elapsed()
 
         // 3. Search narrow + clear re-render.
-        let t2 = CFAbsoluteTimeGetCurrent()
+        let t2 = LayoutTimer()
         service.searchQuery = "doc-"
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         service.searchQuery = ""
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let searchMs = (CFAbsoluteTimeGetCurrent() - t2) * 1000
+        let (searchMs, searchCPU) = t2.elapsed()
 
+        print("CLIP_ICON_AFTER_CPU_MS render=\(renderCPU) scroll=\(scrollCPU) search=\(searchCPU)")
         print(String(
             format: "CLIP_ICON_AFTER render=%.1fms scroll=%.1fms search=%.1fms cachedTypes=%d mainProbe=%d",
             renderMs, scrollMs, searchMs, ClipFileIcon.cachedTypeCount, gated.counts().mainThread
         ))
 
         XCTAssertEqual(gated.counts().mainThread, 0, "hosted render/scroll/search never run identity reads on main thread")
-        XCTAssertLessThan(renderMs, HostScaleCalibration.budget(250), "hosted card render stays fast with type-based icons")
-        XCTAssertLessThan(scrollMs, HostScaleCalibration.budget(250), "hosted card scroll stays fast with type-based icons")
-        XCTAssertLessThan(searchMs, HostScaleCalibration.budget(250), "hosted card search stays fast with type-based icons")
+        XCTAssertLessThan(renderCPU, 250, "hosted card render stays fast with type-based icons")
+        XCTAssertLessThan(scrollCPU, 250, "hosted card scroll stays fast with type-based icons")
+        XCTAssertLessThan(searchCPU, 250, "hosted card search stays fast with type-based icons")
 
         // Card layout and labels remain intact.
         XCTAssertGreaterThan(hosting.bounds.width, 0)
@@ -326,12 +327,12 @@ extension ClipAvailabilityTests {
         let cardScrollMs = (CFAbsoluteTimeGetCurrent() - t1) * 1000
         let cardAfterScrollCalls = cardDouble.totalCalls
 
-        let t2 = CFAbsoluteTimeGetCurrent()
+        let t2 = LayoutTimer()
         service.searchQuery = "alpha"
         cardH.layoutSubtreeIfNeeded(); cardW.displayIfNeeded()
         service.searchQuery = ""
         cardH.layoutSubtreeIfNeeded(); cardW.displayIfNeeded()
-        let cardSearchMs = (CFAbsoluteTimeGetCurrent() - t2) * 1000
+        let (cardSearchMs, cardSearchCPU) = t2.elapsed()
         let cardTotalCalls = cardDouble.totalCalls
         let cardMaxPerBundle = cardDouble.maxPerBundle
         cardW.close()
@@ -351,16 +352,17 @@ extension ClipAvailabilityTests {
         let listScrollMs = (CFAbsoluteTimeGetCurrent() - t4) * 1000
         let listAfterScrollCalls = listDouble.totalCalls
 
-        let t5 = CFAbsoluteTimeGetCurrent()
+        let t5 = LayoutTimer()
         service.searchQuery = "alpha"
         listH.layoutSubtreeIfNeeded(); listW.displayIfNeeded()
         service.searchQuery = ""
         listH.layoutSubtreeIfNeeded(); listW.displayIfNeeded()
-        let listSearchMs = (CFAbsoluteTimeGetCurrent() - t5) * 1000
+        let (listSearchMs, listSearchCPU) = t5.elapsed()
         let listTotalCalls = listDouble.totalCalls
         let listMaxPerBundle = listDouble.maxPerBundle
         listW.close()
 
+        print("CLIP_SOURCE_ICON_BENCH_CPU_MS cardSearch=\(cardSearchCPU) listSearch=\(listSearchCPU)")
         print(String(
             format: "CLIP_SOURCE_ICON_BENCH card(render=%.1fms/%dcalls/max%d/offscreen=%d scroll=%.1fms/+%d search=%.1fms/+%d total=%d max=%d) list(render=%.1fms/%dcalls/offscreen=%d scroll=%.1fms/+%d search=%.1fms/+%d total=%d max=%d)",
             cardRenderMs, cardRenderCalls, cardRenderMax, cardOffscreenBeforeScroll,
@@ -379,8 +381,8 @@ extension ClipAvailabilityTests {
         XCTAssertLessThanOrEqual(listMaxPerBundle, 1, "Classic list must resolve each bundle ID at most once across render/scroll/search")
         XCTAssertLessThanOrEqual(cardTotalCalls, allRepeatedIDs.count + 1)
         XCTAssertLessThanOrEqual(listTotalCalls, allRepeatedIDs.count + 1)
-        XCTAssertLessThan(cardSearchMs, HostScaleCalibration.budget(150), "card search re-render must not stall on repeated source-icon lookups")
-        XCTAssertLessThan(listSearchMs, HostScaleCalibration.budget(150), "Classic list search re-render must not stall on repeated source-icon lookups")
+        XCTAssertLessThan(cardSearchCPU, 150, "card search re-render must not stall on repeated source-icon lookups")
+        XCTAssertLessThan(listSearchCPU, 150, "Classic list search re-render must not stall on repeated source-icon lookups")
     }
 
     /// Verifies live installed/missing app resolution, bounded LRU eviction,

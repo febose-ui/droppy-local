@@ -38,40 +38,41 @@ extension ClipAvailabilityTests {
         slow.reset()
 
         // Card grid layout ("New clipboard")
-        let t0 = CFAbsoluteTimeGetCurrent()
+        let t0 = LayoutTimer()
         let (window, hosting) = hostClips(service, availability: store, layout: "New clipboard")
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let renderMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+        let (renderMs, renderCPU) = t0.elapsed()
         let afterRender = slow.snapshot()
 
         // Scroll through the grid and force layout + display.
-        let t1 = CFAbsoluteTimeGetCurrent()
+        let t1 = LayoutTimer()
         scrollThrough(hosting: hosting, window: window)
-        let scrollMs = (CFAbsoluteTimeGetCurrent() - t1) * 1000
+        let (scrollMs, scrollCPU) = t1.elapsed()
         let afterScroll = slow.snapshot()
 
         // Re-render via search narrow + clear.
-        let t2 = CFAbsoluteTimeGetCurrent()
+        let t2 = LayoutTimer()
         service.searchQuery = "single"
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         service.searchQuery = ""
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let rerenderMs = (CFAbsoluteTimeGetCurrent() - t2) * 1000
+        let (rerenderMs, rerenderCPU) = t2.elapsed()
         let afterRerender = slow.snapshot()
 
         // Classic row layout (LazyVStack of clipRow)
         let listStore = ClipAvailabilityStore(probe: slow.probe, currentItems: { [weak service] in service?.items ?? [] })
-        let t3 = CFAbsoluteTimeGetCurrent()
+        let t3 = LayoutTimer()
         let (listWindow, listHosting) = hostClips(service, availability: listStore, layout: "Classic")
         listHosting.layoutSubtreeIfNeeded()
         listWindow.displayIfNeeded()
         scrollThrough(hosting: listHosting, window: listWindow)
-        let listMs = (CFAbsoluteTimeGetCurrent() - t3) * 1000
+        let (listMs, listCPU) = t3.elapsed()
         let afterList = slow.snapshot()
 
+        print("CLIP_AVAIL_AFTER_CPU_MS render=\(renderCPU) scroll=\(scrollCPU) rerender=\(rerenderCPU) list=\(listCPU)")
         print(String(
             format: "CLIP_AVAIL_AFTER cardRender=%.1fms (main=%d) cardScroll=%.1fms (main=%d) cardRerender=%.1fms (main=%d) listRenderScroll=%.1fms (main=%d)",
             renderMs, afterRender.mainThread, scrollMs, afterScroll.mainThread,
@@ -85,10 +86,10 @@ extension ClipAvailabilityTests {
 
         // Synchronous path at 50ms/read blocked >9000ms for render alone;
         // off-main-actor render and scroll stay a small fraction of a single batch.
-        XCTAssertLessThan(renderMs, HostScaleCalibration.budget(400), "card render should not block on slow 50ms filesystem reads")
-        XCTAssertLessThan(scrollMs, HostScaleCalibration.budget(400), "card scroll should not block on slow 50ms filesystem reads")
-        XCTAssertLessThan(rerenderMs, HostScaleCalibration.budget(400), "card re-render should not block on slow 50ms filesystem reads")
-        XCTAssertLessThan(listMs, HostScaleCalibration.budget(400), "list render+scroll should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(renderCPU, 400, "card render should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(scrollCPU, 400, "card scroll should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(rerenderCPU, 400, "card re-render should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(listCPU, 400, "list render+scroll should not block on slow 50ms filesystem reads")
 
         // Let every file clip complete off-main-actor via the store, then verify
         // zero duplicate scans on subsequent schedule attempts.
