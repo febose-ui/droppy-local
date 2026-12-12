@@ -64,7 +64,7 @@ final class MCPStdioTransport: @unchecked Sendable {
                     Task.detached(priority: .utility) {
                         var reply = await handler(request)
                         reply.append(0x0A)
-                        writeQueue.async {
+                        writeQueue.async { [reply] in
                             do {
                                 try MCPStdioTransport.writeAll(reply, to: output)
                                 lock.lock(); defer { lock.unlock() }

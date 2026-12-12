@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 /// Pure interpretation of public ownership signals (CGWindowList owners plus
 /// their bundle identifiers). A known recorder's window is a hint that a
@@ -54,7 +55,11 @@ enum ScreenRecordingReader {
 
     /// Set only while this app owns a CGDisplayStream it started. It never
     /// starts one today, so the rail offers no Stop control it cannot honour.
-    static var ownsPubliclyStoppableStream = false
+    private static let ownsStreamLock = OSAllocatedUnfairLock(initialState: false)
+    static var ownsPubliclyStoppableStream: Bool {
+        get { ownsStreamLock.withLock { $0 } }
+        set { ownsStreamLock.withLock { $0 = newValue } }
+    }
 
     static func currentRecorders() -> [ScreenRecordingDetector.Recorder] {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)

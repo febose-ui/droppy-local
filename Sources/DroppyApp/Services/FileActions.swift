@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import ImageIO
+import os
 import UniformTypeIdentifiers
 import Vision
 
@@ -248,25 +249,20 @@ enum DropLoads {
     /// arrive would reshuffle a multi-file drop.
     static func urls(
         count: Int,
-        start: (Int, @escaping (URL?) -> Void) -> Void,
+        start: (Int, @escaping @Sendable (URL?) -> Void) -> Void,
         completion: @escaping @MainActor ([URL]) -> Void
     ) {
         let group = DispatchGroup()
-        let lock = NSLock()
-        nonisolated(unsafe) var slots = [URL?](repeating: nil, count: count)
+        let slots = OSAllocatedUnfairLock(initialState: [URL?](repeating: nil, count: count))
         for index in 0..<count {
             group.enter()
             start(index) { url in
-                lock.lock()
-                slots[index] = url
-                lock.unlock()
+                slots.withLock { $0[index] = url }
                 group.leave()
             }
         }
         group.notify(queue: .main) {
-            lock.lock()
-            let ordered = slots.compactMap { $0 }
-            lock.unlock()
+            let ordered = slots.withLock { $0.compactMap { $0 } }
             onMain { completion(ordered) }
         }
     }

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftUI
 
 /// Runtime resolver for `Resources/Localizable.xcstrings`.
@@ -13,14 +14,16 @@ import SwiftUI
 /// The picker writes both the app's own key and `AppleLanguages` in the Droppy
 /// defaults domain, then bumps `revision`; window roots carry
 /// `.id(L10n.shared.revision)` so the visible surface re-renders immediately.
-final class L10n: ObservableObject {
+final class L10n: ObservableObject, @unchecked Sendable {
+    // Invariant: `revision` is read by SwiftUI and mutated only through `onMain`;
+    // the static locale override is separately protected by `overrideLocaleLock`.
     static let shared = L10n()
 
     /// Bumped on every language switch; window roots re-render on `.id`.
     @Published private(set) var revision = 0
 
     /// key → locale → translated value, parsed once from the shipped catalog.
-    private(set) static var catalog: [String: [String: String]] = loadCatalog()
+    static let catalog: [String: [String: String]] = loadCatalog()
 
     /// The locale the app is rendering with right now: the in-app choice,
     /// then the app's saved language list, then the system's preferred list.
@@ -39,9 +42,10 @@ final class L10n: ObservableObject {
         return "en"
     }
 
+    private static let overrideLocaleLock = OSAllocatedUnfairLock(initialState: normalize(UserDefaults.droppy.string(forKey: SettingsKey.language)))
+
     /// Explicit in-app override (`"pt-PT"`, `"en"`, or nil for system).
-    static private(set) var overrideLocale: String? =
-        normalize(UserDefaults.droppy.string(forKey: SettingsKey.language))
+    static var overrideLocale: String? { overrideLocaleLock.withLock { $0 } }
 
     static func isEnglishLocale(_ locale: String) -> Bool {
         locale == "en" || locale.hasPrefix("en-") || locale.hasPrefix("en_")
@@ -76,7 +80,7 @@ final class L10n: ObservableObject {
     /// restore system order on "en"), and re-render the visible surface.
     static func applyOverride(_ code: String?) {
         let normalized = normalize(code)
-        overrideLocale = normalized
+        overrideLocaleLock.withLock { $0 = normalized }
         prewarmCatalog()
         let defaults = UserDefaults.droppy
         if let normalized {
@@ -86,7 +90,7 @@ final class L10n: ObservableObject {
             defaults.removeObject(forKey: SettingsKey.language)
             defaults.removeObject(forKey: "AppleLanguages")
         }
-        shared.revision += 1
+        onMain { shared.revision += 1 }
     }
 
     /// "pt" / "pt_PT" / "pt-pt" all normalize to the required "pt-PT".

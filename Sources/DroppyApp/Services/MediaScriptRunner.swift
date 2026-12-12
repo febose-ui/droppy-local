@@ -29,7 +29,7 @@ enum MediaScriptRunner {
         return .success(output)
     }
 
-    static func run(_ script: String, completion: @escaping @MainActor (Result<String?, MediaScriptFailure>) -> Void) {
+    static func run(_ script: String, completion: @escaping @MainActor @Sendable (Result<String?, MediaScriptFailure>) -> Void) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         process.arguments = ["-e", wrapped(script)]

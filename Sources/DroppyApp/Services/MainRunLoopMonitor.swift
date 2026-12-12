@@ -178,11 +178,6 @@ final class HangStackRecorder: @unchecked Sendable {
     typealias FrameSampler = @Sendable () -> [String]
     typealias LineWriter = @Sendable (String) -> Void
 
-    private static let stampFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
 
     private let sampleFrames: FrameSampler
     private let writeLine: LineWriter
@@ -216,7 +211,7 @@ final class HangStackRecorder: @unchecked Sendable {
     }
 
     static func format(duration: TimeInterval, frames: [String]) -> String {
-        let stamp = stampFormatter.string(from: Date())
+        let stamp = Date().ISO8601Format()
         let body = frames.isEmpty ? ["  <no frames sampled>"] : frames.map { "  \($0)" }
         return "\(stamp) main thread stalled \(String(format: "%.3f", duration))s\n"
             + body.joined(separator: "\n") + "\n"

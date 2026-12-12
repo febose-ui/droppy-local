@@ -138,15 +138,15 @@ struct ShareValidationResult: Sendable, Equatable {
 
 /// The small set of filesystem questions validation asks. Injected so tests
 /// can describe missing/remote/unreadable/oversized inputs without real files.
-struct ShareProbe {
-    var exists: (URL) -> Bool
-    var isReadable: (URL) -> Bool
-    var size: (URL) -> Int64?
+struct ShareProbe: Sendable {
+    var exists: @Sendable (URL) -> Bool
+    var isReadable: @Sendable (URL) -> Bool
+    var size: @Sendable (URL) -> Int64?
 
     static let fileManager = ShareProbe(
         exists: { FileManager.default.fileExists(atPath: $0.path) },
         isReadable: { FileManager.default.isReadableFile(atPath: $0.path) },
-        size: ShareSize.fileSystemSize
+        size: { url in ShareSize.fileSystemSize(of: url) }
     )
 }
 
@@ -213,13 +213,13 @@ struct ShareUploadResult: Sendable, Equatable {
 /// The hook a hosted build could implement. This local build only supplies the
 /// unconfigured implementation below; no conformer talks to a network.
 protocol ShareUploading: Sendable {
-    func upload(archive: URL, completion: @escaping @MainActor (ShareUploadResult) -> Void)
+    func upload(archive: URL, completion: @escaping @MainActor @Sendable (ShareUploadResult) -> Void)
 }
 
 /// Deliberately unconfigured: completes once, with no link and the honest
 /// explanation. `onMain` keeps the callback safe from any calling thread.
 struct UnconfiguredShareUploader: ShareUploading {
-    func upload(archive: URL, completion: @escaping @MainActor (ShareUploadResult) -> Void) {
+    func upload(archive: URL, completion: @escaping @MainActor @Sendable (ShareUploadResult) -> Void) {
         onMain { completion(.unavailable()) }
     }
 }

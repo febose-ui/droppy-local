@@ -54,8 +54,8 @@ final class NowPlayingService: ObservableObject {
     private var lifecycleObservers: [NSObjectProtocol] = []
     private var workspaceCenter: NotificationCenter?
 
-    typealias ScriptExecutor = (String, @escaping @MainActor (String?) -> Void) -> Void
-    typealias ResultExecutor = (String, @escaping @MainActor (Result<String?, MediaScriptFailure>) -> Void) -> Void
+    typealias ScriptExecutor = (String, @escaping @MainActor @Sendable (String?) -> Void) -> Void
+    typealias ResultExecutor = (String, @escaping @MainActor @Sendable (Result<String?, MediaScriptFailure>) -> Void) -> Void
     private let resultExecutor: ResultExecutor?
     private let scriptExecutor: ScriptExecutor?
     private let playersProvider: (() -> [String])?
@@ -416,15 +416,15 @@ final class NowPlayingService: ObservableObject {
         return players
     }
 
-    func run(_ script: String, completion: @escaping @MainActor () -> Void) {
+    func run(_ script: String, completion: @escaping @MainActor @Sendable () -> Void) {
         execute(script) { _ in
             Task { @MainActor in completion() }
         }
     }
 
-    func execute(_ script: String, reportsErrors: Bool = true, completion: @escaping @MainActor (String?) -> Void) {
+    func execute(_ script: String, reportsErrors: Bool = true, completion: @escaping @MainActor @Sendable (String?) -> Void) {
         if let scriptExecutor { scriptExecutor(script, completion); return }
-        let finish: @MainActor (Result<String?, MediaScriptFailure>) -> Void = { [weak self] result in
+        let finish: @MainActor @Sendable (Result<String?, MediaScriptFailure>) -> Void = { [weak self] result in
             guard let self else { return }
             switch result {
             case .success(let output):

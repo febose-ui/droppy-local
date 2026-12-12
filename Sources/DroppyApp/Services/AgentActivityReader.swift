@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 
 /// Reads what Claude Code, Codex and T3 Code record about their sessions.
 /// Read-only: files are opened for reading, and T3's database is opened
@@ -90,14 +91,17 @@ actor AgentActivityReader {
         // subprocess is the slow part, not the row-to-session mapping.
         let storeTools = Self.storeProviders.keys.filter(tools.contains)
         let wantT3 = tools.contains(.t3)
-        var storeResults = [[AgentSession]](repeating: [], count: storeTools.count + (wantT3 ? 1 : 0))
-        DispatchQueue.concurrentPerform(iterations: storeResults.count) { index in
+        let storeResultsLock = OSAllocatedUnfairLock(initialState: [[AgentSession]](repeating: [], count: storeTools.count + (wantT3 ? 1 : 0)))
+        DispatchQueue.concurrentPerform(iterations: storeTools.count + (wantT3 ? 1 : 0)) { index in
+            let result: [AgentSession]
             if index < storeTools.count {
-                storeResults[index] = storeSessions(storeTools[index], now: now)
+                result = storeSessions(storeTools[index], now: now)
             } else {
-                storeResults[index] = t3Sessions(now: now)
+                result = t3Sessions(now: now)
             }
+            storeResultsLock.withLock { $0[index] = result }
         }
+        var storeResults = storeResultsLock.withLock { $0 }
         let t3 = wantT3 ? storeResults.removeLast() : []
         let stores = storeResults.flatMap { $0 }
         let hidden = LapPrivacy.hiddenFolders()
@@ -111,31 +115,31 @@ actor AgentActivityReader {
     /// A provider that keeps its sessions in SQLite. Recognising a new one is
     /// an `AgentSession.Tool` case, an entry here, a visibility key, an id
     /// prefix and an icon — nothing else in the monitor needs to know.
-    struct StoreProvider {
-        let database: (_ home: URL) -> URL
+    struct StoreProvider: Sendable {
+        let database: @Sendable (_ home: URL) -> URL
         /// How long a "working" mark may go stale before the session counts as
         /// quiet; also widens the query horizon so an open turn isn't missed.
         let staleAfter: TimeInterval
-        let query: (_ since: Date) -> String
-        let sessions: (_ rows: [[String: Any]], _ now: Date, _ doneFor: TimeInterval, _ home: URL, _ isAlive: @Sendable (Int32) -> Bool, _ procStarted: @Sendable (Int32) -> Date?) -> [AgentSession]
+        let query: @Sendable (_ since: Date) -> String
+        let sessions: @Sendable (_ rows: [[String: Any]], _ now: Date, _ doneFor: TimeInterval, _ home: URL, _ isAlive: @Sendable (Int32) -> Bool, _ procStarted: @Sendable (Int32) -> Date?) -> [AgentSession]
     }
 
     static let storeProviders: [AgentSession.Tool: StoreProvider] = [
         .opencode: StoreProvider(
-            database: OpenCodeReader.database,
+            database: { home in OpenCodeReader.database(home: home) },
             staleAfter: OpenCodeReader.staleAfter,
-            query: OpenCodeReader.query,
+            query: { since in OpenCodeReader.query(since: since) },
             sessions: { rows, now, doneFor, _, _, _ in OpenCodeReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
         .antigravity: StoreProvider(
-            database: AntigravityReader.database,
+            database: { home in AntigravityReader.database(home: home) },
             staleAfter: AntigravityReader.staleAfter,
-            query: AntigravityReader.query,
+            query: { since in AntigravityReader.query(since: since) },
             sessions: { rows, now, doneFor, _, _, _ in AntigravityReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
         .devin: StoreProvider(
-            database: DevinAgentReader.database,
+            database: { home in DevinAgentReader.database(home: home) },
             // Lock pids and live rows are hard signals; no stale timeout.
             staleAfter: 15 * 60,
-            query: DevinAgentReader.query,
+            query: { since in DevinAgentReader.query(since: since) },
             sessions: { rows, now, doneFor, home, isAlive, procStarted in
                 DevinAgentReader.sessions(rows: rows, now: now, doneFor: doneFor, home: home, isAlive: isAlive, procStarted: procStarted)
             }),
