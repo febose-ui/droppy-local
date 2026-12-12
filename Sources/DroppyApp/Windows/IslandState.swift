@@ -15,7 +15,12 @@ final class IslandState: ObservableObject {
     /// nil until it has. The window hugs this rather than a fixed allowance.
     @Published var compactWing: CGFloat?
     /// Something other than the hover asked for a particular place to open.
-    @Published var destination: NotchHUDView.Destination?
+    @Published var destination: NotchHUDView.Destination? {
+        didSet { destinationGeneration &+= 1 }
+    }
+    /// Incremented even when the same destination is requested twice, so a
+    /// delayed cleanup cannot erase a newer rapid request with equal value.
+    var destinationGeneration: UInt64 = 0
     /// Set by the "New note" shortcut: Notes takes the keyboard in its add field.
     @Published var composeNote = false
     /// Timestamp of the last in-panel interaction. The panel shrinks when you

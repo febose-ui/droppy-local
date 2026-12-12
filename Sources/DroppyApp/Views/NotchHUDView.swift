@@ -204,7 +204,10 @@ struct NotchHUDView: View {
             if mounted { prewarmingExpanded = false }
             // Reset to the user's configured opening page (Schedule by default)
             // so the next open lands cleanly where expected, never forcing Agents.
-            if !mounted { tab = Self.openingTab(shelfEnabled: shelfEnabled) }
+            if !mounted {
+                tab = Self.openingTab(shelfEnabled: shelfEnabled)
+                island.destination = nil
+            }
         }
         .onChange(of: island.destination) { _, destination in
             guard let destination else { return }
@@ -222,8 +225,10 @@ struct NotchHUDView: View {
             // for the same place again counts as a change. Rapid page actions may
             // replace the destination before that delay ends, so only clear the
             // exact request this timer belongs to.
+            let generation = island.destinationGeneration
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                island.destination = Self.clearedDestination(current: island.destination, handled: destination)
+                guard generation == island.destinationGeneration else { return }
+                island.destination = nil
             }
         }
         .onChange(of: shelfEnabled) { _, enabled in
@@ -241,12 +246,6 @@ struct NotchHUDView: View {
                 }
             }
         }
-    }
-
-    /// Clear only the destination request a delayed cleanup owns; rapid switches
-    /// must not be erased by an earlier request's timer.
-    static func clearedDestination(current: Destination?, handled: Destination) -> Destination? {
-        current == handled ? nil : current
     }
 
     // MARK: Compact pill — content lives on either side of the notch
