@@ -132,6 +132,16 @@ final class HomeworkDetailUITests: XCTestCase {
         XCTAssertTrue(view.contains(".frame(minHeight: 30)"), "the composer may grow with scaled type instead of clipping at 30 pt")
     }
 
+    func testAssignmentBriefIsANativeKeyboardButtonRatherThanATapOnlyTextArea() throws {
+        let view = try homeworkViewSource()
+        XCTAssertTrue(view.contains("Button { toggleBrief(item) } label: {"),
+                      "a row with a Canvas brief must be reachable and activated by keyboard focus")
+        XCTAssertTrue(view.contains("titleAndDetail(item: item, subject: subject, isDone: isDone, showsBrief: showsBrief)"),
+                      "the enabled and plain text states must share one identical title/metadata layout")
+        XCTAssertFalse(view.contains(".onTapGesture { if hasBrief { toggleBrief(item) } }"),
+                       "a tap-only text area is invisible to keyboard focus even when VoiceOver is offered a custom action")
+    }
+
     func testCompactHomeworkActionsKeepRealHitTargetsAndReuseExistingActions() throws {
         let view = try homeworkViewSource()
         XCTAssertTrue(view.contains("L10n.s(\"Show all homework\")"), "the filter-empty exit should be visible")

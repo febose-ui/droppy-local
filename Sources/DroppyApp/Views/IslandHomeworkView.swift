@@ -455,6 +455,44 @@ struct IslandHomeworkView: View {
         return L10n.f("%@ \u{00B7} revise %@", subject, revising.name)
     }
 
+    /// The assignment title and metadata shared by plain rows and rows whose
+    /// brief is a real keyboard-focusable button. Keeping one layout prevents
+    /// the accessible state from shifting or truncating text differently.
+    private func titleAndDetail(item: CalendarEntry, subject: String, isDone: Bool, showsBrief: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.homeworkDisplayTitle)
+                .font(DroppyUI.emphasisFont(.semibold))
+                .strikethrough(isDone)
+                .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
+                .lineLimit(2)
+                .truncationMode(.tail)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .help(item.homeworkDisplayTitle)
+            HStack(spacing: 5) {
+                if item.isAssessment {
+                    Text(L10n.s("TEST"))
+                        .font(DroppyUI.captionFont(.bold))
+                        .tracking(0.5)
+                        .foregroundStyle(DroppyUI.test)
+                        .fixedSize()
+                }
+                Text(detail(for: item, subject: subject))
+                    .font(DroppyUI.bodyFont())
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .lineLimit(1)
+                    .help(detail(for: item, subject: subject))
+                if item.notes != nil || item.link != nil {
+                    Image(systemName: showsBrief ? "chevron.up" : "text.alignleft")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func row(_ item: CalendarEntry, now: Date) -> some View {
         let isDone = store.isDone(item)
         let subject = item.homeworkParts.subject ?? (HomeworkBoard.isLocal(item) ? L10n.s("My task") : L10n.s("General"))
@@ -494,43 +532,19 @@ struct IslandHomeworkView: View {
             .accessibilityValue(isDone ? L10n.s("Done") : L10n.s("To do"))
             .help(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done"))
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.homeworkDisplayTitle)
-                    .font(DroppyUI.emphasisFont(.semibold))
-                    .strikethrough(isDone)
-                    .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
-                    .lineLimit(2)
-                    .truncationMode(.tail)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .help(item.homeworkDisplayTitle)
-                HStack(spacing: 5) {
-                    if item.isAssessment {
-                        Text(L10n.s("TEST"))
-                            .font(DroppyUI.captionFont(.bold))
-                            .tracking(0.5)
-                            .foregroundStyle(DroppyUI.test)
-                            .fixedSize()
+            Group {
+                if hasBrief {
+                    Button { toggleBrief(item) } label: {
+                        titleAndDetail(item: item, subject: subject, isDone: isDone, showsBrief: showsBrief)
                     }
-                    Text(detail(for: item, subject: subject))
-                        .font(DroppyUI.bodyFont())
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .lineLimit(1)
-                        .help(detail(for: item, subject: subject))
-                    if hasBrief {
-                        Image(systemName: showsBrief ? "chevron.up" : "text.alignleft")
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                            .accessibilityHidden(true)
-                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .accessibilityHint(showsBrief ? L10n.s("Hide the assignment brief") : L10n.s("Show the assignment brief"))
+                } else {
+                    titleAndDetail(item: item, subject: subject, isDone: isDone, showsBrief: showsBrief)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { if hasBrief { toggleBrief(item) } }
-            .accessibilityAddTraits(hasBrief ? .isButton : [])
-            .accessibilityHint(hasBrief ? (showsBrief ? L10n.s("Hide the assignment brief") : L10n.s("Show the assignment brief")) : "")
-            .homeworkBriefAction(hasBrief) { toggleBrief(item) }
 
             if isLocal {
                 Button {
@@ -581,16 +595,3 @@ struct IslandHomeworkView: View {
     }
 }
 
-private extension View {
-    /// Only rows with a Canvas brief get an activate action; a no-op action
-    /// on every other row would leave VoiceOver offering something that does
-    /// nothing.
-    @ViewBuilder
-    func homeworkBriefAction(_ enabled: Bool, action: @escaping () -> Void) -> some View {
-        if enabled {
-            accessibilityAction { action() }
-        } else {
-            self
-        }
-    }
-}
