@@ -32,11 +32,20 @@ extension SnapshotRenderer {
 
         let xlargeType = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
         DroppyUI.updateTypeScale(xlargeType ? .accessibility3 : .large)
+        // Wide battery + memory values are deliberate: the stats strip must
+        // remain readable on a large-memory Mac rather than depending on the
+        // host that happens to render the matrix.
+        let statsFixture = SystemStatsService(
+            batteryReader: { BatterySnapshot(hasBattery: true, level: 82, isCharging: true, isPluggedIn: true, timeRemainingMinutes: 34) },
+            cpuReader: { 0.12 },
+            memoryReader: { MemorySnapshot(usedBytes: 23_690_000_000, totalBytes: 68_719_476_736) },
+            startPolling: false
+        )
         for (page, name) in [(CommandCenterPage.playback, "menu"),
                              (.system, "menu-system"),
                              (.tools, "menu-tools")] {
             render(
-                MenuBarPopupView(store: store, displays: DisplaySummary(),
+                MenuBarPopupView(store: store, displays: DisplaySummary(), stats: statsFixture,
                                  commandCenterPage: page, onShowNotch: {}, onQuit: {}),
                 size: CGSize(width: 360, height: xlargeType ? 740 : 600),
                 to: url.appendingPathComponent("\(name).png")
@@ -55,7 +64,7 @@ extension SnapshotRenderer {
             let model = CommandCenterModel(defaults: defaults)
             model.setLayout(layout)
             render(
-                MenuBarPopupView(store: store, displays: DisplaySummary(), commandCenterModel: model,
+                MenuBarPopupView(store: store, displays: DisplaySummary(), stats: statsFixture, commandCenterModel: model,
                                  commandCenterPage: .system, onShowNotch: {}, onQuit: {}),
                 size: CGSize(width: 360, height: xlargeType ? 740 : 600),
                 to: url.appendingPathComponent("\(name).png")

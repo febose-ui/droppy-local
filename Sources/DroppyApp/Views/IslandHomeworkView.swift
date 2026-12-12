@@ -163,41 +163,86 @@ struct IslandHomeworkView: View {
         let preview = HomeworkBoard.parseQuickAdd(trimmedDraft, now: now)
         let canAdd = preview != nil
 
-        return HStack(spacing: 6) {
-            Image(systemName: "plus")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(DroppyUI.textTertiary)
-                .accessibilityHidden(true)
-            TextField(L10n.s("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}"), text: $draft)
-                .accessibilityLabel(L10n.s("Add a task"))
-                .textFieldStyle(.plain)
-                .font(DroppyUI.emphasisFont())
-                .focused($composing)
-                .onSubmit(add)
-            if let preview {
-                let due = islandDueLabel(preview.due, now: now)
-                Text(due)
-                    .font(DroppyUI.bodyFont())
-                    .monospacedDigit()
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityLabel(L10n.f("Due %@", due))
-                    .help(L10n.f("Due %@", due))
+        return Group {
+            if Self.composerStacks() {
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .accessibilityHidden(true)
+                        TextField(L10n.s("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}"), text: $draft)
+                            .accessibilityLabel(L10n.s("Add a task"))
+                            .textFieldStyle(.plain)
+                            .font(DroppyUI.emphasisFont())
+                            .focused($composing)
+                            .onSubmit(add)
+                    }
+                    HStack(spacing: 6) {
+                        if let preview {
+                            let due = islandDueLabel(preview.due, now: now)
+                            Text(due)
+                                .font(DroppyUI.bodyFont())
+                                .monospacedDigit()
+                                .foregroundStyle(DroppyUI.textSecondary)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .accessibilityLabel(L10n.f("Due %@", due))
+                                .help(L10n.f("Due %@", due))
+                        }
+                        Spacer(minLength: 0)
+                        Button(action: add) {
+                            Text(L10n.s("Add"))
+                                .font(DroppyUI.captionFont(.semibold))
+                                .foregroundStyle(canAdd ? DroppyUI.Palette.usageInk : DroppyUI.textTertiary)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(canAdd ? DroppyUI.amber : Color.white.opacity(0.07), in: Capsule())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .disabled(!canAdd)
+                    }
+                }
+                .padding(.vertical, 6)
+            } else {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .accessibilityHidden(true)
+                    TextField(L10n.s("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}"), text: $draft)
+                        .accessibilityLabel(L10n.s("Add a task"))
+                        .textFieldStyle(.plain)
+                        .font(DroppyUI.emphasisFont())
+                        .focused($composing)
+                        .onSubmit(add)
+                    if let preview {
+                        let due = islandDueLabel(preview.due, now: now)
+                        Text(due)
+                            .font(DroppyUI.bodyFont())
+                            .monospacedDigit()
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .accessibilityLabel(L10n.f("Due %@", due))
+                            .help(L10n.f("Due %@", due))
+                    }
+                    Button(action: add) {
+                        Text(L10n.s("Add"))
+                            .font(DroppyUI.captionFont(.semibold))
+                            .foregroundStyle(canAdd ? DroppyUI.Palette.usageInk : DroppyUI.textTertiary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(canAdd ? DroppyUI.amber : Color.white.opacity(0.07), in: Capsule())
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .disabled(!canAdd)
+                }
+                .frame(height: 30)
             }
-            Button(action: add) {
-                Text(L10n.s("Add"))
-                    .font(DroppyUI.captionFont(.semibold))
-                    .foregroundStyle(canAdd ? DroppyUI.Palette.usageInk : DroppyUI.textTertiary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(canAdd ? DroppyUI.amber : Color.white.opacity(0.07), in: Capsule())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .disabled(!canAdd)
         }
         .padding(.horizontal, 10)
-        .frame(height: 30)
+        .frame(minHeight: 30)
         .notchSurface(tint: composing ? DroppyUI.amber : nil, highlighted: composing, corner: 10)
         .onChange(of: draft) { _, _ in island.lastInteraction = Date() }
         // Typing a task with the pointer off the panel used to let the island

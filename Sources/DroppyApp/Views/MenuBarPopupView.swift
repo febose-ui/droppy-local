@@ -353,35 +353,65 @@ struct MenuBarPopupView: View {
 private struct MenuBarStatsStrip: View {
     @ObservedObject var stats: SystemStatsService
     let accentColor: Color
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let cpuPercent = Int((stats.cpuUsageFraction * 100).rounded())
-        HStack(spacing: 12) {
-            if stats.battery.hasBattery {
-                statItem(
-                    icon: stats.battery.symbolName,
-                    tint: stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textSecondary,
-                    text: "\(stats.battery.level)%"
-                )
+        Group {
+            if DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: dynamicTypeSize)) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 12) {
+                        batteryItem
+                        cpuItem(percent: cpuPercent)
+                        Spacer(minLength: 2)
+                    }
+                    HStack(spacing: 12) {
+                        memoryItem
+                        Spacer(minLength: 2)
+                    }
+                }
+            } else {
+                HStack(spacing: 12) {
+                    batteryItem
+                    cpuItem(percent: cpuPercent)
+                    memoryItem
+                    Spacer(minLength: 2)
+                }
             }
-            statItem(
-                icon: "cpu",
-                tint: accentColor,
-                text: L10n.f("%lld%% CPU", cpuPercent)
-            )
-            statItem(
-                icon: "memorychip",
-                tint: DroppyUI.activity,
-                text: stats.memory.formatted
-            )
-            Spacer(minLength: 2)
         }
         .font(DroppyUI.bodyFont(.semibold))
         .foregroundStyle(DroppyUI.text.opacity(0.68))
-        .frame(height: 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.s("System status"))
         .accessibilityValue(statsAccessibilityValue(cpuPercent: cpuPercent))
+    }
+
+    @ViewBuilder
+    private var batteryItem: some View {
+        if stats.battery.hasBattery {
+            statItem(
+                icon: stats.battery.symbolName,
+                tint: stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textSecondary,
+                text: "\(stats.battery.level)%"
+            )
+        }
+    }
+
+    private func cpuItem(percent: Int) -> some View {
+        statItem(
+            icon: "cpu",
+            tint: accentColor,
+            text: L10n.f("%lld%% CPU", percent)
+        )
+    }
+
+    private var memoryItem: some View {
+        statItem(
+            icon: "memorychip",
+            tint: DroppyUI.activity,
+            text: stats.memory.formatted
+        )
     }
 
     private func statItem(icon: String, tint: Color, text: String) -> some View {

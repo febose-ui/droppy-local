@@ -121,11 +121,15 @@ final class HomeworkDetailUITests: XCTestCase {
         XCTAssertTrue(view.contains("HomeworkBoard.rowUrgency(isDone: isDone, due: item.start, now: now)"))
     }
 
-    func testComposerStacksOnlyAtAccessibilityTypeSizes() {
+    func testComposerStacksOnlyAtAccessibilityTypeSizes() throws {
         XCTAssertFalse(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .large)))
         XCTAssertFalse(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .xxLarge)))
         XCTAssertTrue(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .accessibility1)))
         XCTAssertTrue(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .accessibility3)))
+
+        let view = try homeworkViewSource()
+        XCTAssertTrue(view.contains("if Self.composerStacks()"), "the accessibility-size branch must be wired into the composer")
+        XCTAssertTrue(view.contains(".frame(minHeight: 30)"), "the composer may grow with scaled type instead of clipping at 30 pt")
     }
 
     func testCompactHomeworkActionsKeepRealHitTargetsAndReuseExistingActions() throws {

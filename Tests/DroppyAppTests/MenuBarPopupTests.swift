@@ -64,6 +64,10 @@ final class MenuBarPopupTests: XCTestCase {
         XCTAssertTrue(source.contains(".accessibilityValue(noteText)"),
                       "the preview exposes the complete pinned note even when visually truncated")
         XCTAssertTrue(source.contains(#".accessibilityLabel(L10n.s("System status"))"#))
+        XCTAssertTrue(source.contains("DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: dynamicTypeSize))"),
+                      "the stats strip must split battery/CPU and memory rows at accessibility type sizes")
+        XCTAssertFalse(source.contains(".frame(height: 22)"),
+                       "a fixed 22 pt strip clips scaled battery, CPU and memory text")
         XCTAssertTrue(source.contains(#"accessibilityLabel: L10n.s("Open settings")"#))
         XCTAssertTrue(source.contains(#"accessibilityLabel: L10n.s("Quit Droppy Local")"#))
         XCTAssertTrue(source.contains(".lineLimit(2)"),

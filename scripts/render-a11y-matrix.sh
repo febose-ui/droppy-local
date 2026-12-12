@@ -29,7 +29,7 @@ run_variant() {
     }
     (cd "$dir" && find . -type f -name '*.png' -size +0c | LC_ALL=C sort) >"$ROOT/$name.txt"
     test -s "$ROOT/$name.txt"
-    for required in notch-homework-done schedule-loading schedule-permission notch-usage-accounts settings-usage transform-sheet launcher menu-system player; do
+    for required in notch-homework notch-homework-done schedule-loading schedule-permission notch-usage-accounts settings-usage transform-sheet launcher menu-system menu-system-list menu-system-focus player; do
         if [[ ! -s "$dir/$required.png" ]]; then
             echo "$name missing $required.png" >&2
             return 1
