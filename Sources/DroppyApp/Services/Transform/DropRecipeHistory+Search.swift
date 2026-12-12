@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 
 /// Snapshot-only search over the already loaded Recent archive. This model
@@ -140,6 +141,20 @@ struct DropRecipeRecentSearchSnapshot: Sendable {
         filter: DropRecipeRecentSearchFilter,
         maximumDisplayedMatches: Int
     ) -> DropRecipeRecentSearchResults {
+        // Names and query are already case/diacritic folded. A literal
+        // match needs no range conversion or locale work per filename.
+        let bytes = needle.map { Array($0.utf8) }
+        func containsNeedle(_ name: String) -> Bool {
+            guard let needle, let bytes, !bytes.isEmpty else { return true }
+            return name.utf8.withContiguousStorageIfAvailable { data in
+                guard data.count >= bytes.count else { return false }
+                return bytes.withUnsafeBufferPointer { query in
+                    // Both buffers are nonempty and live for this call.
+                    memmem(data.baseAddress!, data.count, query.baseAddress!, query.count) != nil
+                }
+            } ?? (name.range(of: needle, options: .literal) != nil)
+        }
+
         var total = 0
         var shown = 0
         var totalByBatch: [UUID: Int] = [:]
@@ -151,9 +166,11 @@ struct DropRecipeRecentSearchSnapshot: Sendable {
             for row in group.rows where row.outcome.matches(filter) {
                 let matched: Bool
                 var matchedOutput = false
-                if let needle {
-                    let sourceMatches = row.normalizedSource.range(of: needle, options: .literal) != nil
-                    matchedOutput = row.normalizedOutput?.range(of: needle, options: .literal) != nil
+                if needle != nil {
+                    let sourceMatches = containsNeedle(row.normalizedSource)
+                    if !sourceMatches || shown < maximumDisplayedMatches, let output = row.normalizedOutput {
+                        matchedOutput = containsNeedle(output)
+                    }
                     matched = sourceMatches || matchedOutput
                 } else {
                     matched = true

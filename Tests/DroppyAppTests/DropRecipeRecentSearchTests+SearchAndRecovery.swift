@@ -50,6 +50,27 @@ extension DropRecipeRecentSearchTests {
         XCTAssertEqual(probe.snapshot(), 0, "pure filtering must not perform any filesystem checks")
     }
 
+    func testLiteralSearchMatchesFoldedUnicodeAndCountsHiddenOutputOnlyMatches() {
+        let names = ["Café 東京.png", "Cafe\u{301} 東京.png", "☀️.png", "🧑🏽‍💻.png", "Résumé.png"]
+        let rows = names.map { name in
+            report(name, status: .succeeded(outputURL: URL(fileURLWithPath: "/out/東京.jpg"), width: 1, height: 1))
+        }
+        let snapshot = DropRecipeRecentSearchSnapshot(batches: [batch(recipe: makeRecipe(), reports: rows)])
+        for query in ["cafe", "É", "東京", "京", "🧑🏽‍💻", "☀️", "png", "unmatched long filename"] {
+            let folded = DropRecipeRecentSearch.normalize(query)
+            let outputMatches = DropRecipeRecentSearch.normalize("東京.jpg").range(of: folded, options: .literal) != nil
+            let expected = names.filter {
+                outputMatches || DropRecipeRecentSearch.normalize($0).range(of: folded, options: .literal) != nil
+            }
+            let result = snapshot.search(query: query, maximumDisplayedMatches: 1)
+            XCTAssertEqual(result.totalMatchCount, expected.count, query)
+            XCTAssertEqual(result.groups.first?.matches.first?.report.sourceName, expected.first, query)
+            if !expected.isEmpty {
+                XCTAssertEqual(result.groups.first?.matches.first?.matchedOutput, outputMatches, query)
+            }
+        }
+    }
+
     func testBroadSearchIsBoundedWithExactOmittedCountAndLargeFixtureStaysFast() throws {
         let recipe = makeRecipe()
         let many = (0..<300).map {
