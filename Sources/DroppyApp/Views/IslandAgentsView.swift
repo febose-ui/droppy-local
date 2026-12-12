@@ -269,11 +269,11 @@ struct IslandAgentsView: View {
                     if monitor.hasCompletedInitialScan {
                         AgentsEmptyState { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = true } }
                             .frame(maxWidth: .infinity)
-                            .frame(height: 280)
+                            .frame(height: AgentsEmptyStateLayout.frameHeight(scale: DroppyUI.typeScale))
                             .transition(.opacity)
                     } else {
                         QuietLoadingState(title: L10n.s("Looking for agents…"))
-                            .frame(height: 280)
+                            .frame(height: AgentsEmptyStateLayout.frameHeight(scale: DroppyUI.typeScale))
                             .transition(.opacity)
                     }
                 }

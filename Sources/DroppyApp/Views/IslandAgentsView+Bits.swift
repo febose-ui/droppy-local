@@ -38,6 +38,17 @@ extension View {
     }
 }
 
+
+/// Vertical room reserved for the custom Agents empty state. Fonts scale with
+/// Dynamic Type while the fixed spacing does not, so the height grows by less
+/// than the type scale itself; the important invariant is that the content no
+/// longer overflows its centred frame and slides underneath the pinned header.
+enum AgentsEmptyStateLayout {
+    static func frameHeight(scale: CGFloat) -> CGFloat {
+        280 + max(0, scale - 1) * 120
+    }
+}
+
 // MARK: Empty state
 
 struct AgentsEmptyState: View {
