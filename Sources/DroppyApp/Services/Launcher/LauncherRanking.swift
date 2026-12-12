@@ -87,28 +87,66 @@ enum LauncherRanking {
         return 0
     }
 
+    /// Heap entries stay small: copying an index and score during sift
+    /// operations is far cheaper than copying the whole candidate value. The
+    /// candidate array is only read for comparisons and final materialisation.
     private struct ScoredCandidate {
-        let candidate: LauncherCandidate
+        let index: Int
         let score: Int
     }
 
-    private static func precedes(_ lhs: ScoredCandidate, _ rhs: ScoredCandidate) -> Bool {
+    private static func precedes(_ lhs: ScoredCandidate, _ rhs: ScoredCandidate, in candidates: [LauncherCandidate]) -> Bool {
         if lhs.score != rhs.score { return lhs.score > rhs.score }
-        let leftKey = lhs.candidate.normalizedTitle
-        let rightKey = rhs.candidate.normalizedTitle
+        let left = candidates[lhs.index]
+        let right = candidates[rhs.index]
+        let leftKey = left.normalizedTitle
+        let rightKey = right.normalizedTitle
         if leftKey != rightKey { return leftKey < rightKey }
-        let leftID = "\(lhs.candidate.group.rawValue).\(lhs.candidate.id)"
-        let rightID = "\(rhs.candidate.group.rawValue).\(rhs.candidate.id)"
+        let leftID = "\(left.group.rawValue).\(left.id)"
+        let rightID = "\(right.group.rawValue).\(right.id)"
         return leftID < rightID
     }
 
-    private static func worstIndex(in entries: [ScoredCandidate], before: (ScoredCandidate, ScoredCandidate) -> Bool) -> Int {
-        var worst = 0
-        guard entries.count > 1 else { return worst }
-        for index in 1..<entries.count where before(entries[worst], entries[index]) {
-            worst = index
+    /// Inverse ranking order used by the bounded worst-first heap. The heap is
+    /// only a selection structure; final display order still comes from sorting
+    /// its survivors with `precedes`, so ties and exact ordering are unchanged.
+    private static func isWorse(_ lhs: ScoredCandidate, than rhs: ScoredCandidate, in candidates: [LauncherCandidate]) -> Bool {
+        precedes(rhs, lhs, in: candidates)
+    }
+
+    private static func siftUp(_ heap: inout [ScoredCandidate], from start: Int, in candidates: [LauncherCandidate]) {
+        var child = start
+        while child > 0 {
+            let parent = (child - 1) / 2
+            guard isWorse(heap[child], than: heap[parent], in: candidates) else { return }
+            heap.swapAt(child, parent)
+            child = parent
         }
-        return worst
+    }
+
+    private static func siftDown(_ heap: inout [ScoredCandidate], from start: Int, in candidates: [LauncherCandidate]) {
+        var parent = start
+        while true {
+            let left = parent * 2 + 1
+            let right = left + 1
+            var worst = parent
+            if left < heap.count, isWorse(heap[left], than: heap[worst], in: candidates) { worst = left }
+            if right < heap.count, isWorse(heap[right], than: heap[worst], in: candidates) { worst = right }
+            guard worst != parent else { return }
+            heap.swapAt(parent, worst)
+            parent = worst
+        }
+    }
+
+    private static func pushWorstFirst(_ entry: ScoredCandidate, into heap: inout [ScoredCandidate], in candidates: [LauncherCandidate]) {
+        heap.append(entry)
+        siftUp(&heap, from: heap.count - 1, in: candidates)
+    }
+
+    private static func replaceWorst(in heap: inout [ScoredCandidate], with entry: ScoredCandidate, in candidates: [LauncherCandidate]) {
+        guard !heap.isEmpty else { return }
+        heap[0] = entry
+        siftDown(&heap, from: 0, in: candidates)
     }
 
     /// Scores, filters, orders and caps candidates in one pure step. Only the
@@ -125,22 +163,19 @@ enum LauncherRanking {
         let folded = NormalizedQuery(query)
         var best: [ScoredCandidate] = []
         best.reserveCapacity(limit)
-        var worst = 0
-        for candidate in candidates {
+        for (index, candidate) in candidates.enumerated() {
             let value = score(query: folded, candidate: candidate)
             guard value > 0 else { continue }
-            let entry = ScoredCandidate(candidate: candidate, score: value)
+            let entry = ScoredCandidate(index: index, score: value)
             if best.count < limit {
-                if best.isEmpty || precedes(best[worst], entry) {
-                    worst = best.count
-                }
-                best.append(entry)
-            } else if precedes(entry, best[worst]) {
-                best[worst] = entry
-                worst = worstIndex(in: best, before: precedes)
+                pushWorstFirst(entry, into: &best, in: candidates)
+            } else if precedes(entry, best[0], in: candidates) {
+                replaceWorst(in: &best, with: entry, in: candidates)
             }
         }
-        return best.sorted(by: precedes).map { LauncherItem($0.candidate, score: $0.score) }
+        return best.sorted(by: { precedes($0, $1, in: candidates) }).map {
+            LauncherItem(candidates[$0.index], score: $0.score)
+        }
     }
 
     private static func hasWordPrefix(_ prefix: String, in text: String) -> Bool {

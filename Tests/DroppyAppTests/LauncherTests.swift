@@ -141,6 +141,82 @@ final class LauncherTests: XCTestCase {
 
     // MARK: - Caps and grouping
 
+    func testRankedPoolMatchesIndependentFullySortedOrder() {
+        var source: [LauncherCandidate] = []
+        source.reserveCapacity(153)
+        for index in 0..<150 {
+            let group = LauncherGroup.allCases[index % LauncherGroup.allCases.count]
+            let title: String
+            let subtitle: String?
+            let keywords: String?
+            switch index % 4 {
+            case 0:
+                title = "Match \(index)"
+                subtitle = nil
+                keywords = nil
+            case 1:
+                title = "A Match \(index)"
+                subtitle = "launcher fixture"
+                keywords = nil
+            case 2:
+                title = "Unmatched \(index)"
+                subtitle = nil
+                keywords = "launcher"
+            default:
+                title = "Other \(index)"
+                subtitle = nil
+                keywords = "match launcher"
+            }
+            source.append(LauncherCandidate(
+                id: "oracle-\(index)",
+                title: title,
+                subtitle: subtitle,
+                keywords: keywords,
+                symbol: "app.dashed",
+                group: group,
+                kind: .app,
+                payload: .app(path: "/Applications/Oracle\(index).app")
+            ))
+        }
+        // Equal normalized titles must fall back to the stable group/id key;
+        // reverse their insertion order so selection cannot accidentally depend
+        // on input order.
+        for group in [LauncherGroup.windows, .apps, .settings] {
+            source.append(LauncherCandidate(
+                id: "shared-\(group.rawValue)",
+                title: "Match Twin",
+                subtitle: nil,
+                keywords: nil,
+                symbol: "app.dashed",
+                group: group,
+                kind: .app,
+                payload: .app(path: "/Applications/Shared\(group.rawValue).app")
+            ))
+        }
+        // A fixed coprime permutation decorrelates input order from score,
+        // title and id without making the test random.
+        let count = source.count
+        let list = source.indices.map { source[($0 * 73) % count] }
+        let folded = LauncherRanking.NormalizedQuery("match")
+        let expected = source.compactMap { item -> (candidate: LauncherCandidate, score: Int)? in
+            let value = LauncherRanking.score(query: folded, candidate: item)
+            return value > 0 ? (item, value) : nil
+        }.sorted { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            if lhs.candidate.normalizedTitle != rhs.candidate.normalizedTitle {
+                return lhs.candidate.normalizedTitle < rhs.candidate.normalizedTitle
+            }
+            let leftID = "\(lhs.candidate.group.rawValue).\(lhs.candidate.id)"
+            let rightID = "\(rhs.candidate.group.rawValue).\(rhs.candidate.id)"
+            return leftID < rightID
+        }.prefix(LauncherLimits.rankingPool).map {
+            "\($0.candidate.group.rawValue).\($0.candidate.id)"
+        }
+
+        let ranked = LauncherRanking.ranked(list, query: "match", cap: LauncherLimits.rankingPool)
+        XCTAssertEqual(ranked.map(\.id), Array(expected))
+    }
+
     func testResultCapIsEnforced() {
         let list = (0..<100).map { candidate("Match \($0)") }
         XCTAssertEqual(LauncherRanking.ranked(list, query: "match").count, LauncherLimits.maxResults)
