@@ -85,20 +85,15 @@ enum ImageTransform {
     private static func load(_ url: URL) throws -> CGImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = uprightImage(from: source) else {
-            throw TransformError.unreadable
+            throw TransformError.unreadableInput(url.lastPathComponent)
         }
         return image
     }
 
     private static func writePNG(_ image: CGImage, from url: URL, folder: URL?, suffix: String) throws -> URL {
         let parent = folder ?? url.deletingLastPathComponent()
-        let base = "\(url.deletingPathExtension().lastPathComponent) \(suffix)"
-        var output = parent.appendingPathComponent(base).appendingPathExtension("png")
-        var number = 2
-        while FileManager.default.fileExists(atPath: output.path) {
-            output = parent.appendingPathComponent("\(base) \(number)").appendingPathExtension("png")
-            number += 1
-        }
+        let stem = url.deletingPathExtension().lastPathComponent
+        let output = TransformOutputNaming.uniqueFile(stem: stem, suffix: " \(suffix)", extension: "png", in: parent)
         guard let destination = CGImageDestinationCreateWithURL(
             output as CFURL, UTType.png.identifier as CFString, 1, nil
         ) else { throw TransformError.exportFailed }

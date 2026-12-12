@@ -230,7 +230,7 @@ enum DropRecipeRunner {
 
     private static func placeAtomically(tempURL: URL, in destDir: URL, stem: String, ext: String, reviewedURL: URL?) -> URL? {
         for number in 1...(reviewedURL == nil ? 10_000 : 1) {
-            let filename = number == 1 ? "\(stem).\(ext)" : "\(stem)-\(number).\(ext)"
+            let filename = DropRecipePlanner.filename(stem: stem, ext: ext, number: number)
             let candidate = reviewedURL ?? destDir.appendingPathComponent(filename)
             if link(tempURL.path, candidate.path) == 0 {
                 return candidate

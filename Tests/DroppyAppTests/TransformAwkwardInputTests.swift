@@ -198,7 +198,11 @@ final class TransformAwkwardInputTests: XCTestCase {
         ] {
             let root = try makeFolder()
             let archive = root.appendingPathComponent("corrupt archive.\(testCase.ext)")
-            try Data(testCase.ext == "tar" ? "not a tar archive".utf8 : Data()).write(to: archive)
+            if testCase.ext == "tar" {
+                try Data("not a tar archive".utf8).write(to: archive)
+            } else {
+                try Data().write(to: archive)
+            }
             let out = root.appendingPathComponent("out", isDirectory: true)
             try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
             var options = TransformRunner.Options()
@@ -239,26 +243,31 @@ final class TransformAwkwardInputTests: XCTestCase {
 
         final class CancellationBox: @unchecked Sendable {
             private let lock = NSLock()
+            private var task: Task<TransformResult, Error>?
             private var didCancel = false
-            func cancelIfFirstProgress(_ task: Task<TransformResult, Error>, event: TransformProgress) {
+            func set(_ task: Task<TransformResult, Error>) {
+                lock.lock()
+                self.task = task
+                lock.unlock()
+            }
+            func cancelAfterProgress(_ event: TransformProgress) {
                 guard event.fraction != nil else { return }
                 lock.lock()
-                let shouldCancel = !didCancel
-                didCancel = true
+                let task = self.task
+                let shouldCancel = task != nil && !didCancel
+                if shouldCancel { didCancel = true }
                 lock.unlock()
-                if shouldCancel { task.cancel() }
+                if shouldCancel { task?.cancel() }
             }
         }
 
-        var task: Task<TransformResult, Error>?
         let box = CancellationBox()
-        task = Task {
-            var resolved = options
-            return try await TransformRunner.run(.zip, on: inputs, options: resolved) { event in
-                if let task { box.cancelIfFirstProgress(task, event: event) }
+        let runningTask = Task {
+            try await TransformRunner.run(.zip, on: inputs, options: options) { event in
+                box.cancelAfterProgress(event)
             }
         }
-        let runningTask = try XCTUnwrap(task)
+        box.set(runningTask)
         do {
             _ = try await runningTask.value
             XCTFail("zip continued to completion after its task was cancelled")
@@ -367,10 +376,14 @@ final class TransformAwkwardInputTests: XCTestCase {
         options.resizeHeight = 24
 
         for kind in [TransformKind.resizeImage, .rotateImage, .stripMetadata] {
-            let result = try await TransformRunner.run(kind, on: [source], options: options)
-            let name = result.outputs[0].lastPathComponent
-            XCTAssertLessThanOrEqual(name.utf8.count, 255, "\(kind) wrote an overlong filename")
-            XCTAssertTrue(FileManager.default.fileExists(atPath: result.outputs[0].path))
+            do {
+                let result = try await TransformRunner.run(kind, on: [source], options: options)
+                let name = result.outputs[0].lastPathComponent
+                XCTAssertLessThanOrEqual(name.utf8.count, 255, "\(kind) wrote an overlong filename")
+                XCTAssertTrue(FileManager.default.fileExists(atPath: result.outputs[0].path))
+            } catch {
+                XCTFail("\(kind) failed for a bounded long-name output: \(error.localizedDescription)")
+            }
         }
 
         let recipeDest = root.appendingPathComponent("recipe", isDirectory: true)

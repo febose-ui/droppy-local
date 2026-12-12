@@ -132,15 +132,25 @@ enum ArchiveService {
         return candidate
     }
 
-    /// A file path that does not exist yet, numbered on collision.
+    /// A file path that does not exist yet, numbered on collision and
+    /// bounded to a writable filesystem component.
     static func uniqueFile(named base: String, extension ext: String, in folder: URL) -> URL {
-        var candidate = folder.appendingPathComponent(base).appendingPathExtension(ext)
-        var number = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appendingPathComponent("\(base) \(number)").appendingPathExtension(ext)
-            number += 1
+        TransformOutputNaming.uniqueFile(stem: base, extension: ext, in: folder)
+    }
+
+    /// Every source must still be there and readable before an archive is
+    /// allowed to claim success. `zip` in particular exits successfully after
+    /// omitting one missing member when another member was archived, so this
+    /// check is the data-loss boundary.
+    static func validateArchiveInputs(_ urls: [URL]) throws {
+        for url in urls {
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw TransformError.missingInput(url.lastPathComponent)
+            }
+            guard FileManager.default.isReadableFile(atPath: url.path) else {
+                throw TransformError.unreadableInput(url.lastPathComponent)
+            }
         }
-        return candidate
     }
 
     // MARK: Execution
@@ -173,53 +183,97 @@ enum ArchiveService {
     @discardableResult
     static func zip(_ urls: [URL], folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         guard let first = urls.first else { throw TransformError.unreadable }
+        try validateArchiveInputs(urls)
         let parent = folder ?? first.deletingLastPathComponent()
         let output = uniqueFile(named: "Archive", extension: "zip", in: parent)
-        // zip appends to an existing archive, so each folder gets its own run.
-        var completed = 0
-        progress?(.of(completed, urls.count))
-        for group in sourcesByParent(urls) {
-            try await run(executable: zipExecutable,
-                          arguments: zipArguments(destination: output, names: group.names),
-                          currentDirectory: group.parent)
-            completed += group.names.count
+        do {
+            // zip appends to an existing archive, so each folder gets its own run.
+            var completed = 0
             progress?(.of(completed, urls.count))
+            for group in sourcesByParent(urls) {
+                if Task.isCancelled { throw CancellationError() }
+                try await run(executable: zipExecutable,
+                              arguments: zipArguments(destination: output, names: group.names),
+                              currentDirectory: group.parent)
+                if Task.isCancelled { throw CancellationError() }
+                completed += group.names.count
+                progress?(.of(completed, urls.count))
+            }
+            // zip can exit 0 after omitting a file that vanished while it was
+            // working. Never let that partial archive pass as a successful copy.
+            try validateArchiveInputs(urls)
+            return .single(output)
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            do {
+                try validateArchiveInputs(urls)
+            } catch {
+                throw error
+            }
+            throw error
         }
-        return .single(output)
     }
 
     @discardableResult
     static func tar(_ urls: [URL], folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         guard let first = urls.first else { throw TransformError.unreadable }
+        try validateArchiveInputs(urls)
         let parent = folder ?? first.deletingLastPathComponent()
         let output = uniqueFile(named: "Archive", extension: "tar", in: parent)
-        progress?(.started)
-        try await run(executable: tarExecutable, arguments: tarCreateArguments(destination: output, sources: urls))
-        progress?(.finished)
-        return .single(output)
+        do {
+            progress?(.started)
+            if Task.isCancelled { throw CancellationError() }
+            try await run(executable: tarExecutable, arguments: tarCreateArguments(destination: output, sources: urls))
+            if Task.isCancelled { throw CancellationError() }
+            try validateArchiveInputs(urls)
+            progress?(.finished)
+            return .single(output)
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            do {
+                try validateArchiveInputs(urls)
+            } catch {
+                throw error
+            }
+            throw error
+        }
     }
 
     /// Unpacks a zip into a fresh folder. Returns the folder so the result can
     /// be revealed in Finder.
     @discardableResult
     static func unzip(_ archive: URL, into folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
+        try validateArchiveInputs([archive])
         let destination = extractDestination(for: archive, in: folder)
-        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        progress?(.started)
-        try await run(executable: unzipExecutable, arguments: unzipArguments(archive: archive, destination: destination))
-        progress?(.finished)
-        return .single(destination)
+        do {
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            progress?(.started)
+            try await run(executable: unzipExecutable, arguments: unzipArguments(archive: archive, destination: destination))
+            if Task.isCancelled { throw CancellationError() }
+            progress?(.finished)
+            return .single(destination)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
     }
 
     /// Extracts a tar into a fresh folder.
     @discardableResult
     static func untar(_ archive: URL, into folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
+        try validateArchiveInputs([archive])
         let destination = extractDestination(for: archive, in: folder)
-        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        progress?(.started)
-        try await run(executable: tarExecutable, arguments: tarExtractArguments(archive: archive, destination: destination))
-        progress?(.finished)
-        return .single(destination)
+        do {
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            progress?(.started)
+            try await run(executable: tarExecutable, arguments: tarExtractArguments(archive: archive, destination: destination))
+            if Task.isCancelled { throw CancellationError() }
+            progress?(.finished)
+            return .single(destination)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
     }
 
     /// Uses whichever optional extractor is installed, into a fresh folder.
@@ -228,20 +282,27 @@ enum ArchiveService {
         guard let executable = findExecutable(anyOf: ["7z", "7za", "7zz", "unar", "unrar"]) else {
             throw TransformError.notAvailable(comingLaterLabel)
         }
+        try validateArchiveInputs([archive])
         let destination = extractDestination(for: archive, in: folder)
-        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        let name = (executable as NSString).lastPathComponent
-        let arguments: [String]
-        if name.hasPrefix("7z") {
-            arguments = ["x", "-y", "-o\(destination.path)", archive.path]
-        } else if name == "unar" {
-            arguments = ["-f", "-d", destination.path, archive.path]
-        } else {
-            arguments = unrarExtractArguments(archive: archive, destination: destination)
+        do {
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            let name = (executable as NSString).lastPathComponent
+            let arguments: [String]
+            if name.hasPrefix("7z") {
+                arguments = ["x", "-y", "-o\(destination.path)", archive.path]
+            } else if name == "unar" {
+                arguments = ["-f", "-d", destination.path, archive.path]
+            } else {
+                arguments = unrarExtractArguments(archive: archive, destination: destination)
+            }
+            progress?(.started)
+            try await run(executable: executable, arguments: arguments)
+            if Task.isCancelled { throw CancellationError() }
+            progress?(.finished)
+            return .single(destination)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
         }
-        progress?(.started)
-        try await run(executable: executable, arguments: arguments)
-        progress?(.finished)
-        return .single(destination)
     }
 }

@@ -38,13 +38,7 @@ enum PdfTransform {
     }
 
     private static func outputURL(named base: String, in parent: URL) -> URL {
-        var candidate = parent.appendingPathComponent(base).appendingPathExtension("pdf")
-        var number = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = parent.appendingPathComponent("\(base) \(number)").appendingPathExtension("pdf")
-            number += 1
-        }
-        return candidate
+        TransformOutputNaming.uniqueFile(stem: base, extension: "pdf", in: parent)
     }
 
     // MARK: Real work
@@ -56,10 +50,11 @@ enum PdfTransform {
             var completed = 0
             progress?(.of(completed, urls.count))
             for url in urls {
-                if let document = PDFDocument(url: url) {
-                    for index in 0..<document.pageCount {
-                        if let page = document.page(at: index) { merged.insert(page, at: merged.pageCount) }
-                    }
+                guard let document = PDFDocument(url: url), document.pageCount > 0 else {
+                    throw TransformError.unreadableInput(url.lastPathComponent)
+                }
+                for index in 0..<document.pageCount {
+                    if let page = document.page(at: index) { merged.insert(page, at: merged.pageCount) }
                 }
                 completed += 1
                 progress?(.of(completed, urls.count))
@@ -76,7 +71,7 @@ enum PdfTransform {
     @discardableResult
     static func split(_ url: URL, ranges: String, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
-            guard let document = PDFDocument(url: url) else { throw TransformError.unreadable }
+            guard let document = PDFDocument(url: url) else { throw TransformError.unreadableInput(url.lastPathComponent) }
             let selection = parsePageRanges(ranges, pageCount: document.pageCount)
             guard !selection.isEmpty else { throw TransformError.invalidRange }
             let base = url.deletingPathExtension().lastPathComponent
@@ -119,7 +114,7 @@ enum PdfTransform {
     @discardableResult
     static func compress(_ url: URL, quality: CGFloat = 0.7, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
-            guard let document = PDFDocument(url: url) else { throw TransformError.unreadable }
+            guard let document = PDFDocument(url: url) else { throw TransformError.unreadableInput(url.lastPathComponent) }
             let compact = PDFDocument()
             let scale: CGFloat = 2
             progress?(.of(0, document.pageCount))

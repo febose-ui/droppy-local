@@ -170,6 +170,14 @@ enum DropRecipePlanner {
         return cleanBase + suffix
     }
 
+    /// Deterministic recipe output name for one collision number. The stem
+    /// is shortened only when the full component would exceed the filesystem's
+    /// 255-byte limit, accounting for the exact collision suffix in use.
+    static func filename(stem: String, ext: String, number: Int) -> String {
+        let collision = number <= 1 ? "" : "-\(number)"
+        return TransformOutputNaming.component(stem: stem, collision: collision, extension: ext)
+    }
+
     static func allocateFilename(
         stem: String,
         ext: String,
@@ -190,7 +198,7 @@ enum DropRecipePlanner {
         let stemKey = "\(stem.lowercased()).\(ext.lowercased())"
         var number = max(1, nextNumberByStemLower[stemKey] ?? 1)
         while true {
-            let candidate = number == 1 ? "\(stem).\(ext)" : "\(stem)-\(number).\(ext)"
+            let candidate = filename(stem: stem, ext: ext, number: number)
             let lower = candidate.lowercased()
             if !reservedLower.contains(lower),
                directory.map({ DropRecipeFS.entryExists(path: $0.appendingPathComponent(candidate).path) }) != true {

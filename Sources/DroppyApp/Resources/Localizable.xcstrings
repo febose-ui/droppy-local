@@ -30977,6 +30977,40 @@
         }
       }
     },
+    "The file “%@” couldn’t be read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file “%@” couldn’t be read."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o ficheiro “%@”."
+          }
+        }
+      }
+    },
+    "The file “%@” isn’t there any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file “%@” isn’t there any more."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro “%@” já não está lá."
+          }
+        }
+      }
+    },
     "The file is checked again before entering Basket.": {
       "extractionState": "manual",
       "localizations": {
