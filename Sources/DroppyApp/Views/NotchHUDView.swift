@@ -219,8 +219,12 @@ struct NotchHUDView: View {
             }
             island.lastInteraction = Date()
             // Long enough for a shelf opening now to read it; cleared so asking
-            // for the same place again counts as a change.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { island.destination = nil }
+            // for the same place again counts as a change. Rapid page actions may
+            // replace the destination before that delay ends, so only clear the
+            // exact request this timer belongs to.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                island.destination = Self.clearedDestination(current: island.destination, handled: destination)
+            }
         }
         .onChange(of: shelfEnabled) { _, enabled in
             if !enabled, tab == .shelf { tab = .today }
@@ -237,6 +241,12 @@ struct NotchHUDView: View {
                 }
             }
         }
+    }
+
+    /// Clear only the destination request a delayed cleanup owns; rapid switches
+    /// must not be erased by an earlier request's timer.
+    static func clearedDestination(current: Destination?, handled: Destination) -> Destination? {
+        current == handled ? nil : current
     }
 
     // MARK: Compact pill — content lives on either side of the notch

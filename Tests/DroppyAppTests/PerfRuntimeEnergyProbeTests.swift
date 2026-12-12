@@ -172,4 +172,12 @@ final class PerfRuntimeEnergyProbeTests: XCTestCase {
         XCTAssertFalse(source.contains("repeating: Self.activePointerInterval"))
     }
 
+    func testDestinationCleanupCannotEraseANewerRapidSwitch() {
+        let today = NotchHUDView.Destination.page(.today)
+        let files = NotchHUDView.Destination.page(.files)
+        XCTAssertNil(NotchHUDView.clearedDestination(current: today, handled: today))
+        XCTAssertEqual(NotchHUDView.clearedDestination(current: files, handled: today), files)
+        XCTAssertEqual(NotchHUDView.clearedDestination(current: nil, handled: today), nil)
+    }
+
 }
