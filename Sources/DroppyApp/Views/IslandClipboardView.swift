@@ -135,7 +135,8 @@ struct IslandClipboardView: View {
     /// per Clips mount; clicking Nearby share still re-verifies files live).
     @State var nearbyCapability: ClipNearbyCapability
     @State var isDropTargeted = false
-    @FocusState var searchFocused: Bool
+    @FocusState var focus: ClipFocus?
+    @State var selectedClipID: ClipboardItem.ID?
     @AppStorage(SettingsKey.clipboardLayout, store: .droppy) var layout = "New clipboard"
     @AppStorage(SettingsKey.clipboardShowFilters, store: .droppy) var showFilters = false
     @AppStorage(SettingsKey.clipboardShowTitles, store: .droppy) var showTitles = true
@@ -146,6 +147,11 @@ struct IslandClipboardView: View {
 
     static let tint = DroppyUI.Palette.clipCyan
     static let inverseInk = Color(nsColor: .windowBackgroundColor)
+
+    enum ClipFocus: Hashable {
+        case search
+        case results
+    }
 
     /// What Escape in the Clips search field should do: clear a live search
     /// first, then (on the next press) give up focus so the island root can
@@ -195,9 +201,12 @@ struct IslandClipboardView: View {
         .overlay {
             if isDropTargeted { dropHint }
         }
-        .onChange(of: searchFocused) { _, focused in
-            island.isEditingText = focused
+        .onChange(of: focus) { _, focused in
+            island.isEditingText = focused == .search
             island.lastInteraction = Date()
+        }
+        .onChange(of: filtered.map(\.id)) { _, ids in
+            if let selectedClipID, !ids.contains(selectedClipID) { self.selectedClipID = nil }
         }
         .onChange(of: clipboard.items) { _, newItems in
             availability.reconcile(with: newItems)
@@ -206,7 +215,7 @@ struct IslandClipboardView: View {
             sourceIcons.startObserving()
             guard autoFocus else { return }
             island.makeKey()
-            searchFocused = true
+            focus = .search
         }
         .onDisappear {
             island.isEditingText = false
@@ -265,7 +274,7 @@ struct IslandClipboardView: View {
 
     func cardContent(_ filtered: [ClipboardItem]) -> some View {
         VStack(spacing: 8) {
-            searchField
+            searchField(filtered: filtered)
             if showFiltersOverride ?? showFilters { filterPills }
             results(filtered)
                 .id(clipboard.selectedFilter)
@@ -293,29 +302,61 @@ struct IslandClipboardView: View {
         } else if filtered.isEmpty {
             EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))
         } else if (layoutOverride ?? layout) == "New clipboard" {
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: ClipboardCardLayout.gridColumns(scale: DroppyUI.typeScale), spacing: 8) {
-                    ForEach(filtered) { clipCard($0) }
+            let columns = ClipboardCardLayout.columnCount(scale: DroppyUI.typeScale)
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVGrid(columns: ClipboardCardLayout.gridColumns(scale: DroppyUI.typeScale), spacing: 8) {
+                        ForEach(filtered) { item in
+                            clipCard(item)
+                                .id(item.id)
+                        }
+                    }
+                    .padding(2)
+                    .padding(.bottom, 20)
                 }
-                .padding(2)
-                .padding(.bottom, 20)
-            }
-            .bottomScrollFade(18)
-        } else {
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 4) {
-                    ForEach(filtered) { item in
-                        clipRow(item)
+                .bottomScrollFade(18)
+                .onChange(of: selectedClipID) { _, id in
+                    guard let id else { return }
+                    withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) {
+                        proxy.scrollTo(id)
                     }
                 }
-                .padding(.bottom, 16)
+                .focusable()
+                .focused($focus, equals: .results)
+                .onKeyPress(phases: .down) { press in
+                    handleClipListKey(press, filtered: filtered, columns: columns)
+                }
             }
-            .bottomScrollFade(18)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 4) {
+                        ForEach(filtered) { item in
+                            clipRow(item)
+                                .id(item.id)
+                        }
+                    }
+                    .padding(.bottom, 16)
+                }
+                .bottomScrollFade(18)
+                .onChange(of: selectedClipID) { _, id in
+                    guard let id else { return }
+                    withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) {
+                        proxy.scrollTo(id)
+                    }
+                }
+                .focusable()
+                .focused($focus, equals: .results)
+                .onKeyPress(phases: .down) { press in
+                    handleClipListKey(press, filtered: filtered, columns: 1)
+                }
+            }
         }
     }
 
-    var searchField: some View {
-        HStack(spacing: 6) {
+    func searchField(filtered: [ClipboardItem]) -> some View {
+        let searchFocused = focus == .search
+        return HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 9))
                 .foregroundStyle(Color.secondary)
@@ -323,7 +364,7 @@ struct IslandClipboardView: View {
                 .textFieldStyle(.plain)
                 .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.primary)
-                .focused($searchFocused)
+                .focused($focus, equals: .search)
                 // Escape clears the search before it leaves the field; a
                 // second Escape, with the field no longer focused, reaches the
                 // island root and collapses it.
@@ -332,8 +373,16 @@ struct IslandClipboardView: View {
                     case .clearQuery:
                         clipboard.searchQuery = ""
                     case .resignFocus:
-                        searchFocused = false
+                        focus = nil
                     }
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    guard !filtered.isEmpty else { return .ignored }
+                    if selectedClipID == nil || !filtered.contains(where: { $0.id == selectedClipID }) {
+                        selectedClipID = filtered.first?.id
+                    }
+                    focus = .results
                     return .handled
                 }
                 .accessibilityLabel(L10n.s("Search clips"))
@@ -374,6 +423,34 @@ struct IslandClipboardView: View {
             }
             Spacer()
         }
+    }
+
+    /// ↑/↓ move by one visual row in the grid (one clip in the list), ←/→
+    /// move sideways where a grid has sideways neighbours, Return/Space copy
+    /// the selected clip, and Escape first clears selection then returns to
+    /// the search field. The scroll view owns focus; the selected row/card
+    /// carries the visible ring so the large hit target remains one stop.
+    func handleClipListKey(_ press: KeyPress, filtered: [ClipboardItem], columns: Int) -> KeyPress.Result {
+        guard focus == .results else { return .ignored }
+        island.lastInteraction = Date()
+        switch press.key {
+        case .return, .space:
+            guard let selectedClipID, let item = filtered.first(where: { $0.id == selectedClipID }) else { return .ignored }
+            copy(item)
+        case .escape:
+            if selectedClipID != nil {
+                selectedClipID = nil
+            } else {
+                focus = .search
+            }
+        default:
+            let ids = filtered.map(\.id)
+            guard let target = ClipKeyboardNavigation.targetID(ids: ids, selected: selectedClipID, key: press.key, columns: columns) else {
+                return .ignored
+            }
+            selectedClipID = target
+        }
+        return .handled
     }
 
     var emptyState: some View {

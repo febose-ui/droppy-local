@@ -17,6 +17,7 @@ final class KeyboardFocusAuditTests: XCTestCase {
 
     func testIslandComposerPagesHaveOneVisualKeyLoopAndFocusRings() async throws {
         let fixture = Fixture()
+        SnapshotRenderer.addClipFixtures(to: fixture.clipboard)
         let pages: [(String, AnyView)] = [
             ("homework", fixture.wrap(IslandHomeworkView(store: fixture.store, calendar: fixture.calendar, island: fixture.island))),
             ("notes", fixture.wrap(IslandNotesView(store: fixture.store, island: fixture.island))),

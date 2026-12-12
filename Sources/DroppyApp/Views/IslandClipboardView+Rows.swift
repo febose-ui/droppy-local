@@ -8,6 +8,7 @@ extension IslandClipboardView {
             item: item,
             status: status,
             copied: copiedID == item.id,
+            keyboardSelected: selectedClipID == item.id,
             showTitles: showTitles,
             showTags: showTags,
             showSource: showSourceOverride ?? showSource,
@@ -28,6 +29,7 @@ extension IslandClipboardView {
         let title = ClipIntakePresentation.title(for: item)
         let context = ClipIntakePresentation.context(for: item, availability: status)
 
+        let keyboardSelected = selectedClipID == item.id
         return HStack(spacing: 8) {
             Image(systemName: iconName(for: item))
                 .font(.system(size: 10, weight: .semibold))
@@ -112,9 +114,10 @@ extension IslandClipboardView {
         .padding(.vertical, 6)
         .modifier(HoverRowStyle(base: item.isPinned ? 0.07 : 0.035, radius: 9))
         .overlay {
-            if missing {
+            if keyboardSelected || missing {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(DroppyUI.amber.opacity(0.35), lineWidth: 0.75)
+                    .strokeBorder(keyboardSelected ? Self.tint.opacity(0.85) : DroppyUI.amber.opacity(0.35),
+                                  lineWidth: keyboardSelected ? 1.25 : 0.75)
                     .allowsHitTesting(false)
             }
         }
@@ -127,6 +130,7 @@ extension IslandClipboardView {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(ClipIntakePresentation.accessibilityLabel(for: item, availability: status, copied: copied))
         .accessibilityHint(L10n.s("Copies this clip to the clipboard"))
+        .accessibilityAddTraits(keyboardSelected ? .isSelected : [])
         .accessibilityAction(named: L10n.s("Copy clip")) { copy(item) }
         .task(id: ClipAvailabilityKey(item)) {
             await availability.checkIfNeeded(for: item)

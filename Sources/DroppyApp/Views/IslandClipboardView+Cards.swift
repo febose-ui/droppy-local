@@ -8,6 +8,7 @@ extension IslandClipboardView {
             item: item,
             status: status,
             copied: copiedID == item.id,
+            keyboardSelected: selectedClipID == item.id,
             showTitles: showTitles,
             showTags: showTags,
             showSource: showSourceOverride ?? showSource,
@@ -31,6 +32,7 @@ extension IslandClipboardView {
         // An image clip waits for its passive availability check before loading
         // art so unverified or slow files aren't read synchronously in body.
         let onArt = (kind == .image && status == .available) || swatch != nil
+        let keyboardSelected = selectedClipID == item.id
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
         // The artwork is decoded off the main thread at the size the card
@@ -51,8 +53,8 @@ extension IslandClipboardView {
             .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt, availability: status) }
             .overlay {
                 shape.strokeBorder(
-                    copied ? Self.tint.opacity(0.9) : Color.white.opacity(item.isPinned ? 0.24 : 0.08),
-                    lineWidth: copied ? 1.5 : 0.75
+                    copied ? Self.tint.opacity(0.9) : keyboardSelected ? Self.tint.opacity(0.7) : Color.white.opacity(item.isPinned ? 0.24 : 0.08),
+                    lineWidth: copied || keyboardSelected ? 1.5 : 0.75
                 )
             }
             .clipShape(shape)
@@ -66,6 +68,7 @@ extension IslandClipboardView {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(cardAccessibilityLabel(item, kind: kind, status: status, copied: copied))
             .accessibilityHint(L10n.s("Copies this clip to the clipboard"))
+            .accessibilityAddTraits(keyboardSelected ? .isSelected : [])
             .accessibilityAction(named: L10n.s("Copy clip")) { copy(item) }
         }
         .task(id: ClipAvailabilityKey(item)) {
