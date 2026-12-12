@@ -46,6 +46,7 @@ public final class ClipboardService: ObservableObject {
     /// A separate key keeps the migration reversible: plaintext is never
     /// overwritten in place before a verified ciphertext has been written.
     static let encryptedStorageKey = "droppy.clipboard.v1.encrypted"
+    static let corruptedStorageKey = "droppy.clipboard.v1.corrupted"
     /// Raw constant defined here so Settings needs no registry edit.
     nonisolated public static let encryptionEnabledKey = ClipboardEncryption.enabledKey
     var encryption: ClipboardEncryption?

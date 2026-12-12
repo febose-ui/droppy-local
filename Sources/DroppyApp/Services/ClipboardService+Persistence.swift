@@ -30,9 +30,23 @@ extension ClipboardService {
             stored = nil
         } else {
             stored = defaults.data(forKey: storageKey)
+            if stored == nil, defaults.data(forKey: Self.corruptedStorageKey) != nil {
+                historyUnavailable = true
+            }
         }
         guard let stored, let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: stored) else {
+            if let stored, !isEncryptionEnabled,
+               defaults.data(forKey: Self.encryptedStorageKey) == nil {
+                historyUnavailable = true
+                if defaults.data(forKey: Self.corruptedStorageKey) == nil {
+                    defaults.set(stored, forKey: Self.corruptedStorageKey)
+                }
+                defaults.removeObject(forKey: storageKey)
+            }
             return
+        }
+        if !isEncryptionEnabled, defaults.data(forKey: Self.encryptedStorageKey) == nil {
+            historyUnavailable = false
         }
         // Earlier builds seeded these three demo clips on first launch, each
         // with its own detail. Match the exact seeded (detail, text) pair so a
