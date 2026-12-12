@@ -1,0 +1,44 @@
+# Relay 8D handoff — 2026-12-12
+
+Branch `relay8d/droppy-dec12`, continuing directly from `relay8c/droppy-dec11b` at `cb2d215b1`. Local commits only: no push, no PR, nothing installed, and `/Users/ops/droppy` is not updated by this thread.
+
+Read first:
+
+- `docs/handoff-relay8c-dec11.md` — R8C-1 through R8C-31 are complete; do not redo them.
+- `docs/handoff-relay8-dec11.md` — R8-1 through R8-39 are complete; do not redo them.
+- `docs/handoff-merge-main-into-relay8b.md` — merge direction and continuation guide. Main wins product/UI surfaces; relay's orthogonal accessibility, Dynamic Type, performance, cache and memory work sits on top as small patches.
+
+Items are numbered R8D-1, R8D-2, … with evidence.
+
+## Starting state
+
+- Required start command: `git merge --no-edit relay8c/droppy-dec11b` returned **Already up to date**; `git status --short --branch` was clean on `relay8d/droppy-dec12`; `git log -10` began at `cb2d215b1 fix(usage): distinguish failed connections and render nine recovery and scale scenarios`.
+- No `.agents/inbox/` directory exists in this worktree, so there was no inbox to read.
+- Applied `/Users/ops/.prompts/20261212/droppy_carry.patch` with `git apply --3way`; the pre-application `git apply --check` was clean. Verification is recorded in R8D-1.
+- Board: the `Codex relay8c solo` claim is marked released at 2026-12-11 23:26; relay8d claimed this branch/worktree in `.agents/board.md`.
+
+## Items
+
+- **R8D-1: relay8c carry-over applied, repaired and verified.** `/Users/ops/.prompts/20261212/droppy_carry.patch` applied cleanly with `git apply --3way`; nothing in the old worktree was modified. The carry was not assumed sound: the first full run exposed one real carry integration defect, a stale dead-control citation to renamed `SettingsLockAndShortcutsPanes.swift`; it now cites `SettingsLockScreenPane.swift`. No part of the split was dropped. Line-count evidence (before → after):
+
+  | Split source | Lines |
+  |---|---:|
+  | `DropRecipesView.swift` | 4,920 → absent |
+  | `DropRecipesWindowController.swift` | 3,429 → 123 |
+  | `CLIProxyService.swift` | 1,633 → 255 |
+  | `BasketWindow.swift` | 1,427 → 569 |
+  | `IslandNotesView.swift` | 1,291 → 840 |
+  | `IslandAgentsView.swift` | 1,239 → 642 |
+  | `IslandClipboardView.swift` | 1,111 → 1,041 |
+  | `AgentMonitor.swift` | 942 → 145 |
+  | `IslandCalendarView.swift` | 938 → renamed/split as `IslandDayList.swift` (889) |
+  | `UsageReport.swift` | 869 → 281 |
+  | `SettingsComponents.swift` | 849 → 171 |
+  | `DroppyDesign.swift` | 762 → 404 |
+  | `SettingsLockAndShortcutsPanes.swift` | 745 → split as `SettingsShortcutsPane.swift` (652) + `SettingsLockScreenPane.swift` (96) |
+
+  Destination seams now carry the extracted responsibilities: design controls/states/player bits/utilities (151/59/118/38), agent reading and rows (797/336/263), proxy client/store (1,020/360), usage reader (589), basket view/review (832/32), clip artwork (72), note rows (453), Settings row families (282/402), and Transform session/search/preview/report/status/summary/workflow/quick-view/section/relaunch-probe files (1,606/1,283/600/124/280/402/175/1,045/471/2,267). The full carried inventory is in `docs/relay8c-swift-inventory.md`.
+
+  The carry also included two deliberate non-cosmetic changes that were verified rather than hidden in the file move: Transform Recent search still uses literal folded matching but now scans UTF-8 bytes with `memmem`, with a new Unicode/hidden-output-count regression test; and four load-sensitive layout benchmarks now report wall time while asserting current-thread CPU time, because preemption rather than app work had been failing them. Their explicit probe counters still fail main-thread filesystem access.
+
+  Evidence: `swift build` green (host load 9.17/6.79/9.70). Focused final runs after the citation repair: core design/source-scan seams **38 tests, 0 failures**; proxy/usage/agent seams **36 tests, 0 failures**; Transform/Drop Recipe seams **137 tests, 2 skipped, 0 failures**; basket/notes/schedule/settings/clips seams **254 tests, 0 failures**. Logs: `/tmp/relay8d-focused-carry-1.log`, `/tmp/relay8d-focused-carry-transform.log`, `/tmp/relay8d-focused-carry-2-final.log`. Full suite after repair: **1,440 tests, 11 skipped, 0 failures in 187.142 s**; host load moved from 11.51/11.42/11.81 to 8.99/10.67/11.44. Log: `/tmp/relay8d-swift-test-carry-full2.log`.
