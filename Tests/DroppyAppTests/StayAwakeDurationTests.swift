@@ -46,6 +46,24 @@ final class StayAwakeDurationTests: XCTestCase {
     }
 
     @MainActor
+    func testAwakeTimersRegisterOnceWithDistinctProbeLabels() {
+        let registry = RuntimeTimerRegistry(enabled: true)
+        let service = AwakeService(timerRegistry: registry)
+        service.setActive(true, endsAt: Date().addingTimeInterval(60))
+        service.setLidClosedActive(true, minimumBattery: 0)
+        defer {
+            service.setLidClosedActive(false)
+            service.setActive(false)
+        }
+
+        let snapshot = registry.snapshot()
+        XCTAssertEqual(snapshot.total, 2)
+        XCTAssertEqual(snapshot.labels["timer.awake.end"], 1)
+        XCTAssertEqual(snapshot.labels["timer.awake.lid-safety"], 1)
+        XCTAssertNil(snapshot.labels["timer.awake.power-source"])
+    }
+
+    @MainActor
     func testAutomaticExpiryTurnsOffOwningStorePreference() {
         let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
