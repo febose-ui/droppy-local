@@ -24,6 +24,7 @@ extension NotchPanel {
         }
         timer.tolerance = interval * 0.2
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.notch.pointer")
         pointerTimer = timer
     }
 

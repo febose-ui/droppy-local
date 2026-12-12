@@ -66,6 +66,8 @@ final class AwakeService: ObservableObject {
                 }
                 timer.tolerance = 5
                 RunLoop.main.add(timer, forMode: .common)
+            RuntimeTimerRegistry.shared.track(timer, label: "timer.awake.power-source")
+                RuntimeTimerRegistry.shared.track(timer, label: "timer.awake.end")
                 expiryTimer = timer
             }
         } else {

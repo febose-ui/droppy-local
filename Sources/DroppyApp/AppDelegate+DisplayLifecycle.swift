@@ -26,6 +26,7 @@ extension AppDelegate {
         }
         timer.tolerance = DisplaySyncSchedule.tolerance(forInterval: interval)
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.display-sync")
         displaySyncTimer = timer
     }
 
@@ -53,6 +54,7 @@ extension AppDelegate {
         }
         timer.tolerance = 15
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.away-watch")
     }
 
     /// "Clear history on quit" empties the history file the running copy uses,

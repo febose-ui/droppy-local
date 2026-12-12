@@ -142,6 +142,7 @@ final class NowPlayingService: ObservableObject {
         }
         timer.tolerance = interval * 0.25
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.media.poll")
         self.timer = timer
     }
 

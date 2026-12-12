@@ -37,6 +37,7 @@ extension ShelfTrayStore {
             Task { @MainActor in self?.expireClearUndo() }
         }
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.tray.clear-undo")
         clearUndoTimer = timer
     }
 

@@ -9,6 +9,7 @@ final class BackgroundTicker: @unchecked Sendable {
     private let lock = NSLock()
     private var interval: TimeInterval
     private var isCancelled = false
+    private var perfToken: UUID?
 
     init(label: String, interval: TimeInterval, leeway: TimeInterval? = nil, qos: DispatchQoS = .utility,
          handler: @escaping @Sendable () -> Void) {
@@ -18,6 +19,7 @@ final class BackgroundTicker: @unchecked Sendable {
         timer.schedule(deadline: .now() + interval, repeating: interval,
                        leeway: .milliseconds(Int((leeway ?? interval * 0.25) * 1000)))
         timer.resume()
+        perfToken = RuntimeTimerRegistry.shared.trackBackground(label: label)
     }
 
     /// Changes the cadence; the next tick comes one new interval from now.
@@ -36,6 +38,8 @@ final class BackgroundTicker: @unchecked Sendable {
         guard !isCancelled else { return }
         isCancelled = true
         timer.cancel()
+        RuntimeTimerRegistry.shared.untrackBackground(perfToken)
+        perfToken = nil
     }
 
     deinit { cancel() }

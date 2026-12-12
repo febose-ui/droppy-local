@@ -150,6 +150,7 @@ final class TeleprompterDroplet: ObservableObject {
             onMain { self?.advance(from: Date()) }
         }
         RunLoop.main.add(ticker, forMode: .common)
+        RuntimeTimerRegistry.shared.track(ticker, label: "timer.droplet.teleprompter")
         timer = ticker
     }
 

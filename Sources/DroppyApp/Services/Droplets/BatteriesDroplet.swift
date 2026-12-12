@@ -200,6 +200,7 @@ final class BatteriesDroplet: ObservableObject {
             onMain { self?.refresh() }
         }
         RunLoop.main.add(fresh, forMode: .common)
+        RuntimeTimerRegistry.shared.track(fresh, label: "timer.droplet.batteries")
         timer = fresh
         hasScheduledTimer = true
         refresh()

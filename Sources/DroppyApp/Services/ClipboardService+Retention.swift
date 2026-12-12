@@ -234,6 +234,7 @@ extension ClipboardService {
             Task { @MainActor in self?.expireClearUndo() }
         }
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.clipboard.clear-undo")
         clearUndoTimer = timer
     }
 

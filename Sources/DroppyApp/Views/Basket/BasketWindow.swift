@@ -524,6 +524,7 @@ final class BasketController {
             Task { @MainActor in self?.sampleDrag() }
         }
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.basket.drag-sample")
         dragTimer = timer
     }
 

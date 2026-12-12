@@ -141,6 +141,7 @@ final class LiveActivityCenter: ObservableObject {
                 }
                 timer.tolerance = 0.25
                 RunLoop.main.add(timer, forMode: .common)
+                RuntimeTimerRegistry.shared.track(timer, label: "timer.live.brightness")
                 brightnessTicker = timer
             }
         } else if !wanted, active {

@@ -207,6 +207,7 @@ final class TimerDropletService: ObservableObject, DropletStartable {
         }
         timer.tolerance = 0.2
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.droplet.timer")
         ticker = timer
     }
 
