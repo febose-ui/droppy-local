@@ -30,6 +30,39 @@ final class KeyboardFocusAuditTests: XCTestCase {
         }
     }
 
+    /// Files, Today and Agents are the remaining island pages with row-level
+    /// actions. They use populated fixtures because an empty page can pass the
+    /// key-loop audit while every row a keyboard user actually needs remains a
+    /// click-only tap target.
+    func testFilesTodayAndAgentsPagesHaveOneVisualKeyLoopAndFocusRings() async throws {
+        let fixture = Fixture()
+        _ = SnapshotRenderer.addFilesFixtures(to: fixture.clipboard)
+        let recipeStore = DropRecipeStore(defaults: fixture.defaults)
+        let now = Date()
+        let previousAgents = AgentMonitor.shared.sessions
+        AgentMonitor.shared.seedForPreview([
+            AgentSession(id: "keyboard-agent", tool: .claude, project: "droppy",
+                         task: "Audit keyboard rows", activity: "Editing IslandAgentsView",
+                         isWorking: true, startedAt: now.addingTimeInterval(-120),
+                         statusSince: now.addingTimeInterval(-30)),
+        ])
+        defer { AgentMonitor.shared.seedForPreview(previousAgents) }
+
+        let pages: [(String, AnyView)] = [
+            ("files", fixture.wrap(IslandFilesView(clipboard: fixture.clipboard, island: fixture.island,
+                                                   recipeStore: recipeStore,
+                                                   onReviewInRecipes: { _, _, _ in Task { .empty } }))),
+            ("today", fixture.wrap(IslandTodayView(store: fixture.store, calendar: fixture.calendar, open: { _ in }))),
+            ("agents", fixture.wrap(IslandAgentsView(island: fixture.island))),
+        ]
+        for (name, page) in pages {
+            let (window, hosting) = host(page)
+            defer { window.close() }
+            try await settle(hosting, in: window)
+            try assertKeyLoopAndRings(in: hosting, surface: name)
+        }
+    }
+
     func testPopulatedQuotaGroupsAndFileTransformKeyboardPaths() async throws {
         let fixture = Fixture()
         for (name, view, size) in try RedesignedAuditSurfaces.make(in: self) {
