@@ -12,3 +12,36 @@
 Items are numbered SW01-1, SW01-2, … with evidence.
 
 ## Items
+
+- **SW01-1: strict-concurrency audit baseline.** Ran `swift build -Xswiftc -strict-concurrency=complete` with output in `/tmp/swarm-services-sc.log` (12:57:53–13:00:04; host load **10.56/11.41/18.34 → 17.55/16.93/19.76**). The audit build does not yet compile because `AgentHub.swift`'s shared-instance construction triggers the strict-mode error “default argument cannot be both main actor-isolated and actor-isolated” at line 90; that is the first lane defect to fix. Swift batch compilation repeats diagnostics once per batch, so both raw and deduplicated `(file,line,column,message,kind)` counts are recorded. Lane scope below excludes `Services/Transform`, `Services/Launcher` and `Services/Droplets`.
+
+  | Count | Raw diagnostics | Deduplicated diagnostics |
+  |---|---:|---:|
+  | Whole app target | 1,582 | 63 |
+  | Services+Models lane | 1,009 | 40 |
+
+  Deduplicated lane diagnostics by kind: `SendableClosureCaptures` 13; actor-isolation/uncategorized 10; `MutableGlobalVariable` 9; `SendingRisksDataRace` 8.
+
+  Deduplicated lane diagnostics by file:
+
+  | File | Count |
+  |---|---:|
+  | `Services/MediaScriptRunner.swift` | 5 |
+  | `Services/Notes/NoteCapture.swift` | 5 |
+  | `Services/NowPlayingService.swift` | 4 |
+  | `Services/Agents/AgentIPCServer.swift` | 4 |
+  | `Services/AgentActivityReader.swift` | 3 |
+  | `Services/L10n.swift` | 3 |
+  | `Services/Responsiveness.swift` | 2 |
+  | `Services/Share/ShareModel.swift` | 2 |
+  | `Services/ClipboardSync.swift` | 2 |
+  | `Services/AgentLauncher.swift` | 2 |
+  | `Services/FileActions.swift` | 2 |
+  | `Services/AppRuntime.swift` | 1 |
+  | `Services/Live/RecordingIndicator.swift` | 1 |
+  | `Services/MainRunLoopMonitor.swift` | 1 |
+  | `Services/Capture/ScreenRecorder.swift` | 1 |
+  | `Services/SystemStatsService.swift` | 1 |
+  | `Services/Integrations/MCPStdioTransport.swift` | 1 |
+
+  Real race candidates identified from the audit before editing: unsynchronized mutable locale override (`L10n.overrideLocale`), mutable recording ownership, non-Sendable formatter sharing, parallel transcript-store result writes, item-provider result writes, callback/result closures crossing executors, and main-actor teardown occurring from nonisolated `deinit`. The lock-protected slots in `DropLoads` are correct in intent but use `nonisolated(unsafe)` without its invariant being proved at the declaration.
