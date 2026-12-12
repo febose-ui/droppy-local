@@ -51,28 +51,28 @@ final class IslandPageStateConsistencyTests: XCTestCase {
     /// empty state entirely.
     func testIslandPagesUseTheSharedEmptyState() throws {
         let views = projectRoot().appendingPathComponent("Sources/DroppyApp/Views")
-        let required: [String: String] = [
-            "IslandClipboardView.swift": "Clips",
-            "IslandFilesView.swift": "Files",
-            "IslandTodayView.swift": "Schedule",
-            "IslandHomeworkView.swift": "Homework",
-            "IslandNotesView.swift": "Notes",
+        let required: [String: [String]] = [
+            "Clips": ["IslandClipboardView.swift", "IslandClipboardView+Cards.swift", "IslandClipboardView+Rows.swift"],
+            "Files": ["IslandFilesView.swift"],
+            "Schedule": ["IslandTodayView.swift"],
+            "Homework": ["IslandHomeworkView.swift"],
+            "Notes": ["IslandNotesView.swift", "IslandNotesView+Sections.swift", "IslandNotesView+Composer.swift"],
         ]
-        for (file, page) in required {
-            let source = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
-            XCTAssertTrue(source.contains("EmptyState("),
-                          "\(page) (\(file)) never uses the shared EmptyState")
+        for (page, files) in required {
+            let sources = try files.map { try String(contentsOf: views.appendingPathComponent($0), encoding: .utf8) }
+            XCTAssertTrue(sources.contains(where: { $0.contains("EmptyState(") }),
+                          "\(page) never uses the shared EmptyState")
         }
 
-        let loadingFiles: [String: String] = [
-            "IslandTodayView.swift": "Schedule",
-            "IslandHomeworkView.swift": "Homework",
-            "IslandAgentsView.swift": "Agents",
+        let loadingFiles: [String: [String]] = [
+            "Schedule": ["IslandTodayView.swift"],
+            "Homework": ["IslandHomeworkView.swift"],
+            "Agents": ["IslandAgentsView.swift"],
         ]
-        for (file, page) in loadingFiles {
-            let source = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
-            XCTAssertTrue(source.contains("QuietLoadingState("),
-                          "\(page) (\(file)) never uses the shared QuietLoadingState")
+        for (page, files) in loadingFiles {
+            let sources = try files.map { try String(contentsOf: views.appendingPathComponent($0), encoding: .utf8) }
+            XCTAssertTrue(sources.contains(where: { $0.contains("QuietLoadingState(") }),
+                          "\(page) never uses the shared QuietLoadingState")
         }
     }
 
