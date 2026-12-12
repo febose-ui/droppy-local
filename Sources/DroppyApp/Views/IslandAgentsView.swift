@@ -5,21 +5,21 @@ import SwiftUI
 /// Agents waiting on you come first, with Deny and Approve right in the row.
 /// Tapping a row opens its session sheet.
 struct IslandAgentsView: View {
-    @ObservedObject private var monitor = AgentMonitor.shared
-    @ObservedObject private var hub = AgentHub.shared
-    @ObservedObject private var hooks = AgentHookCenter.shared
+    @ObservedObject var monitor = AgentMonitor.shared
+    @ObservedObject var hub = AgentHub.shared
+    @ObservedObject var hooks = AgentHookCenter.shared
     var island: IslandState?
-    @AppStorage(AgentVisibility.key(.antigravity), store: .droppy) private var antigravityEnabled = true
-    @State private var hiddenFolders = LapPrivacy.hiddenFolders()
-    @State private var showsAntigravity = false
-    @State private var antigravityID: String?
-    @State private var showsLaunch = false
+    @AppStorage(AgentVisibility.key(.antigravity), store: .droppy) var antigravityEnabled = true
+    @State var hiddenFolders = LapPrivacy.hiddenFolders()
+    @State var showsAntigravity = false
+    @State var antigravityID: String?
+    @State var showsLaunch = false
     /// The row whose session sheet is open.
-    @State private var detailRowID: String?
+    @State var detailRowID: String?
     /// The finished or stuck row being handed to another agent.
-    @State private var handOffRowID: String?
-    @ObservedObject private var handoffs = AgentHandoffs.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State var handOffRowID: String?
+    @ObservedObject var handoffs = AgentHandoffs.shared
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     init(island: IslandState? = nil, showsLaunch: Bool = false, detailRowID: String? = nil) {
         self.island = island
@@ -28,7 +28,7 @@ struct IslandAgentsView: View {
     }
 
     /// A sheet grows out of the list unless Reduce Motion asks for a plain fade.
-    private var sheetTransition: AnyTransition {
+    var sheetTransition: AnyTransition {
         reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98))
     }
 
@@ -64,7 +64,7 @@ struct IslandAgentsView: View {
         }
     }
 
-    private var agentList: some View {
+    var agentList: some View {
         // Elapsed labels resolve in minutes: tick every 5s while an agent is
         // actively running/waiting and every 30s when idle to save CPU/battery.
         let hasActiveWork = !hub.pending.isEmpty
@@ -119,7 +119,7 @@ struct IslandAgentsView: View {
         }
     }
 
-    private var antigravityButton: some View {
+    var antigravityButton: some View {
         Button { showsAntigravity = true } label: {
             AgentToolTile(tool: AgentSession.Tool.antigravity.rawValue, size: 22)
         }
@@ -128,7 +128,7 @@ struct IslandAgentsView: View {
         .help(L10n.s("Antigravity tasks"))
     }
 
-    private var newButton: some View {
+    var newButton: some View {
         Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
                 .font(DroppyUI.bodyFont(.semibold))
@@ -173,7 +173,7 @@ struct IslandAgentsView: View {
     /// One entry in the list: a section heading or a row (with its waiting
     /// approval, if any). One ForEach for all of them, so a row that moves
     /// from Working to Earlier slides there instead of popping.
-    private enum Item: Identifiable {
+    enum Item: Identifiable {
         case heading(String, count: Int, tint: Color)
         case row(AgentRowModel, approval: PendingApproval?)
 
@@ -226,7 +226,7 @@ struct IslandAgentsView: View {
     }
 
     /// Each section's rows, in order; empty sections are left out.
-    private func items(_ rows: [AgentRowModel]) -> [Item] {
+    func items(_ rows: [AgentRowModel]) -> [Item] {
         AgentSection.allCases.flatMap { section -> [Item] in
             let members = rows.filter { AgentSection.of($0.state) == section }
             guard !members.isEmpty else { return [] }
@@ -235,7 +235,7 @@ struct IslandAgentsView: View {
     }
 
     /// The approval this row's agent is waiting on, by its hook or session id.
-    private func approval(for row: AgentRowModel) -> PendingApproval? {
+    func approval(for row: AgentRowModel) -> PendingApproval? {
         let keys = Set([row.hookID, row.monitor?.nativeSessionID].compactMap { $0?.lowercased() })
         guard !keys.isEmpty else { return nil }
         return hub.pending.first { keys.contains($0.request.agentId.lowercased()) }
@@ -243,7 +243,7 @@ struct IslandAgentsView: View {
 
     /// `covered` is true while a sheet is open over the list; the rows under it
     /// must not take keys then.
-    private func list(_ rows: [AgentRowModel], now: Date, covered: Bool) -> some View {
+    func list(_ rows: [AgentRowModel], now: Date, covered: Bool) -> some View {
         let items = items(rows)
         let matched = Set(items.compactMap { item -> String? in
             if case .row(_, let approval) = item { return approval?.id }
@@ -313,7 +313,7 @@ struct IslandAgentsView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: rows.isEmpty)
     }
 
-    private func openSheet(_ row: AgentRowModel) {
+    func openSheet(_ row: AgentRowModel) {
         if antigravityEnabled, let session = row.monitor, session.tool == .antigravity || session.via == .antigravity {
             antigravityID = session.nativeSessionID?.lowercased() ?? session.id
             showsAntigravity = true
@@ -325,7 +325,7 @@ struct IslandAgentsView: View {
     /// "Codex isn't connected to the notch · Connect": only for an agent whose
     /// CLI is installed and whose hook is missing or needs repair.
     @ViewBuilder
-    private var connectPrompt: some View {
+    var connectPrompt: some View {
         let needs = AgentHookInstaller.Agent.allCases.filter { agent in
             guard let status = hooks.statuses[agent], AgentHookCenter.cliInstalled(agent) else { return false }
             return !status.isGood && (status.reachable || !status.installed)
@@ -373,7 +373,7 @@ struct IslandAgentsView: View {
 
     // MARK: Session sheet
 
-    private func sheet(for row: AgentRowModel, rows: [AgentRowModel], now: Date) -> some View {
+    func sheet(for row: AgentRowModel, rows: [AgentRowModel], now: Date) -> some View {
         AgentSessionSheet(
             row: row,
             session: row.hookID.flatMap { hub.sessions[$0] },
@@ -394,249 +394,4 @@ struct IslandAgentsView: View {
         )
     }
 
-    // MARK: Launch, resume, open terminal, stop
-
-    /// Where agents have worked lately, newest first: the folder menu's shortcuts.
-    private var recentFolders: [String] {
-        var seen = Set<String>()
-        let paths = monitor.sessions.sorted { $0.statusSince > $1.statusSince }.compactMap(\.repoPath)
-            + hub.sessions.values.sorted { $0.lastEventAt > $1.lastEventAt }.map(\.repoPath)
-        return paths.filter { seen.insert($0).inserted && AgentTerminalLauncher.isFolder(URL(fileURLWithPath: $0)) }.prefix(6).map { $0 }
-    }
-
-    /// The agent's own process: the monitor's record, else the hook's.
-    private func pid(of row: AgentRowModel) -> Int32? {
-        row.monitor?.processID ?? row.hookID.flatMap { hub.sessions[$0]?.pid }
-    }
-
-    /// The process Stop may interrupt: a terminal agent's own, never a host
-    /// app's (a T3 thread's process is T3 itself).
-    private func interruptiblePID(of row: AgentRowModel) -> Int32? {
-        if let session = row.monitor {
-            guard session.via == nil, [.claude, .codex, .gemini, .cursor, .copilot].contains(session.tool) else { return nil }
-            return session.processID ?? row.hookID.flatMap { hub.sessions[$0]?.pid }
-        }
-        return row.hookID.flatMap { hub.sessions[$0]?.pid }
-    }
-
-    private func canStop(_ row: AgentRowModel) -> Bool {
-        guard [.running, .waiting, .stuck].contains(row.state) else { return false }
-        let steerable = row.hookID.flatMap { hub.sessions[$0] }.map { $0.kind.canSteer } ?? false
-        return steerable || approval(for: row) != nil || interruptiblePID(of: row) != nil
-    }
-
-    /// Its terminal tab to the front (by tty), else its app.
-    private func openTerminal(_ row: AgentRowModel) {
-        if AgentTerminalLauncher.openTerminal(pid: pid(of: row)) { return }
-        jump(to: row)
-    }
-
-    /// The app the agent runs in (Terminal, T3 Code, the agent's own app).
-    private func jump(to row: AgentRowModel) {
-        if let session = row.monitor {
-            AgentLauncher.open(session) {}
-        } else if let pid = pid(of: row) {
-            _ = AgentLauncher.activateOwner(of: pid)
-        }
-    }
-
-    private func stop(_ row: AgentRowModel) {
-        // The approval's own agent id: a row can match its approval by the
-        // session's native id while having no hook id of its own.
-        let agent = approval(for: row)?.request.agentId ?? row.hookID
-        let stopped = hub.stop(agent: agent, pid: interruptiblePID(of: row))
-        let name = AgentNames.short(row.viaName ?? row.toolName)
-        LiveActivityCenter.shared.announce(stopped ? L10n.f("Stopped %@", name) : L10n.f("Couldn't stop %@", name),
-                                           symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",
-                                           tint: stopped ? DroppyUI.dangerHex : DroppyUI.cautionHex)
-        if stopped { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { detailRowID = nil } }
-    }
-
-    private func actions(for row: AgentRowModel) -> [AgentRowAction] {
-        var actions = [AgentRowAction(symbol: "terminal", title: L10n.s("Open terminal")) { openTerminal(row) }]
-        if [.done, .observing, .stuck, .errored].contains(row.state) {
-            actions.append(AgentRowAction(symbol: "arrowshape.turn.up.right", title: L10n.s("Hand to\u{2026}")) {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { handOffRowID = row.id }
-            })
-        }
-        if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
-            actions.append(AgentRowAction(symbol: "arrow.clockwise", title: L10n.s("Resume")) { resume(session) })
-        }
-        return actions
-    }
-
-    // MARK: Hand to…
-
-    private func repo(of row: AgentRowModel) -> String? {
-        row.monitor?.repoPath ?? row.hookID.flatMap { hub.sessions[$0]?.repoPath }
-    }
-
-    private func tool(of row: AgentRowModel) -> AgentSession.Tool? {
-        if let tool = row.monitor?.tool { return tool }
-        return row.hookID.flatMap { hub.sessions[$0]?.kind }.flatMap(\.sessionTool)
-    }
-
-    /// The original task, what it did and what it changed, ready to edit.
-    private func handoffTask(for row: AgentRowModel) -> String {
-        let session = row.hookID.flatMap { hub.sessions[$0] }
-        return AgentHandoffs.task(fromTool: row.toolName, project: row.project, task: session?.task ?? row.title,
-                                  steps: session?.steps ?? [], changedFiles: AgentHandoffs.changedFiles(repo: repo(of: row), edited: session?.editedFiles ?? []))
-    }
-
-    private func handOff(_ row: AgentRowModel, _ request: AgentLaunchRequest) {
-        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
-        case .success(let launch):
-            if let key = AgentHandoffs.key(for: row) {
-                handoffs.add(AgentHandoff(id: UUID().uuidString, fromKey: key, fromTool: row.toolName, launch: launch, task: request.task))
-            }
-            if let hookID = row.hookID {
-                hub.noteHandoff(from: hookID, text: L10n.f("Handed to %@ \u{00B7} %@", request.tool.rawValue, AgentHandoffs.firstLine(request.task)))
-            }
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { handOffRowID = nil }
-            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: DroppyUI.cautionHex)
-        case .failure(let error):
-            report(error, tool: request.tool)
-        }
-    }
-
-    /// The other end of a hand-off: its sheet.
-    private func openLink(_ link: AgentSessionLink, rows: [AgentRowModel]) {
-        guard let id = link.rowID, rows.contains(where: { $0.id == id }) else { return }
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { detailRowID = id }
-    }
-
-    private func resume(_ session: AgentSession) {
-        switch AgentTerminalLauncher.resume(session) {
-        case .success: LiveActivityCenter.shared.announce(L10n.f("Resuming %@", session.tool.rawValue), symbol: "arrow.clockwise", tint: DroppyUI.restHex)
-        case .failure(let error): report(error, tool: session.tool)
-        }
-    }
-
-    private func launch(_ request: AgentLaunchRequest) {
-        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
-        case .success:
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = false }
-            LiveActivityCenter.shared.announce(L10n.f("Started %@", request.tool.rawValue), symbol: "play.fill", tint: DroppyUI.restHex)
-        case .failure(let error):
-            report(error, tool: request.tool)
-        }
-    }
-
-    private func report(_ error: AgentTerminalLauncher.StartError, tool: AgentSession.Tool) {
-        let text: String = switch error {
-        case .notInstalled: L10n.f("%@ isn't installed", tool.rawValue)
-        case .folderMissing: L10n.s("That folder is gone")
-        case .notResumable: L10n.s("Can't resume this one")
-        case .couldNotWrite: L10n.s("Couldn't open Terminal")
-        case .worktreeFailed: L10n.s("Couldn't make the worktree")
-        }
-        LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.cautionHex)
-    }
-}
-
-enum AgentInk {
-    /// Text on the emerald and amber fills.
-    static let onBright = Color.black.opacity(0.85)
-}
-
-private enum AgentsSymbol {
-    static let name = NotchHUDView.Tab.agents.icon
-}
-
-/// The tooltip every row shares: the tool, the project and task (or whichever
-/// one exists), and what a click does. Long names that truncate on the row stay
-/// readable here.
-func agentRowHelp(_ row: AgentRowModel) -> String {
-    let name: String
-    if row.hasRealProject, row.hasRealTitle, row.project != row.title {
-        name = L10n.f("%@ \u{00B7} %@", row.project, row.title)
-    } else if row.hasRealProject {
-        name = row.project
-    } else if row.hasRealTitle {
-        name = row.title
-    } else {
-        name = L10n.s("no project")
-    }
-    return L10n.f("%@ \u{00B7} %@ \u{00B7} click for the session", row.toolName, name)
-}
-
-extension View {
-    /// The look every sheet over the Agents list shares.
-    func agentSheetChrome() -> some View {
-        padding(DroppyUI.Space.l)
-            .background(DroppyUI.panel, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .strokeBorder(DroppyUI.strokeStrong, lineWidth: 1)
-            }
-    }
-}
-
-// MARK: Empty state
-
-private struct AgentsEmptyState: View {
-    let start: () -> Void
-
-    var body: some View {
-        VStack(spacing: DroppyUI.Space.l) {
-            VStack(spacing: DroppyUI.Space.m) {
-                AgentOrb(state: .observing, size: 9, breathes: false)
-                    .accessibilityHidden(true)
-                Text(L10n.s("No agents running"))
-                    .font(DroppyUI.emphasisFont(.semibold))
-                    .foregroundStyle(DroppyUI.text.opacity(0.9))
-                Button(action: start) {
-                    Label(L10n.s("Start an agent"), systemImage: "plus")
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(AgentInk.onBright)
-                        .padding(.horizontal, DroppyUI.Space.l)
-                        .frame(height: 28)
-                        .background(.white.opacity(0.92), in: Capsule())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .help(L10n.s("Start Claude Code, Codex or OpenCode in a project"))
-            }
-            // The page keeps its full height even with nothing running, so
-            // use the room for a short guide instead of leaving a black void.
-            VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
-                CapsText(L10n.s("HOW IT WORKS"), tint: DroppyUI.textTertiary, size: 9.5)
-                AgentHowToRow(symbol: "terminal", tint: AgentDisplayState.running.tint,
-                              title: L10n.s("Start one"), detail: L10n.s("Claude Code, Codex or OpenCode in a folder"))
-                AgentHowToRow(symbol: "hand.raised", tint: DroppyUI.amber,
-                              title: L10n.s("Approve here"), detail: L10n.s("Commands ask in the notch when one needs you"))
-                AgentHowToRow(symbol: "clock.arrow.circlepath", tint: AgentDisplayState.done.tint,
-                              title: L10n.s("Follow along"), detail: L10n.s("Live steps and checkpoints live in each session"))
-            }
-            .padding(DroppyUI.Space.l)
-            .frame(maxWidth: 320, alignment: .leading)
-            .notchSurface()
-        }
-    }
-}
-
-/// One static line in the empty state's short guide.
-private struct AgentHowToRow: View {
-    let symbol: String
-    let tint: Color
-    let title: String
-    let detail: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: DroppyUI.Space.m) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 18)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(DroppyUI.text)
-                Text(detail)
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
 }
