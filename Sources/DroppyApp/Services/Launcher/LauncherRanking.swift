@@ -42,6 +42,19 @@ enum LauncherRanking {
         let q = query.text
         guard !q.isEmpty else { return 0 }
 
+        // Necessary-condition rejection before the several Unicode-aware
+        // substring probes below: if no searchable field even contains the
+        // query's first character, none of those probes can match. ASCII is
+        // scanned at UTF-8 byte level, which is safe because ASCII bytes never
+        // occur inside a multi-byte UTF-8 scalar.
+        if let firstScalar = q.unicodeScalars.first {
+            if firstScalar.isASCII, let byte = UInt8(exactly: firstScalar.value) {
+                if !t.utf8.contains(byte), !s.utf8.contains(byte), !k.utf8.contains(byte) { return 0 }
+            } else if let first = q.first, !t.contains(first), !s.contains(first), !k.contains(first) {
+                return 0
+            }
+        }
+
         if t == q { return 130 }
         if t.hasPrefix(q) { return 110 - min(max(t.count - q.count, 0), 20) }
         if hasWordPrefix(q, in: t) { return 92 }
@@ -61,27 +74,64 @@ enum LauncherRanking {
             if matched > 0 { return 12 + matched * 6 }
         }
         if q.count > 1, hasInitialsPrefix(q, in: t) { return 16 }
-        if isSubsequence(q, in: t), q.count > 1 { return 8 }
+        if q.count > 1, let first = q.first, t.contains(first), isSubsequence(q, in: t) { return 8 }
         return 0
     }
 
-    /// Scores, filters, orders and caps candidates in one pure step.
+    private struct ScoredCandidate {
+        let candidate: LauncherCandidate
+        let score: Int
+    }
+
+    private static func precedes(_ lhs: ScoredCandidate, _ rhs: ScoredCandidate) -> Bool {
+        if lhs.score != rhs.score { return lhs.score > rhs.score }
+        let leftKey = lhs.candidate.normalizedTitle
+        let rightKey = rhs.candidate.normalizedTitle
+        if leftKey != rightKey { return leftKey < rightKey }
+        let leftID = "\(lhs.candidate.group.rawValue).\(lhs.candidate.id)"
+        let rightID = "\(rhs.candidate.group.rawValue).\(rhs.candidate.id)"
+        return leftID < rightID
+    }
+
+    private static func worstIndex(in entries: [ScoredCandidate], before: (ScoredCandidate, ScoredCandidate) -> Bool) -> Int {
+        var worst = 0
+        guard entries.count > 1 else { return worst }
+        for index in 1..<entries.count where before(entries[worst], entries[index]) {
+            worst = index
+        }
+        return worst
+    }
+
+    /// Scores, filters, orders and caps candidates in one pure step. Only the
+    /// bounded result pool is materialised as display rows: constructing an
+    /// interpolated row id for every one of thousands of misses or low scores
+    /// is avoidable allocation work on each keystroke.
     static func ranked(
         _ candidates: [LauncherCandidate],
         query: String,
         cap: Int = LauncherLimits.maxResults
     ) -> [LauncherItem] {
+        let limit = max(0, min(cap, LauncherLimits.rankingPool))
+        guard limit > 0 else { return [] }
         let folded = NormalizedQuery(query)
-        let scored: [LauncherItem] = candidates.compactMap { candidate in
+        var best: [ScoredCandidate] = []
+        best.reserveCapacity(limit)
+        var worst = 0
+        for candidate in candidates {
             let value = score(query: folded, candidate: candidate)
-            return value > 0 ? LauncherItem(candidate, score: value) : nil
+            guard value > 0 else { continue }
+            let entry = ScoredCandidate(candidate: candidate, score: value)
+            if best.count < limit {
+                if best.isEmpty || precedes(best[worst], entry) {
+                    worst = best.count
+                }
+                best.append(entry)
+            } else if precedes(entry, best[worst]) {
+                best[worst] = entry
+                worst = worstIndex(in: best, before: precedes)
+            }
         }
-        let ordered = scored.sorted {
-            if $0.score != $1.score { return $0.score > $1.score }
-            if $0.sortKey != $1.sortKey { return $0.sortKey < $1.sortKey }
-            return $0.id < $1.id
-        }
-        return Array(ordered.prefix(max(0, min(cap, LauncherLimits.rankingPool))))
+        return best.sorted(by: precedes).map { LauncherItem($0.candidate, score: $0.score) }
     }
 
     private static func hasWordPrefix(_ prefix: String, in text: String) -> Bool {

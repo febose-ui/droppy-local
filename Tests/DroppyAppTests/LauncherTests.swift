@@ -13,6 +13,17 @@ private func launcherCPUMilliseconds() -> Double {
     return Double(stamp.tv_sec) * 1_000 + Double(stamp.tv_nsec) / 1_000_000
 }
 
+private func launcherFootprintMiB() -> Double {
+    var info = rusage_info_v4()
+    let result = withUnsafeMutablePointer(to: &info) { ptr in
+        ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rebound in
+            proc_pid_rusage(getpid(), RUSAGE_INFO_V4, rebound)
+        }
+    }
+    guard result == 0 else { return 0 }
+    return Double(info.ri_phys_footprint) / 1_048_576
+}
+
 /// Pulse's pure core: ranking, the calculator, unit conversion, honest
 /// currency offline behaviour, caps and hotkey conflict copy. Nothing in this
 /// file opens a panel, presses a key or touches the live clipboard.
@@ -85,6 +96,47 @@ final class LauncherTests: XCTestCase {
         let p95 = samples[Int((Double(samples.count) * 0.95).rounded(.up)) - 1]
         print("Pulse query p95 (400 fixtures, 60 runs): \(String(format: "%.3f", p95)) ms")
         XCTAssertLessThan(p95, 50, "Ranking p95 should stay well under one frame's budget")
+    }
+
+    /// Five-thousand-record keystroke drill: candidates are the indexed form
+    /// the launcher should reuse, then each progressive keystroke is scored
+    /// with process CPU time. Printing per-query medians keeps host load
+    /// visible in the log while the assertion guards the one-frame budget.
+    func testFiveThousandIndexKeystrokeMediansStayUnderOneFrame() {
+        var records: [LauncherAppRecord] = []
+        records.reserveCapacity(5_000)
+        for index in 0..<5_000 {
+            let name = "Searchable Fixture \(index) \(index % 17)"
+            records.append(LauncherAppRecord(
+                name: name,
+                path: "/Applications/Fixture\(index).app",
+                bundleID: "local.droppy.fixture\(index)"
+            ))
+        }
+
+        let indexed = LauncherSources.appCandidates(records)
+        let footprintBefore = launcherFootprintMiB()
+        let keystrokes = ["s", "se", "sea", "searc", "search", "zzzzzz"]
+        var medians: [String: Double] = [:]
+        for query in keystrokes {
+            var samples: [Double] = []
+            samples.reserveCapacity(15)
+            for _ in 0..<15 {
+                let start = launcherCPUMilliseconds()
+                let ranked = LauncherRanking.ranked(indexed, query: query, cap: LauncherLimits.rankingPool)
+                samples.append(launcherCPUMilliseconds() - start)
+                XCTAssertLessThanOrEqual(ranked.count, LauncherLimits.rankingPool)
+            }
+            samples.sort()
+            medians[query] = samples[samples.count / 2]
+        }
+        for query in keystrokes {
+            print("Pulse 5000-query \(query) median CPU: \(String(format: "%.3f", medians[query] ?? -1)) ms")
+        }
+        print("Pulse 5000-query retained footprint delta: \(String(format: "%.3f", launcherFootprintMiB() - footprintBefore)) MiB")
+        for (query, median) in medians {
+            XCTAssertLessThan(median, 16, "\(query) filtering exceeded one frame")
+        }
     }
 
     // MARK: - Caps and grouping

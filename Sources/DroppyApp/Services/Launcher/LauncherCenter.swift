@@ -63,7 +63,7 @@ final class LauncherCenter: ObservableObject {
     private let appRecordsLoader: @Sendable () -> [LauncherAppRecord]
     private var searchTask: Task<Void, Never>?
     private var searchGeneration = 0
-    private var appCache: [LauncherAppRecord] = []
+    private var indexedAppCandidates: [LauncherCandidate] = []
     private var appRefreshGeneration = 0
     private var isRecordingHotkey = false
     private var previewSearchDisabled = false
@@ -259,7 +259,7 @@ final class LauncherCenter: ObservableObject {
 
     private func localCandidates(for text: String) -> [LauncherCandidate] {
         var candidates: [LauncherCandidate] = []
-        candidates += LauncherSources.appCandidates(appCache)
+        candidates += indexedAppCandidates
         candidates += LauncherSources.settingsCandidates(routes: SettingsRoute.allCases)
         candidates += LauncherSources.snippetCandidates(LauncherSnippets.load(from: defaults))
         candidates += LauncherSources.clipCandidates(LauncherSources.clipRecords(clipItems()))
@@ -271,11 +271,14 @@ final class LauncherCenter: ObservableObject {
         appRefreshGeneration += 1
         let generation = appRefreshGeneration
         let loader = appRecordsLoader
-        let discovery = Task.detached(priority: .utility) { loader() }
+        let discovery = Task.detached(priority: .utility) {
+            let records = loader()
+            return LauncherSources.appCandidates(records)
+        }
         Task { [weak self] in
-            let records = await discovery.value
+            let candidates = await discovery.value
             guard let self, self.appRefreshGeneration == generation else { return }
-            self.appCache = records
+            self.indexedAppCandidates = candidates
             let activeQuery = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
             if self.isOpen, !activeQuery.isEmpty { self.setQuery(self.query) }
         }
