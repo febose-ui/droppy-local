@@ -60,6 +60,7 @@ extension NotchPanel {
             }
         } else {
             NotchFocus.isClosed = true
+            ValidationRecorder.islandCloseStarted(display: displayID)
             cancelPointerFollowups()
             waitingForPointerUntil = nil
             removeOutsideClickMonitor()
@@ -90,6 +91,7 @@ extension NotchPanel {
 
     func unmountPanel() {
         unmountWorkItem = nil
+        if island.isPanelMounted { ValidationRecorder.islandCloseCommitted(display: displayID) }
         island.isPanelMounted = false
         measuredHeight = Self.restingHeight(shelfEnabled: SettingsKey.bool(SettingsKey.shelfEnabled, default: true), current: measuredHeight)
         reportedHeight = measuredHeight

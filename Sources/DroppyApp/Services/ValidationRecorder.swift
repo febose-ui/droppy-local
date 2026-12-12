@@ -11,6 +11,8 @@ enum ValidationRecorder {
     /// Animation transaction (SwiftUI layout included). Both are opt-in (see `isEnabled`).
     static let islandOpenedEvent = "island-opened"
     static let islandOpenCommittedEvent = "island-open-committed"
+    static let islandCloseStartedEvent = "island-close-started"
+    static let islandCloseCommittedEvent = "island-close-committed"
     static let openTriggerEvent = "open-trigger"
     static let pageSwitchTriggerEvent = "page-switch-trigger"
     static let pageSwitchCommittedEvent = "page-switch-committed"
@@ -44,6 +46,14 @@ enum ValidationRecorder {
 
     static func islandOpenCommitted(display: UInt32) {
         event(islandOpenCommittedEvent, fields: islandOpenFields(display: display))
+    }
+
+    static func islandCloseStarted(display: UInt32) {
+        event(islandCloseStartedEvent, fields: islandOpenFields(display: display))
+    }
+
+    static func islandCloseCommitted(display: UInt32) {
+        event(islandCloseCommittedEvent, fields: islandOpenFields(display: display))
     }
 
     /// Fields attached to one open-latency probe trigger. Kept as a pure helper
