@@ -34,6 +34,7 @@
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
+| Devin SWE 2.1 relay9 services solo | 2026-12-12 12:57 | branch `relay9/droppy-services-seq-dec12` only, `Sources/DroppyApp/Services/**` except Transform/Launcher/Droplets, `Sources/DroppyApp/Models/**`, focused service tests, `docs/swarm-dec12/HANDOFF_services.md`, `.agents/board.md` | Active — sequential swarm lane: services concurrency, main-thread work, failure paths, splits and resource bounds. Local commits only. |
 | Devin SWE 2.1 relay8d solo | 2026-12-12 08:58 | relay8d/droppy-dec12 only, `Sources/DroppyApp/`, `Tests/DroppyAppTests/`, `scripts/`, `docs/handoff-relay8d-dec12.md`, relay8d snapshots, `.agents/board.md` | Active — finish D6 carry-over split, then visual/accessibility, test health, page audit and final validation. Local commits only. |
 | Codex relay8c solo | 2026-12-11 21:29 | relay8c/droppy-dec11b only, Sources/DroppyApp, Tests, scripts, docs/handoff-relay8c-dec11.md and snapshots | **Released 2026-12-11 23:26** — stopped at the ChatGPT usage limit during D6; carry-over patch applied and continued by relay8d. |
 | Devin SWE 2.1 (relay8b UI/perf/codebase pass, solo, T3 worktree `relay8b-droppy-dec11-b640525bb6119639`, branch `relay8b/droppy-dec11`) | 2026-12-10 22:26 | `Sources/DroppyApp/`, `Tests/DroppyAppTests/`, `docs/handoff-relay8-dec11.md`, `.agents/board.md` | Active — taking over the stopped relay8 claim at the owner's direction: Settings pane cost, island performance, big-file splits, UI/a11y. Local commits only. |
