@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import DroppyApp
 
@@ -92,6 +93,31 @@ final class ShareLinksTests: XCTestCase {
         let result = ShareValidation.validate([])
         XCTAssertEqual(result.rejections, [.emptySelection])
         XCTAssertFalse(result.isValid)
+    }
+
+
+    @MainActor
+    func testZipValidationMeasuresTheFilesystemOffTheMainThread() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("share-main-probe-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("source.txt")
+        try Data("share me".utf8).write(to: source)
+        let usedMain = OSAllocatedUnfairLock(initialState: false)
+        let probe = ShareProbe(
+            exists: { _ in true },
+            isReadable: { _ in true },
+            size: { _ in
+                if Thread.isMainThread { usedMain.withLock { $0 = true } }
+                return 8
+            }
+        )
+
+        let result = await ShareLinks.zipAndCopy(
+            urls: [source], settings: ShareSettings(outputFolder: root), copyArchive: false, probe: probe
+        )
+        XCTAssertNotNil(result.archive)
+        XCTAssertFalse(usedMain.withLock { $0 }, "recursive validation and size measurement must not run on the main thread")
     }
 
     // MARK: - Hosted label and uploader

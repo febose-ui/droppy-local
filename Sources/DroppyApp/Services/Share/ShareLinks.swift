@@ -36,11 +36,14 @@ enum ShareLinks {
         urls: [URL],
         settings: ShareSettings? = nil,
         copyArchive: Bool = true,
+        probe: ShareProbe = .fileManager,
         progress: (@MainActor (ShareProgress) -> Void)? = nil
     ) async -> ShareResult {
         let settings = settings ?? .live
         progress?(.validating)
-        let validation = ShareValidation.validate(urls)
+        let validation = await Task.detached(priority: .userInitiated) {
+            ShareValidation.validate(urls, probe: probe)
+        }.value
         guard validation.isValid else {
             let message = validation.rejections.map(\.description).joined(separator: " ")
             progress?(.failed(message))
