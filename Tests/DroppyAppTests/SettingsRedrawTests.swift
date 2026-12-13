@@ -47,19 +47,19 @@ final class SettingsRedrawTests: XCTestCase {
         let iterations = 12
         var samples: [Double] = []
         for _ in 0..<iterations {
-            let start = Date()
+            let startCPU = PerfBudget.threadCPUMilliseconds()
             // A real capture publishes through objectWillChange; this triggers
             // the same observer path without touching the owner's history.
             ClipboardService.shared.objectWillChange.send()
             RunLoop.main.run(until: Date().addingTimeInterval(0.001))
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
-            samples.append(Date().timeIntervalSince(start) * 1000)
+            samples.append(PerfBudget.threadCPUMilliseconds() - startCPU)
         }
         let median = samples.sorted()[samples.count / 2]
         print(String(format: "SETTINGS_CLIPBOARD_REDRAW_MS iterations=%d median_ms=%.2f max_ms=%.2f",
                      iterations, median, samples.max() ?? 0))
-        XCTAssertLessThan(median, 6, "a clipboard publish must not rebuild the Settings window on the General pane")
+        XCTAssertLessThan(median, PerfBudget.loadScaledMilliseconds(1), "a clipboard publish must not rebuild the Settings window on the General pane")
     }
 }
 
@@ -87,11 +87,11 @@ extension SettingsRedrawTests {
         var samples: [(String, Double)] = []
         for route in SettingsRoute.allCases {
             model.go(route)
-            let start = Date()
+            let startCPU = PerfBudget.threadCPUMilliseconds()
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
-            samples.append((route.rawValue, Date().timeIntervalSince(start) * 1000))
+            samples.append((route.rawValue, PerfBudget.threadCPUMilliseconds() - startCPU))
         }
         let line = samples.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " ")
         print("SETTINGS_PANE_SWITCH_MS \(line)")
@@ -105,11 +105,11 @@ extension SettingsRedrawTests {
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             model.go(route)
-            let start = Date()
+            let startCPU = PerfBudget.threadCPUMilliseconds()
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
-            return Date().timeIntervalSince(start) * 1000
+            return PerfBudget.threadCPUMilliseconds() - startCPU
         }
         let second = [SettingsRoute.clipboard, .liveActivities, .converter].map { route in
             (route.rawValue, (0..<5).map { _ in measureSteadySwitch(to: route) }.min() ?? 0)
@@ -124,9 +124,7 @@ extension SettingsRedrawTests {
         #if !DEBUG
         // The base budgets are quiet-host release budgets. Scale only upward
         // under contention: a fast calibration run must never tighten them.
-        let hostScale = max(1, HostScaleCalibration.factor())
-        func budget(_ base: Double) -> Double { base * hostScale }
-        print("SETTINGS_HOST_SCALE \(String(format: "%.2f", hostScale))")
+        func budget(_ base: Double) -> Double { base }
         XCTAssertLessThan(worst?.1 ?? 0, budget(220), "the heaviest Settings pane must not stall the switch")
         XCTAssertLessThan(second.first { $0.0 == SettingsRoute.liveActivities.rawValue }?.1 ?? 0,
                           budget(90), "repeat visits to Live Activities must stay cheap")

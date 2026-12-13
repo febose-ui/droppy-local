@@ -96,17 +96,19 @@ extension DropRecipeRecentSearchTests {
         let buildStarted = ContinuousClock.now
         let snapshot = DropRecipeRecentSearchSnapshot(batches: largeBatches)
         let buildMs = Duration.continuousGetTimeOffset(to: buildStarted).milliseconds
-        let started = ContinuousClock.now
-        let narrow = snapshot.search(query: "batch07-file-123")
-        let narrowMs = Duration.continuousGetTimeOffset(to: started).milliseconds
-        let broadStarted = ContinuousClock.now
-        let broad = snapshot.search(query: "file")
-        let broadMs = Duration.continuousGetTimeOffset(to: broadStarted).milliseconds
+        var narrow: DropRecipeRecentSearchResults!
+        let narrowMs = PerfBudget.measureMinThreadCPUMs(5) {
+            narrow = snapshot.search(query: "batch07-file-123")
+        }
+        var broad: DropRecipeRecentSearchResults!
+        let broadMs = PerfBudget.measureMinThreadCPUMs(5) {
+            broad = snapshot.search(query: "file")
+        }
         XCTAssertEqual(narrow.totalMatchCount, 1)
         XCTAssertEqual(broad.totalMatchCount, 7600)
         XCTAssertEqual(broad.shownMatchCount, DropRecipeRecentSearch.maximumDisplayedMatches)
-        XCTAssertLessThan(narrowMs, 50)
-        XCTAssertLessThan(broadMs, 50)
+        XCTAssertLessThan(narrowMs, PerfBudget.loadScaledMilliseconds(5))
+        XCTAssertLessThan(broadMs, PerfBudget.loadScaledMilliseconds(4))
         print(String(format: "DROP_RECIPES_SEARCH_SCALE reports=7600 index_ms=%.2f narrow_ms=%.2f broad_ms=%.2f shown=%d omitted=%d io=0",
                      buildMs, narrowMs, broadMs, broad.shownMatchCount, broad.omittedMatchCount))
     }

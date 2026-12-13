@@ -33,8 +33,10 @@ enum PerfBudget {
         return min(cap, max(floor, loadAverage / Double(processorCount)))
     }
 
-    /// Ceiling for an asynchronous wall-clock measurement. CPU-bound
-    /// synchronous guards must use the CPU measurement helpers below instead.
+    /// Ceiling for an asynchronous wall-clock measurement, or for a CPU-time
+    /// guard whose memory/cache cost measurably rises under host contention.
+    /// The bounded scale absorbs that contention while remaining far below a
+    /// genuinely quadratic or redraw-on-main regression.
     static func loadScaledMilliseconds(_ baseMs: Double, cap: Double = 4) -> Double {
         baseMs * scale(loadAverage: loadAverageOnce, processorCount: processorCountOnce, cap: cap)
     }

@@ -25,7 +25,7 @@ final class ClipAvailabilityScaleTests: XCTestCase {
         // reconciliation is definitionally a no-op. Measure it separately from
         // the populated-cache case: this is the first-open path the user feels.
         let emptyStore = ClipAvailabilityStore(probe: Self.instantProbe)
-        let emptyMs = HostScaleCalibration.measureMinMs {
+        let emptyMs = PerfBudget.measureMinThreadCPUMs {
             for _ in 0..<20 { emptyStore.reconcile(with: items) }
         }
 
@@ -41,20 +41,20 @@ final class ClipAvailabilityScaleTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(5))
         }
         XCTAssertEqual(warmStore.cachedCount, 64)
-        let warmMs = HostScaleCalibration.measureMinMs {
+        let warmMs = PerfBudget.measureMinThreadCPUMs {
             for _ in 0..<20 { warmStore.reconcile(with: items) }
         }
         XCTAssertEqual(warmStore.cachedCount, 64, "a reconcile with unchanged history must not evict live entries")
 
-        print(String(format: "CLIP_RECONCILE_5000_BENCH empty20_ms=%.3f warm20_ms=%.3f", emptyMs, warmMs))
-        XCTAssertLessThan(emptyMs, HostScaleCalibration.budget(2),
+        print(String(format: "CLIP_RECONCILE_5000_BENCH empty20_cpu_ms=%.3f warm20_cpu_ms=%.3f", emptyMs, warmMs))
+        XCTAssertLessThan(emptyMs, PerfBudget.loadScaledMilliseconds(0.005),
                          "empty reconciliation must not scan and hash thousands of clips")
         // Leave noise headroom around the linear membership scan. The old
         // implementation cost roughly 15× even this relaxed budget by
         // materializing URLs and hashing full keys for every clip, so the
         // regression signal remains large while ordinary scheduler jitter
         // cannot fail the guard by fractions of a millisecond.
-        XCTAssertLessThan(warmMs, HostScaleCalibration.budget(50),
+        XCTAssertLessThan(warmMs, PerfBudget.loadScaledMilliseconds(2),
                          "warm reconciliation must scan cheaply without per-item URL/key construction")
     }
 

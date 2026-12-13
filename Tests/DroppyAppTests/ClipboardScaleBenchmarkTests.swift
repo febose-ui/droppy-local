@@ -26,14 +26,19 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         }
         XCTAssertEqual(service.items.count, 1_200)
 
-        service.searchQuery = "gamma 7"
         var matches = 0
-        let elapsedMs = HostScaleCalibration.measureMinMs {
-            for _ in 0..<100 { matches += service.filteredItems.count }
+        let elapsedMs = PerfBudget.measureMinThreadCPUMs {
+            matches = 0
+            for index in 0..<100 {
+                // Alternating non-prefix queries defeat both the result cache
+                // and forward-type narrowing, so every pass is a real search.
+                service.searchQuery = "gamma \(index % 17)"
+                matches += service.filteredItems.count
+            }
         }
-        print("CLIP_SEARCH_1200_BENCH hundred_passes_ms=\(elapsedMs) matches=\(matches)")
+        print("CLIP_SEARCH_1200_BENCH hundred_distinct_passes_cpu_ms=\(elapsedMs) matches=\(matches)")
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(elapsedMs, HostScaleCalibration.budget(500), "100 full search passes over 1,200 clips must stay far below interaction latency")
+        XCTAssertLessThan(elapsedMs, PerfBudget.loadScaledMilliseconds(220), "100 full search passes over 1,200 clips must stay far below interaction latency")
     }
 
     /// Five thousand clips are the stress shape for the Clips page. Each
@@ -54,29 +59,30 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         XCTAssertEqual(service.items.count, 5_000)
 
         var matches = 0
-        let searchMs = HostScaleCalibration.measureMinMs {
+        let searchMs = PerfBudget.measureMinThreadCPUMs {
             matches = 0
             for index in 0..<30 {
                 service.searchQuery = "gamma \(index % 97)"
                 matches += service.filteredItems.count
             }
         }
-        print("CLIP_SEARCH_5000_BENCH thirty_distinct_passes_ms=\(searchMs) matches=\(matches)")
+        print("CLIP_SEARCH_5000_BENCH thirty_distinct_passes_cpu_ms=\(searchMs) matches=\(matches)")
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(searchMs, HostScaleCalibration.budget(500), "30 distinct searches over 5,000 clips must stay far below interaction latency")
+        XCTAssertLessThan(searchMs, PerfBudget.loadScaledMilliseconds(220), "30 distinct searches over 5,000 clips must stay far below interaction latency")
 
         service.searchQuery = "gamma 7"
         _ = service.filteredItems
-        let repeatStarted = CFAbsoluteTimeGetCurrent()
         var repeated = 0
-        for _ in 0..<1_000 {
-            repeated += service.filteredItems.count
-            repeated += service.filteredItemIDs.count
-            repeated += service.count(for: .all)
+        let repeatMs = PerfBudget.measureThreadCPUMs {
+            repeated = 0
+            for _ in 0..<1_000 {
+                repeated += service.filteredItems.count
+                repeated += service.filteredItemIDs.count
+                repeated += service.count(for: .all)
+            }
         }
-        let repeatMs = (CFAbsoluteTimeGetCurrent() - repeatStarted) * 1_000
-        print("CLIP_REPEAT_READ_BENCH thousand_bodies_ms=\(repeatMs) rows=\(repeated)")
-        XCTAssertLessThan(repeatMs, HostScaleCalibration.budget(100), "unchanged clipboard reads must reuse one filtered snapshot")
+        print("CLIP_REPEAT_READ_BENCH thousand_bodies_cpu_ms=\(repeatMs) rows=\(repeated)")
+        XCTAssertLessThan(repeatMs, PerfBudget.loadScaledMilliseconds(8), "unchanged clipboard reads must reuse one filtered snapshot")
     }
 
     /// Typing is the real interaction shape: one keystroke at a time, each a
@@ -164,11 +170,11 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
                           date: Date().addingTimeInterval(Double(index)))
         }
         let payload = try JSONEncoder().encode(service.items)
-        let encodeMs = HostScaleCalibration.measureMinMs { _ = try? JSONEncoder().encode(service.items) }
-        let setMs = HostScaleCalibration.measureMinMs { defaults.set(payload, forKey: "cost.payload") }
-        let saveMs = HostScaleCalibration.measureMinMs { service.saveItems() }
+        let encodeMs = PerfBudget.measureMinWallMs { _ = try? JSONEncoder().encode(service.items) }
+        let setMs = PerfBudget.measureMinWallMs { defaults.set(payload, forKey: "cost.payload") }
+        let saveMs = PerfBudget.measureMinWallMs { service.saveItems() }
         service.items = []
-        let loadMs = HostScaleCalibration.measureMinMs { service.loadItems() }
+        let loadMs = PerfBudget.measureMinWallMs { service.loadItems() }
         print("CLIP_PERSIST_5000 bytes=\(payload.count) encode_ms=\(encodeMs) set_ms=\(setMs) save_ms=\(saveMs) load_ms=\(loadMs) loaded=\(service.items.count)")
         XCTAssertEqual(service.items.count, 5_000, "one full rewrite round-trips every clip")
     }
@@ -217,7 +223,7 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
             .frame(width: size.width, height: size.height)
             .environment(\.colorScheme, .dark)
         let cold = firstFrame(page)
-        let warm = HostScaleCalibration.measureMinMs { _ = firstFrame(page) }
+        let warm = PerfBudget.measureMinThreadCPUMs { _ = firstFrame(page) }
 
         // The same page at the ordinary cap, so the five-thousand number has
         // an honest baseline instead of only an absolute budget.
@@ -227,11 +233,11 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         let ordinaryPage = IslandClipboardView(clipboard: ordinary, island: island)
             .frame(width: size.width, height: size.height)
             .environment(\.colorScheme, .dark)
-        let ordinaryWarm = HostScaleCalibration.measureMinMs { _ = firstFrame(ordinaryPage) }
+        let ordinaryWarm = PerfBudget.measureMinWallMs { _ = firstFrame(ordinaryPage) }
 
-        print(String(format: "CLIP_PAGE_FIRST_FRAME_MS cold5000=%.1f warm5000_min=%.1f warm50_min=%.1f items=%d",
+        print(String(format: "CLIP_PAGE_FIRST_FRAME_MS cold5000_wall=%.1f warm5000_cpu_min=%.1f warm50_wall_min=%.1f items=%d",
                      cold, warm, ordinaryWarm, service.items.count))
-        XCTAssertLessThan(warm, HostScaleCalibration.budget(400),
+        XCTAssertLessThan(warm, PerfBudget.loadScaledMilliseconds(45),
                           "one Clips page frame over 5,000 clips must stay inside interaction latency")
     }
 

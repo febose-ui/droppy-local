@@ -106,19 +106,19 @@ extension PropertyAndInvariantTests {
             let ms = (i * 13) % 1000
             utcBatch.append(String(format: "2026-11-%02dT%02d:%02d:%02d.%03dZ", day, hour, minute, sec, ms))
         }
-        let fastStart = CFAbsoluteTimeGetCurrent()
         var fastCount = 0
-        for s in utcBatch where FastISO8601.parse(s) != nil { fastCount += 1 }
-        let fastElapsed = CFAbsoluteTimeGetCurrent() - fastStart
+        let fastElapsed = PerfBudget.measureThreadCPUMs {
+            for s in utcBatch where FastISO8601.parse(s) != nil { fastCount += 1 }
+        } / 1_000
 
-        let slowStart = CFAbsoluteTimeGetCurrent()
         var slowCount = 0
-        for s in utcBatch {
-            let f = ISO8601DateFormatter()
-            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if f.date(from: s) != nil { slowCount += 1 }
-        }
-        let slowElapsed = CFAbsoluteTimeGetCurrent() - slowStart
+        let slowElapsed = PerfBudget.measureThreadCPUMs {
+            for s in utcBatch {
+                let f = ISO8601DateFormatter()
+                f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                if f.date(from: s) != nil { slowCount += 1 }
+            }
+        } / 1_000
         XCTAssertEqual(fastCount, slowCount)
         XCTAssertLessThan(fastElapsed, slowElapsed * 0.5,
                           "FastISO8601 (\(fastElapsed)s) must be far faster than uncached ISO8601DateFormatter (\(slowElapsed)s)")

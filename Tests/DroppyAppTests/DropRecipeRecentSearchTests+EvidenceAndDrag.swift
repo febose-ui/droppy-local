@@ -279,7 +279,7 @@ extension DropRecipeRecentSearchTests {
         }
         print(String(format: "PARKED_EVIDENCE_REFRESH_500 elapsed_ms=%.2f main_gap_ms=%.2f", elapsedMs, gapMs))
         XCTAssertTrue(store.staleEvidence.isEmpty)
-        XCTAssertLessThan(gapMs, 50, "the refresh must never stall the main actor")
+        XCTAssertLessThan(gapMs, PerfBudget.loadScaledMilliseconds(50), "the refresh must never stall the main actor")
     }
 
     func testSameOpenBasketMutationCaughtOnlyByPreflight() async throws {

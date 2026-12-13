@@ -355,13 +355,13 @@ extension HomeworkDetailUITests {
         warmupWindow.close()
 
         calendar.seedForPreview(items)
-        let start = Date()
+        let startCPU = PerfBudget.threadCPUMilliseconds()
         let (window, hosting) = hostOffscreen(view, size: size)
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let elapsed = Date().timeIntervalSince(start) * 1000
-        print(String(format: "HOMEWORK_BULK_LAYOUT_MS count=%d elapsed_ms=%.2f", items.count, elapsed))
-        XCTAssertLessThan(elapsed, HostScaleCalibration.budget(400), "300 assignments must lay out inside a few frames")
+        let elapsed = PerfBudget.threadCPUMilliseconds() - startCPU
+        print(String(format: "HOMEWORK_BULK_LAYOUT_MS count=%d elapsed_cpu_ms=%.2f", items.count, elapsed))
+        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(50), "300 assignments must lay out inside a few frames")
 
         // The same page with no assignments isolates the page's own cost from
         // the per-row cost.

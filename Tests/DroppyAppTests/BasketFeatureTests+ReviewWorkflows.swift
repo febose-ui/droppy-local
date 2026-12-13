@@ -212,7 +212,7 @@ extension BasketFeatureTests {
         for pair in zip(beats, beats.dropFirst()) { longest = max(longest, pair.1.timeIntervalSince(pair.0)) }
         print("BASKET_REVIEW_RESPONSIVENESS files=2000 elapsed_ms=\(elapsed * 1000) heartbeat_max_gap_ms=\(longest * 1000) beats=\(beats.count)")
         XCTAssertGreaterThan(beats.count, 5, "main-loop heartbeat must continue while explicit Basket planning runs")
-        XCTAssertLessThan(longest, 0.05, "planning must not starve the shared session MainActor")
+        XCTAssertLessThan(longest, PerfBudget.loadScaledMilliseconds(50) / 1_000, "planning must not starve the shared session MainActor")
     }
 
     func testBasketReviewCancellationAndPlanningScopeChangeFailClosed() async throws {

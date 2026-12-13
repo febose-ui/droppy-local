@@ -205,7 +205,7 @@ final class HomeworkScheduleTests: XCTestCase {
         let noon = calendar.date(bySettingHour: 12, minute: 15, second: 0, of: today)!
 
         var totalRows = 0
-        let scheduleMs = HostScaleCalibration.measureMinMs {
+        let scheduleMs = PerfBudget.measureMinWallMs {
             totalRows = 0
             for _ in 0..<200 {
                 let groups = service.scheduleGroups(on: today)
@@ -214,7 +214,7 @@ final class HomeworkScheduleTests: XCTestCase {
             }
         }
         var hwCount = 0
-        let homeworkMs = HostScaleCalibration.measureMinMs {
+        let homeworkMs = PerfBudget.measureMinWallMs {
             hwCount = 0
             for _ in 0..<200 {
                 hwCount += store.allHomework(canvasHW).count

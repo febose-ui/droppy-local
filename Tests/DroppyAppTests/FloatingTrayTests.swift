@@ -66,7 +66,7 @@ final class FloatingTrayTests: XCTestCase {
         }
         store.items = items
 
-        let elapsedMs = HostScaleCalibration.measureMinMs {
+        let elapsedMs = PerfBudget.measureMinWallMs {
             for item in store.items {
                 let tile = TrayFileTile(item: item, tray: store)
                 let renderer = ImageRenderer(content: tile)

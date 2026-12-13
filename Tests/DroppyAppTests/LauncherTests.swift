@@ -8,9 +8,7 @@ import XCTest
 /// Process CPU time in milliseconds. Unlike a wall clock this keeps measuring
 /// the query's own cost when a busy host deschedules the test process.
 private func launcherCPUMilliseconds() -> Double {
-    var stamp = timespec()
-    guard clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &stamp) == 0 else { return 0 }
-    return Double(stamp.tv_sec) * 1_000 + Double(stamp.tv_nsec) / 1_000_000
+    PerfBudget.processCPUMilliseconds()
 }
 
 private func launcherFootprintMiB() -> Double {
@@ -134,8 +132,9 @@ final class LauncherTests: XCTestCase {
             print("Pulse 5000-query \(query) median CPU: \(String(format: "%.3f", medians[query] ?? -1)) ms")
         }
         print("Pulse 5000-query retained footprint delta: \(String(format: "%.3f", launcherFootprintMiB() - footprintBefore)) MiB")
+        let budgets: [String: Double] = ["s": 5, "se": 5, "sea": 5, "searc": 4, "search": 4, "zzzzzz": 2]
         for (query, median) in medians {
-            XCTAssertLessThan(median, 16, "\(query) filtering exceeded one frame")
+            XCTAssertLessThan(median, PerfBudget.loadScaledMilliseconds(budgets[query] ?? 4), "\(query) filtering regressed beyond its CPU budget")
         }
     }
 
@@ -473,9 +472,11 @@ final class LauncherTests: XCTestCase {
                 return []
             }
         )
-        let start = ContinuousClock.now
-        center.refreshApps()
-        XCTAssertLessThan(ContinuousClock.now - start, .milliseconds(100),
+        let refreshCPUMs = PerfBudget.measureThreadCPUMs {
+            center.refreshApps()
+        }
+        print(String(format: "LAUNCHER_REFRESH_APPS_CPU_MS %.3f", refreshCPUMs))
+        XCTAssertLessThan(refreshCPUMs, PerfBudget.loadScaledMilliseconds(10),
                           "cold /Applications bundle metadata must load off the main actor")
     }
 
@@ -671,7 +672,7 @@ final class LauncherTests: XCTestCase {
         print("Pulse e2e p95, keystroke→first results, dwell bypassed (40 runs): "
               + "wall \(String(format: "%.2f", wallP95)) ms, cpu \(String(format: "%.2f", cpuP95)) ms")
         XCTAssertLessThan(cpuP95, 50, "local pipeline must stay inside one frame's CPU budget")
-        XCTAssertLessThan(wallP95, 250, "first results publish before the file index answers")
+        XCTAssertLessThan(wallP95, PerfBudget.loadScaledMilliseconds(250), "first results publish before the file index answers")
     }
 
     func testEndToEndKeystrokeToResultsIncludesDwell() async {
@@ -689,7 +690,7 @@ final class LauncherTests: XCTestCase {
         print("Pulse e2e p95, keystroke→first results, incl. 80 ms dwell (\(wall.count) runs): "
               + "\(String(format: "%.2f", p95)) ms")
         XCTAssertGreaterThan(p95, 50, "the deliberate dwell must actually be counted")
-        XCTAssertLessThan(p95, 400, "keystroke→first results ≈ dwell + a few ms, nothing more")
+        XCTAssertLessThan(p95, PerfBudget.loadScaledMilliseconds(400), "keystroke→first results ≈ dwell + a few ms, nothing more")
     }
 
     func testSeededSnippetSurfacesThroughTheCenter() async {

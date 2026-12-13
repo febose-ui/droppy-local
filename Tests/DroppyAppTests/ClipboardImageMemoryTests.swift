@@ -98,7 +98,7 @@ final class ClipboardImageMemoryTests: XCTestCase {
                      loads, elapsed, elapsed * 1000 / Double(loads), stats.completedLoads))
         XCTAssertEqual(stats.completedLoads, count, "cached hits must never decode again")
         XCTAssertEqual(stats.entries, count)
-        XCTAssertLessThan(elapsed, 900, "400 cached thumbnail hits for one scroll pass must stay well inside a second")
+        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(900), "400 cached thumbnail hits for one scroll pass must stay well inside a second")
     }
 
     func testRecreatedClipCardSeedsRememberedArtOnItsFirstFrame() async throws {

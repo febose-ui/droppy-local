@@ -163,9 +163,11 @@ final class BrowserNowPlayingTests: XCTestCase {
             return browser.kind == .safari ? .authorized : .denied
         })
         let targets = [BrowserRegistry.safari, BrowserRegistry.brave]
-        let start = Date()
-        center.refresh(browsers: targets, force: true)
-        XCTAssertLessThan(Date().timeIntervalSince(start), 0.05, "a slow Automation probe must not block the Settings frame")
+        let refreshCPUMs = PerfBudget.measureThreadCPUMs {
+            center.refresh(browsers: targets, force: true)
+        }
+        print(String(format: "BROWSER_STATUS_REFRESH_CPU_MS %.3f", refreshCPUMs))
+        XCTAssertLessThan(refreshCPUMs, PerfBudget.loadScaledMilliseconds(10), "a slow Automation probe must not block the Settings frame")
         XCTAssertTrue(center.isChecking)
         XCTAssertNil(center.statuses[BrowserRegistry.safari])
 

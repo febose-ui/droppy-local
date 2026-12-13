@@ -82,17 +82,19 @@ extension PropertyAndInvariantTests {
         defaults.set(try JSONEncoder().encode(seeded), forKey: "droppy.clipboard.v1")
         let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
 
-        let t0 = Date()
-        let ordered = ClipboardService.ordered(service.items, pinnedFirst: true)
-        service.pruneExpired(now: now)
-        // Trigger enforceSizeCap via addItem on >1 MB surviving unpinned clips.
-        service.addItem(ClipboardItem(type: .all, text: String(repeating: "b", count: 1024) + "-trigger", date: now))
-        let elapsed = Date().timeIntervalSince(t0)
+        var ordered: [ClipboardItem] = []
+        let elapsed = PerfBudget.measureThreadCPUMs {
+            ordered = ClipboardService.ordered(service.items, pinnedFirst: true)
+            service.pruneExpired(now: now)
+            // Trigger enforceSizeCap via addItem on >1 MB surviving unpinned clips.
+            service.addItem(ClipboardItem(type: .all, text: String(repeating: "b", count: 1024) + "-trigger", date: now))
+        } / 1_000
 
         XCTAssertEqual(ordered.count, 2500)
         XCTAssertLessThanOrEqual(service.items.map { Int64($0.text.utf8.count) }.reduce(0, +), 1_048_576)
         XCTAssertEqual(service.items.filter(\.isPinned).count, 10)
-        XCTAssertLessThan(elapsed, 0.75, "O(N) ordered + pruneExpired + enforceSizeCap on 2500 items should complete quickly")
+        print(String(format: "CLIPBOARD_ORDER_PRUNE_CAP_2500_CPU_MS %.2f", elapsed * 1_000))
+        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(30) / 1_000, "O(N) ordered + pruneExpired + enforceSizeCap on 2500 items should complete quickly")
     }
 
     // MARK: - 6. DropRecipePlanner Filename Allocation & Suffix Safety
@@ -162,16 +164,18 @@ extension PropertyAndInvariantTests {
         }
 
         let recipe = DropRecipe(name: "Scale", maxEdge: 1280, outputFormat: .jpeg, quality: 0.85, suffix: "-web", destinationPath: dest.path)
-        let start = Date()
-        let plan = DropRecipePlanner.plan(recipe: recipe, inputs: inputs)
-        let elapsed = Date().timeIntervalSince(start)
+        var plan: DropRecipePlan!
+        let elapsed = PerfBudget.measureThreadCPUMs {
+            plan = DropRecipePlanner.plan(recipe: recipe, inputs: inputs)
+        } / 1_000
         DropRecipeFS.setAccessProbe(nil)
 
         let probes = probeCounter.withLock { $0 }
         XCTAssertEqual(plan.readyCount, n)
         // Legacy O(N^2) did n*(n+1)/2 = 180,300 allocateFilename probes; O(N) does ~n (+lstat for inputs/dest).
         XCTAssertLessThan(probes, n * 4, "must stay O(N), not quadratic lstat probes")
-        XCTAssertLessThan(elapsed, 0.5, "600 duplicate-stem plan must stay sub-second")
+        print(String(format: "DROP_RECIPE_DUP_STEMS_600_CPU_MS %.2f", elapsed * 1_000))
+        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(20) / 1_000, "600 duplicate-stem plan must stay sub-second")
     }
 
     // MARK: - 7. Exhaustive Finite-Domain Invariant Verification

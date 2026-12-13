@@ -169,14 +169,14 @@ final class IslandFilesViewTests: XCTestCase {
         }
 
         var count = 0
-        let filterMs = HostScaleCalibration.measureMinMs {
+        let filterMs = PerfBudget.measureMinWallMs {
             count = 0
             for _ in 0..<60 {
                 count += IslandFilesView.todaysFiles(from: service.items, now: now).count
             }
         }
         var cachedCount = 0
-        let cachedFilterMs = HostScaleCalibration.measureMinMs {
+        let cachedFilterMs = PerfBudget.measureMinWallMs {
             cachedCount = 0
             for _ in 0..<60 {
                 cachedCount += service.todaysFiles(now: now).count
@@ -205,7 +205,7 @@ final class IslandFilesViewTests: XCTestCase {
 
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let renderMs = HostScaleCalibration.measureMinMs {
+        let renderMs = PerfBudget.measureMinWallMs {
             for idx in 0..<10 {
                 island.lastInteraction = Date().addingTimeInterval(Double(idx))
                 hosting.needsLayout = true

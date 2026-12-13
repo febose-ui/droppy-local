@@ -696,14 +696,14 @@ extension NotesTests {
         }
         var matches = 0
         let passes = 20
-        let start = Date()
-        for _ in 0..<passes {
-            matches += notes.filter { NoteText.matches($0, query: "geo fieldwork") }.count
+        let elapsed = PerfBudget.measureThreadCPUMs {
+            for _ in 0..<passes {
+                matches += notes.filter { NoteText.matches($0, query: "geo fieldwork") }.count
+            }
         }
-        let elapsed = Date().timeIntervalSince(start) * 1000
-        print(String(format: "NOTES_SEARCH_BENCH notes=%d passes=%d elapsed_ms=%.2f per_pass_ms=%.2f matches=%d",
+        print(String(format: "NOTES_SEARCH_BENCH notes=%d passes=%d elapsed_cpu_ms=%.2f per_pass_cpu_ms=%.2f matches=%d",
                      500, passes, elapsed, elapsed / Double(passes), matches))
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(elapsed / Double(passes), 25, "one keystroke over 500 notes must stay well inside two frames")
+        XCTAssertLessThan(elapsed / Double(passes), PerfBudget.loadScaledMilliseconds(6), "one keystroke over 500 notes must stay well inside two frames")
     }
 }

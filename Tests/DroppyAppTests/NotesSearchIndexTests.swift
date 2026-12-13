@@ -59,9 +59,9 @@ final class NotesSearchIndexTests: XCTestCase {
         print(String(format: "NOTES_SEARCH_2000_AFTER keystrokes=%@ total_cpu_ms=%.2f avg_cpu_ms=%.2f max_cpu_ms=%.2f matches=%d",
                      cpuTimes.map { String(format: "%.2f", $0) }.joined(separator: ","), total, average, maximum, finalCount))
         XCTAssertEqual(finalCount, notes.filter { NoteText.matches($0, query: keystrokes.last!) }.count)
-        XCTAssertLessThan(average, HostScaleCalibration.budget(12),
+        XCTAssertLessThan(average, PerfBudget.loadScaledMilliseconds(6.5),
                           "typed keystrokes over 2,000 notes must reuse prior folded work")
-        XCTAssertLessThan(maximum, HostScaleCalibration.budget(32),
+        XCTAssertLessThan(maximum, PerfBudget.loadScaledMilliseconds(16),
                           "even the first broad pass must stay within one frame")
     }
 
