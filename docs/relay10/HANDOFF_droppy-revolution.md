@@ -1,13 +1,14 @@
 # Relay 10 handoff — Droppy revolution
 
-- Worktree: `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-bf4c45c777dd0de6`
-- Branch: `relay10/droppy-revolution-dec13`
+- Worktree: `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-f8fcfe8172e1d378` (continuation r2; original worktree was `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-bf4c45c777dd0de6`)
+- Branch: `relay10/droppy-revolution-dec13-r2` (continuation; original branch `relay10/droppy-revolution-dec13` stopped at `3f9724eb2`)
 - Base commit: `f2ce3c1a5` (`docs(board): release settings design lane claim`, tip of `relay9/droppy-settings-design-seq-dec12`)
 - Start time: 2026-12-13 09:46 machine local (`+0000`)
 - Host load at start: `6.07 5.86 4.83`; hardware `arm64`; macOS 26.6.1 (25G76)
 - Carry-over: none pending — `/Users/ops/.prompts/20261212/swarm/carry/droppy/` contained no patch or archive outside `applied/` at 2026-12-13 09:45.
 - Newer-chain check: `git for-each-ref` found no relay9/relay10 branch newer than the base with finished commits missing from HEAD; `relay10/droppy-revolution-dec13` and `relay9/droppy-settings-design-seq-dec12` both start at `f2ce3c1a5`, so no merge was needed.
 - Scope rule: local commits only; no push, no PR, no install, no launch of the real app, no input driving, no fast-forward run.
+- Continuation r2: carry re-checked at 2026-12-13 14:20; no patch or archive pending outside `applied/`. Newer-chain re-check found only the three ignored empty non-`-seq` relay9 stub handoff commits missing from HEAD; no merge needed.
 
 Items are numbered `RD-<phase>-<n>` as evidence is added. Each completed item must record before, after, commit and log/artifact path.
 
