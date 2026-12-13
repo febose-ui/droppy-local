@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import XCTest
 @testable import DroppyApp
 
@@ -275,6 +276,44 @@ final class Pass4Tests: XCTestCase {
         XCTAssertEqual(seen, Set(0..<count))
         XCTAssertEqual(transport.writeErrors, 0)
         try? input.fileHandleForWriting.close()
+    }
+
+
+    /// Stop owns pending request tasks: the handler is cancelled, its reply is
+    /// never enqueued after the write epoch turns, and the transport does not
+    /// retain a completed request handle.
+    func testStdioStopCancelsInFlightRequestAndPreventsLateWrite() async throws {
+        let input = Pipe()
+        let output = Pipe()
+        let started = OSAllocatedUnfairLock(initialState: false)
+        let transport = MCPStdioTransport(
+            input: input.fileHandleForReading,
+            output: output.fileHandleForWriting,
+            handler: { _ in
+                started.withLock { $0 = true }
+                for _ in 0..<200 where !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 5_000_000)
+                }
+                return Data("{\"id\":1}".utf8)
+            })
+        transport.start()
+        try input.fileHandleForWriting.write(contentsOf: Data("{\"id\":1}\n".utf8))
+
+        let startDeadline = Date().addingTimeInterval(5)
+        while !started.withLock({ $0 }), Date() < startDeadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertTrue(started.withLock { $0 }, "the request handler must be in flight")
+
+        transport.stop()
+        let finishDeadline = Date().addingTimeInterval(5)
+        while transport.activeRequestCount != 0, Date() < finishDeadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertEqual(transport.activeRequestCount, 0)
+        XCTAssertEqual(transport.writesCompleted, 0, "a cancelled reply must not be written after stop")
+        try? input.fileHandleForWriting.close()
+        try? output.fileHandleForWriting.close()
     }
 
     // MARK: - island-pointer: the vacated area uses the inclusive test

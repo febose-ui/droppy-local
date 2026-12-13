@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import XCTest
 @testable import DroppyApp
 
@@ -246,6 +247,61 @@ final class IntegrationsTests: XCTestCase {
         _ = store.start(seconds: 1, label: "Short")
         now = now.addingTimeInterval(2)
         XCTAssertTrue(store.status().isEmpty)
+    }
+
+
+    // MARK: - MCP loopback ownership
+
+    /// Stopping the listener cancels accepted connection tasks and shuts down
+    /// their blocking sockets. The final close still belongs to the serving
+    /// task, so descriptor reuse cannot produce a double close.
+    func testLoopbackStopShutsDownAcceptedClientTasks() async throws {
+        let handlerStarted = OSAllocatedUnfairLock(initialState: false)
+        let listener = MCPLoopbackListener(handler: { _ in
+            handlerStarted.withLock { $0 = true }
+            for _ in 0..<400 where !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000)
+            }
+            return Data("{\"ok\":true}".utf8)
+        })
+        let port = try XCTUnwrap(listener.start(), "loopback listener must bind")
+        let client = try XCTUnwrap(connectLoopback(port: port), "loopback client must connect")
+        defer { Darwin.close(client) }
+
+        let bytes = Array("{}\n".utf8)
+        let written = bytes.withUnsafeBytes { Darwin.write(client, $0.baseAddress, $0.count) }
+        XCTAssertEqual(written, bytes.count)
+        let startDeadline = Date().addingTimeInterval(5)
+        while !handlerStarted.withLock({ $0 }), Date() < startDeadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertTrue(handlerStarted.withLock { $0 }, "the client request must be in flight")
+
+        listener.stop()
+        let finishDeadline = Date().addingTimeInterval(5)
+        while listener.activeClientCount != 0, Date() < finishDeadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertEqual(listener.activeClientCount, 0, "stop must finish the accepted connection task")
+    }
+
+    private func connectLoopback(port: UInt16) -> Int32? {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return nil }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = port.bigEndian
+        let result = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard result == 0 else {
+            Darwin.close(fd)
+            return nil
+        }
+        return fd
     }
 
     // MARK: - MCP stdio activation

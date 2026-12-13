@@ -15,6 +15,8 @@ final class MCPStdioTransport: @unchecked Sendable {
     private let writeQueue = DispatchQueue(label: "droppy.mcp.stdio.write", qos: .utility)
     private let lock = NSLock()
     private var active = false
+    private var writeEpoch: UInt64 = 0
+    private var requestTasks: [UUID: Task<Void, Never>] = [:]
     /// Writes that threw on the output handle — kept for tests, since a
     /// dropped reply is otherwise invisible.
     private(set) var writeErrors = 0
@@ -40,6 +42,21 @@ final class MCPStdioTransport: @unchecked Sendable {
     func stop() {
         lock.lock()
         active = false
+        writeEpoch &+= 1
+        let tasks = Array(requestTasks.values)
+        lock.unlock()
+        for task in tasks { task.cancel() }
+    }
+
+    var activeRequestCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return requestTasks.count
+    }
+
+    private func finishRequest(_ id: UUID) {
+        lock.lock()
+        requestTasks.removeValue(forKey: id)
         lock.unlock()
     }
 
@@ -60,21 +77,36 @@ final class MCPStdioTransport: @unchecked Sendable {
                     let handler = self.handler
                     let output = self.output
                     let writeQueue = self.writeQueue
-                    let lock = self.lock
-                    Task.detached(priority: .utility) {
+                    let requestID = UUID()
+                    lock.lock()
+                    let epoch = writeEpoch
+                    // As in the loopback listener, insertion happens before the
+                    // task can remove itself: the task's finish path needs this
+                    // same lock, so no completed handle is left behind.
+                    let task = Task(priority: .utility) { [weak self] in
+                        guard let self else { return }
+                        defer { self.finishRequest(requestID) }
                         var reply = await handler(request)
+                        guard !Task.isCancelled else { return }
                         reply.append(0x0A)
-                        writeQueue.async { [reply] in
+                        writeQueue.async { [weak self, reply, epoch] in
+                            guard let self else { return }
+                            self.lock.lock()
+                            let canWrite = self.active && self.writeEpoch == epoch
+                            self.lock.unlock()
+                            guard canWrite else { return }
                             do {
                                 try MCPStdioTransport.writeAll(reply, to: output)
-                                lock.lock(); defer { lock.unlock() }
+                                self.lock.lock(); defer { self.lock.unlock() }
                                 self.writesCompleted += 1
                             } catch {
-                                lock.lock(); defer { lock.unlock() }
+                                self.lock.lock(); defer { self.lock.unlock() }
                                 self.writeErrors += 1
                             }
                         }
                     }
+                    requestTasks[requestID] = task
+                    lock.unlock()
                 }
             } else {
                 line.append(chunk)

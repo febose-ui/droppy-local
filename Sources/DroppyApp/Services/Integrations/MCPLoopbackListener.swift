@@ -11,6 +11,8 @@ final class MCPLoopbackListener: Sendable {
         var source: DispatchSourceRead?
         var bound: UInt16?
         var clients = 0
+        var clientTasks: [Int32: Task<Void, Never>] = [:]
+        var stopping = false
     }
     private let handler: @Sendable (Data) async -> Data
     private let queue = DispatchQueue(label: "droppy.mcp.loopback", qos: .utility)
@@ -66,6 +68,7 @@ final class MCPLoopbackListener: Sendable {
         state.listenFD = fd
         state.source = reader
         state.bound = port
+        state.stopping = false
         return port
         }
     }
@@ -76,15 +79,30 @@ final class MCPLoopbackListener: Sendable {
 
     func stop() {
         state.withLock { state in
+            state.stopping = true
             state.source?.cancel()
             state.source = nil
             state.listenFD = -1
             state.bound = nil
+            // Accepted sockets are blocking descriptors. Shutdown wakes their
+            // read/write loops while ownership of the final close stays with
+            // the serving task, so a descriptor number can never be reused
+            // beneath a second close.
+            for (fd, task) in state.clientTasks {
+                task.cancel()
+                shutdown(fd, SHUT_RDWR)
+            }
         }
     }
 
-    private func decrementClients() {
-        state.withLock { $0.clients -= 1 }
+    var activeClientCount: Int {
+        state.withLock { $0.clients }
+    }
+
+    private func finishClient(_ client: Int32) {
+        state.withLock { state in
+            if state.clientTasks.removeValue(forKey: client) != nil { state.clients -= 1 }
+        }
     }
 
     private func acceptClients(_ fd: Int32) {
@@ -92,23 +110,27 @@ final class MCPLoopbackListener: Sendable {
             let client = accept(fd, nil, nil)
             if client < 0 { return }
             let accepted = state.withLock { state -> Bool in
-                guard state.clients < maxClients else { return false }
+                guard !state.stopping, state.clients < maxClients else { return false }
                 state.clients += 1
+                // The lock is held across creation and insertion. A fast task
+                // can finish concurrently, but its finish closure cannot take
+                // the lock until the handle is present in `clientTasks`.
+                let task = Task(priority: .utility) { [self, handler, client] in
+                    await serve(client, using: handler)
+                    finishClient(client)
+                    Darwin.close(client)
+                }
+                state.clientTasks[client] = task
                 return true
             }
             guard accepted else {
                 Darwin.close(client)
                 continue
             }
-            Task.detached(priority: .utility) { [self, handler] in
-                await serve(client, using: handler)
-                decrementClients()
-            }
         }
     }
 
     private func serve(_ client: Int32, using handler: @Sendable (Data) async -> Data) async {
-        defer { Darwin.close(client) }
         var request = Data()
         var buffer = [UInt8](repeating: 0, count: 4_096)
         while request.count <= MCPProtocol.maxRequestBytes {
@@ -126,6 +148,7 @@ final class MCPLoopbackListener: Sendable {
         if let newline = request.firstIndex(of: 0x0A) { request = Data(request[..<newline]) }
 
         var response = await handler(request)
+        guard !Task.isCancelled else { return }
         response.append(0x0A)
         response.withUnsafeBytes { raw in
             guard let base = raw.baseAddress else { return }
