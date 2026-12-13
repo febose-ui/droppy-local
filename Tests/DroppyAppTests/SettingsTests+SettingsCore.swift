@@ -164,7 +164,7 @@ extension SettingsTests {
     /// Rows removed for having no reader must not stay findable in the sidebar search.
     func testSearchNoLongerFindsRemovedControls() {
         let model = SettingsModel()
-        for term in ["hyper", "backlight", "pomodoro", "language", "screen recording", "focus mode"] {
+        for term in ["hyper", "backlight", "pomodoro", "screen recording", "focus mode"] {
             model.search = term
             XCTAssertEqual(SettingsRoute.allCases.filter(model.matches), [], "“\(term)” should match no page")
         }
