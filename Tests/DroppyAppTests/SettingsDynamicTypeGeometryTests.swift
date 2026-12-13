@@ -30,6 +30,19 @@ final class SettingsDynamicTypeGeometryTests: XCTestCase {
         let pair = TestDefaults.make()
         let store = DroppyStore(defaults: pair.defaults)
         let model = SettingsModel()
+
+        // End-to-end mutation proof: this intentionally overlapping fixture
+        // must be reported before the real panes are trusted as non-overlapping.
+        let calibrationIssues = await audit(AnyView(
+            ZStack {
+                Text("Overlap calibration")
+                Button("Overlap calibration action") {}
+            }
+            .frame(width: 240, height: 80)
+        ), named: "overlap-calibration", size: CGSize(width: 260, height: 100))
+        XCTAssertTrue(calibrationIssues.contains(where: { $0.contains("overlapping siblings") }),
+                      "geometry audit did not detect its overlapping control fixture: \(calibrationIssues)")
+
         var failures: [String] = []
         for route in SettingsRoute.allCases {
             let pane = SettingsRootView.pane(route, model: model, store: store,
