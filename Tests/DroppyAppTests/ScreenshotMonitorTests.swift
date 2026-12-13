@@ -435,7 +435,7 @@ final class ScreenshotMonitorTests: XCTestCase {
     /// first open happens only after the same explicit opt-in the tile and the
     /// Settings row use.
     @MainActor
-    func testFolderIsNotOpenedUntilWatchingIsExplicitlyEnabled() {
+    func testFolderIsNotOpenedUntilWatchingIsExplicitlyEnabled() async {
         let (_, defaults) = TestDefaults.make("ScreenshotMonitorTests.optIn")
         let folder = URL(fileURLWithPath: "/tmp/DroppyScreenshotMonitorOptIn", isDirectory: true)
         let recorder = OpenRecorder()
@@ -458,7 +458,7 @@ final class ScreenshotMonitorTests: XCTestCase {
         monitor.setFolderWatching(true)
         let deadline = Date().addingTimeInterval(1)
         while recorder.paths.isEmpty, Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.01)
+            try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(recorder.paths, [folder.path])
         XCTAssertTrue(ScreenshotMonitorService.shouldWatchFolder(defaults: defaults))

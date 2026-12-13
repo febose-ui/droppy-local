@@ -20,6 +20,8 @@ extension ScreenshotMonitorService {
     }
 
     public func dismiss() {
+        extractionTask?.cancel()
+        extractionTask = nil
         dismissWorkItem?.cancel()
         dismissWorkItem = nil
         withAnimation(IslandMotion.hudDismissalAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
@@ -118,10 +120,14 @@ extension ScreenshotMonitorService {
 
         if item.imageIsPreview, let url = item.url {
             isExtractingText = true
-            Task.detached(priority: .userInitiated) { [weak self] in
-                let text = Self.fullCGImageForOCR(url).map { Self.recognizeText(in: $0) }
-                    ?? "Couldn't read this screenshot"
-                await self?.applyExtractedText(text, to: id, generation: generation)
+            extractionTask?.cancel()
+            extractionTask = Task { [weak self] in
+                let text = await StructuredOffMain.immediate(priority: .userInitiated) {
+                    Self.fullCGImageForOCR(url).map { Self.recognizeText(in: $0) }
+                        ?? "Couldn't read this screenshot"
+                }
+                guard !Task.isCancelled else { return }
+                self?.applyExtractedText(text, to: id, generation: generation)
             }
             return
         }
@@ -135,9 +141,11 @@ extension ScreenshotMonitorService {
         }
 
         isExtractingText = true
-        Task.detached(priority: .userInitiated) { [weak self] in
-            let fullText = Self.recognizeText(in: cgImage)
-            await self?.applyExtractedText(fullText, to: id, generation: generation)
+        extractionTask?.cancel()
+        extractionTask = Task { [weak self] in
+            let fullText = await StructuredOffMain.immediate(priority: .userInitiated) { Self.recognizeText(in: cgImage) }
+            guard !Task.isCancelled else { return }
+            self?.applyExtractedText(fullText, to: id, generation: generation)
         }
     }
 

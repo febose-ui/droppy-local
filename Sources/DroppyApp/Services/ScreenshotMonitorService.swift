@@ -62,6 +62,9 @@ public final class ScreenshotMonitorService: ObservableObject {
     /// TCC can hold an open while its prompt is up. Track it so repeated
     /// settings application cannot pile up duplicate opens behind one prompt.
     private var folderOpenInFlight = false
+    private var folderOpenTask: Task<Void, Never>?
+    var scanTask: Task<Void, Never>?
+    var extractionTask: Task<Void, Never>?
     /// A folder can emit several writes for one screenshot. Only the newest
     /// check may announce, so an older decode finishing later is discarded.
     private var screenshotCheckGeneration: UInt64 = 0
@@ -103,6 +106,8 @@ public final class ScreenshotMonitorService: ObservableObject {
         // Invalidate any recognition still running for the previous card. Its
         // completion must not write into this one's HUD or the clipboard.
         extractionGeneration &+= 1
+        extractionTask?.cancel()
+        extractionTask = nil
         isExtractingText = false
         annotationNotice = nil
         latestScreenshot = ScreenshotItem(filename: filename, url: url, timestamp: Date(), image: image, imageIsPreview: imageIsPreview)
@@ -160,13 +165,17 @@ public final class ScreenshotMonitorService: ObservableObject {
         // open() on a protected folder can block until the owner answers the
         // access prompt. That prompt is now reachable only after the explicit
         // opt-in above, and the blocking call itself stays off the main thread.
-        Task.detached(priority: .utility) { [weak self] in
-            let fd = opener(folderURL.path)
+        folderOpenTask = Task { [weak self] in
+            let fd = await StructuredOffMain.immediate(priority: .utility) { opener(folderURL.path) }
+            guard !Task.isCancelled else {
+                if fd >= 0 { close(fd) }
+                return
+            }
             guard let self else {
                 if fd >= 0 { close(fd) }
                 return
             }
-            await self.finishFolderOpen(fileDescriptor: fd)
+            self.finishFolderOpen(fileDescriptor: fd)
         }
     }
 
@@ -181,6 +190,11 @@ public final class ScreenshotMonitorService: ObservableObject {
 
     private func stopMonitoring() {
         screenshotCheckGeneration &+= 1
+        folderOpenTask?.cancel()
+        folderOpenTask = nil
+        folderOpenInFlight = false
+        scanTask?.cancel()
+        scanTask = nil
         source?.cancel()
         source = nil
         desktopFolderURL = nil
@@ -320,21 +334,25 @@ public final class ScreenshotMonitorService: ObservableObject {
                                     expected: ScanTarget?,
                                     completedRetries: Int) {
         let decoder = imageDecoder
-        Task.detached(priority: .utility) { [weak self, decoder] in
-            let entries = Self.screenshotEntries(in: folder)
-            let target: ScanTarget
-            if let expected {
-                guard entries.contains(where: { $0.0 == expected.url }),
-                      !entries.contains(where: { $0.0 != expected.url && $0.1 > expected.modified }) else { return }
-                target = expected
-            } else {
-                guard let newest = Self.newest(entries) else { return }
-                target = ScanTarget(url: newest.0, modified: newest.1)
+        scanTask?.cancel()
+        scanTask = Task { [weak self, decoder] in
+            let scanned = await StructuredOffMain.immediate(priority: .utility) { () -> (ScanTarget, NSImage?)? in
+                let entries = Self.screenshotEntries(in: folder)
+                let target: ScanTarget
+                if let expected {
+                    guard entries.contains(where: { $0.0 == expected.url }),
+                          !entries.contains(where: { $0.0 != expected.url && $0.1 > expected.modified }) else { return nil }
+                    target = expected
+                } else {
+                    guard let newest = Self.newest(entries) else { return nil }
+                    target = ScanTarget(url: newest.0, modified: newest.1)
+                }
+                return (target, decoder(target.url))
             }
-            let image = decoder(target.url)
-            await self?.finishDecodeAttempt(
-                target: target,
-                image: image,
+            guard !Task.isCancelled, let scanned else { return }
+            self?.finishDecodeAttempt(
+                target: scanned.0,
+                image: scanned.1,
                 generation: generation,
                 completedRetries: completedRetries
             )
