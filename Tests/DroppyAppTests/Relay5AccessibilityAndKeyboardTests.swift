@@ -11,7 +11,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
     // MARK: - Populated AX Label Audit (Island, Modals, Utility Surfaces)
 
     func testPopulatedIslandPagesAndModalsExposeAccessibilityLabels() async throws {
-        try AccessibilityAuditEnvironment.skipIfScreenLocked()
+        try await HostedAXPreconditionProbe.skipUnlessReady()
         _ = NSApplication.shared
         let env = Harness()
         env.seedPopulatedState()
@@ -132,7 +132,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
     /// unlabeled icon button is a VoiceOver dead end even though the window's
     /// key loop is fine.
     func testSettingsPanesExposeAccessibilityLabels() async throws {
-        try AccessibilityAuditEnvironment.skipIfScreenLocked()
+        try await HostedAXPreconditionProbe.skipUnlessReady()
         _ = NSApplication.shared
         let env = Harness()
         defer { env.restore() }
@@ -475,59 +475,51 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         // the playback popup, a reused host renders a later page blank. Give
         // each menu surface its own host.
         if surface.hasPrefix("menu-") { Self.releaseSharedHost() }
-        let result = await auditAXLabelsOnce(rootView: rootView, size: size, surface: surface)
-        guard result.issues.contains(where: { $0.contains("no AX windows materialized") }) else {
-            return result
-        }
-        // After dozens of root swaps the shared AX window can wedge while the
-        // accessibility server is busy, which is indistinguishable from a
-        // genuinely inaccessible surface. Retry the same surface on a brand-new
-        // window: a real failure still fails, a stuck window does not.
-        Self.releaseSharedHost()
-        return await auditAXLabelsOnce(rootView: rootView, size: size, surface: surface)
-    }
-
-    private func auditAXLabelsOnce(rootView: AnyView, size: NSSize, surface: String) async -> AXAuditResult {
-        let pair = obtainHost(view: rootView, size: size)
-
+        var pair: (window: NSWindow, hosting: NSHostingView<AnyView>)?
         let app = AXUIElementCreateApplication(getpid())
-        // Swapping the hosting view's root leaves the AX server catching up:
-        // the window can answer before its new children materialize. Poll the
-        // window and its tree together until controls appear (every audited
-        // surface except droplet-detail has at least one) so a slow swap does
-        // not read as a surface with no accessibility at all. The budget is
-        // generous because the AX server itself can lag seconds behind under a
-        // loaded host; it exits as soon as controls appear, so a quiet run is
-        // not slowed.
-        var result = AXAuditResult()
-        var foundWindow = false
-        for _ in 0..<400 {
-            pair.window.orderFrontRegardless()
-            pair.hosting.layoutSubtreeIfNeeded()
-            pair.window.displayIfNeeded()
-            try? await Task.sleep(for: .milliseconds(25))
-            var windowsRef: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
-                  let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty else { continue }
-            let hostWindow = axWindows.first { axString($0, "AXIdentifier") == "Relay5AXHost" }
-            let targetWindow = hostWindow ?? axWindows.first { window in
-                var childrenRef: CFTypeRef?
-                guard AXUIElementCopyAttributeValue(window, kAXChildrenAttribute as CFString, &childrenRef) == .success,
-                      let children = childrenRef as? [AXUIElement] else { return false }
-                return !children.isEmpty
-            } ?? axWindows[0]
-            foundWindow = true
-            var visited = Set<AXUIElementWrapper>()
-            var attempt = AXAuditResult()
-            walkAX(targetWindow, path: [], visited: &visited, result: &attempt)
-            result = attempt
-            if attempt.controlCount > 0 || surface == "droplet-detail" { break }
-        }
-
-        guard foundWindow else {
-            return AXAuditResult(issues: ["no AX windows materialized for \(surface)"])
-        }
-        return result
+        return await HostedAXPolling.pollMaterialization(
+            initial: AXAuditResult(issues: ["no AX windows materialized for \(surface)"]),
+            attempts: 2,
+            pollsPerAttempt: 400,
+            prepareAttempt: { attempt in
+                // After dozens of root swaps the shared AX window can wedge.
+                // The second attempt is a fresh window; a real failure still fails.
+                if attempt > 0 { Self.releaseSharedHost() }
+                pair = obtainHost(view: rootView, size: size)
+            },
+            refresh: { _ in
+                guard let pair else { return }
+                pair.window.orderFrontRegardless()
+                pair.hosting.layoutSubtreeIfNeeded()
+                pair.window.displayIfNeeded()
+            },
+            evaluate: {
+                guard pair != nil else {
+                    return AXAuditResult(issues: ["no host window materialized for \(surface)"])
+                }
+                var windowsRef: CFTypeRef?
+                guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+                      let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty else {
+                    return AXAuditResult(issues: ["no AX windows materialized for \(surface)"])
+                }
+                let hostWindow = axWindows.first { axString($0, "AXIdentifier") == "Relay5AXHost" }
+                let targetWindow = hostWindow ?? axWindows.first { window in
+                    var childrenRef: CFTypeRef?
+                    guard AXUIElementCopyAttributeValue(window, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+                          let children = childrenRef as? [AXUIElement] else { return false }
+                    return !children.isEmpty
+                } ?? axWindows[0]
+                var visited = Set<AXUIElementWrapper>()
+                var attempt = AXAuditResult()
+                walkAX(targetWindow, path: [], visited: &visited, result: &attempt)
+                return attempt
+            },
+            isTransient: { result in
+                if result.issues.contains(where: { $0.contains("materialized") }) { return true }
+                guard surface != "droplet-detail" else { return false }
+                return result.controlCount == 0 && result.labelledElements == 0
+            }
+        )
     }
 
     private func walkAX(_ element: AXUIElement, path: [String], visited: inout Set<AXUIElementWrapper>, result: inout AXAuditResult) {

@@ -20,7 +20,7 @@ final class SettingsDynamicTypeGeometryTests: XCTestCase {
     }
 
     func testSettingsPanesDoNotOverlapOrHorizontallyClipAtAccessibilityFive() async throws {
-        try AccessibilityAuditEnvironment.skipIfScreenLocked()
+        try await HostedAXPreconditionProbe.skipUnlessReady()
         defer { Self.releaseHost() }
         if !Self.didFinishLaunching {
             NSApplication.shared.finishLaunching()
@@ -76,25 +76,32 @@ final class SettingsDynamicTypeGeometryTests: XCTestCase {
 
     private func audit(_ view: AnyView, named name: String,
                        size: CGSize = CGSize(width: 704, height: 760)) async -> [String] {
-        var issues: [String] = []
-        for attempt in 0..<2 {
-            if attempt > 0 { Self.releaseHost() }
-            let (window, hosting) = host(view, size: size)
-            window.title = "AXGeometry-\(name)"
-            window.setAccessibilityIdentifier(window.title)
-            for poll in 0..<160 {
-                if poll.isMultiple(of: 10) { window.orderBack(nil) }
-                hosting.layoutSubtreeIfNeeded()
-                window.displayIfNeeded()
-                try? await Task.sleep(for: .milliseconds(25))
-                guard poll > 0 else { continue }
-                issues = geometryIssues(in: hosting, surface: name)
-                if !issues.contains(where: { $0.contains("materialized") }) {
-                    return issues
-                }
+        var hosted: (window: NSWindow, hosting: NSHostingView<AnyView>)?
+        return await HostedAXPolling.pollMaterialization(
+            initial: ["\(name): AX surface never evaluated"],
+            attempts: 2,
+            pollsPerAttempt: 160,
+            prepareAttempt: { attempt in
+                if attempt > 0 { Self.releaseHost() }
+                let pair = host(view, size: size)
+                pair.0.title = "AXGeometry-\(name)"
+                pair.0.setAccessibilityIdentifier(pair.0.title)
+                hosted = (window: pair.0, hosting: pair.1)
+            },
+            refresh: { poll in
+                guard let pair = hosted else { return }
+                if poll.isMultiple(of: 10) { pair.window.orderBack(nil) }
+                pair.hosting.layoutSubtreeIfNeeded()
+                pair.window.displayIfNeeded()
+            },
+            evaluate: {
+                guard let pair = hosted else { return ["\(name): hosted view has no window"] }
+                return geometryIssues(in: pair.hosting, surface: name)
+            },
+            isTransient: { issues in
+                issues.contains(where: { $0.contains("materialized") })
             }
-        }
-        return issues
+        )
     }
 
     private static func releaseHost() {

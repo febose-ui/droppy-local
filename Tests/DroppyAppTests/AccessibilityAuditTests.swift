@@ -24,7 +24,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// SwiftUI tree is itself unstable. One continuous audit keeps the harness
     /// from turning that implementation detail into a flaky test.
     func testEverySurfaceExposesLabelsForEveryControl() async throws {
-        try AccessibilityAuditEnvironment.skipIfScreenLocked()
+        try await HostedAXPreconditionProbe.skipUnlessReady()
         defer { Self.releaseHost() }
         let fixture = Fixture()
         var failures: [String] = []
@@ -106,25 +106,32 @@ final class AccessibilityAuditTests: XCTestCase {
         // A window can lag behind its new SwiftUI contents. Keep the same
         // offscreen host registered between fixtures, and rebuild it once if
         // AX stops returning it. Never inspect a different test's window.
-        var issues: [String] = []
-        for attempt in 0..<2 {
-            if attempt > 0 { Self.releaseHost() }
-            let (window, hosting) = host(view, size: size)
-            window.title = "AXAudit-\(name)"
-            window.setAccessibilityIdentifier(window.title)
-            for poll in 0..<240 {
-                if poll.isMultiple(of: 10) { window.orderBack(nil) }
-                hosting.layoutSubtreeIfNeeded()
-                window.displayIfNeeded()
-                try? await Task.sleep(for: .milliseconds(25))
-                guard poll > 0 else { continue }
-                issues = controlIssues(in: hosting, surface: name)
-                if !issues.contains(where: { $0.contains("materialized") }) {
-                    return issues
-                }
+        var hosted: (window: NSWindow, hosting: NSHostingView<AnyView>)?
+        return await HostedAXPolling.pollMaterialization(
+            initial: ["\(name): AX surface never evaluated"],
+            attempts: 2,
+            pollsPerAttempt: 240,
+            prepareAttempt: { attempt in
+                if attempt > 0 { Self.releaseHost() }
+                let pair = host(view, size: size)
+                pair.0.title = "AXAudit-\(name)"
+                pair.0.setAccessibilityIdentifier(pair.0.title)
+                hosted = (window: pair.0, hosting: pair.1)
+            },
+            refresh: { poll in
+                guard let pair = hosted else { return }
+                if poll.isMultiple(of: 10) { pair.window.orderBack(nil) }
+                pair.hosting.layoutSubtreeIfNeeded()
+                pair.window.displayIfNeeded()
+            },
+            evaluate: {
+                guard let pair = hosted else { return ["\(name): hosted view has no window"] }
+                return controlIssues(in: pair.hosting, surface: name)
+            },
+            isTransient: { issues in
+                issues.contains(where: { $0.contains("materialized") })
             }
-        }
-        return issues
+        )
     }
 
     private static func releaseHost() {
