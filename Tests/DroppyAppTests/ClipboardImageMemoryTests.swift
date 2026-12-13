@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 import XCTest
 @testable import DroppyApp
@@ -146,7 +147,41 @@ final class ClipboardImageMemoryTests: XCTestCase {
         stats = await ClipThumbnailStore.shared.statistics()
         XCTAssertEqual(stats.completedLoads, 2, "a changed file stamp gets a fresh thumbnail instead of stale art")
     }
+
+    /// Privacy removal owns in-flight decodes too. `forget` cancels and
+    /// invalidates the generation so a slow decode finishing afterwards cannot
+    /// put the forgotten bitmap back into the cache.
+    func testForgetCancelsInFlightThumbnailAndDoesNotRecacheIt() async throws {
+        let started = OSAllocatedUnfairLock(initialState: false)
+        let release = OSAllocatedUnfairLock(initialState: false)
+        let store = ClipThumbnailStore(decode: { _ in
+            started.withLock { $0 = true }
+            for _ in 0..<200 {
+                if release.withLock({ $0 }) || Task.isCancelled { break }
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+            return ClipArtwork.Art(image: NSImage(size: NSSize(width: 8, height: 8)), pixelSize: (8, 8))
+        })
+        let folder = try makeLargeImages(count: 1)
+        let path = folder.appendingPathComponent("large-000.png").path
+
+        async let loaded = store.load(path: path)
+        let startDeadline = Date().addingTimeInterval(1)
+        while !started.withLock({ $0 }), Date() < startDeadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertTrue(started.withLock { $0 }, "the controlled decode must be in flight")
+
+        await store.forget(paths: [path])
+        release.withLock { $0 = true }
+        let art = await loaded
+        XCTAssertNotNil(art.image, "the caller still receives the decode it awaited")
+        let stats = await store.statistics()
+        XCTAssertEqual(stats.entries, 0, "a decode invalidated by forget must not be cached afterwards")
+    }
+
 }
+
 
 extension ClipboardImageMemoryTests {
     /// Clearing history is a privacy action: the decoded bitmaps for the clips

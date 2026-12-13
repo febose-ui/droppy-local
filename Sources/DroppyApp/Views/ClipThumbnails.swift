@@ -22,12 +22,20 @@ actor ClipThumbnailStore {
         var access: UInt64
     }
 
+    typealias Decoder = @Sendable (String) -> ClipArtwork.Art
+
+    private let decode: Decoder
     private var entries: [String: Entry] = [:]
     private var inFlight: [String: Task<ClipArtwork.Art, Never>] = [:]
+    private var loadGenerations: [String: UInt64] = [:]
     private var accessCounter: UInt64 = 0
     private var bytes = 0
     private var completedLoads = 0
     private var statCount = 0
+
+    init(decode: @escaping Decoder = { ClipArtwork.loadSync(path: $0) }) {
+        self.decode = decode
+    }
 
     func load(path: String) async -> ClipArtwork.Art {
         guard !path.isEmpty else { return ClipArtwork.Art(image: nil, pixelSize: nil) }
@@ -45,15 +53,21 @@ actor ClipThumbnailStore {
         }
         if let task = inFlight[path] { return await task.value }
 
-        let task = Task.detached(priority: .utility) { ClipArtwork.loadSync(path: path) }
+        let decoder = decode
+        loadGenerations[path, default: 0] &+= 1
+        let generation = loadGenerations[path] ?? 0
+        let task = Task {
+            await StructuredOffMain.immediate(priority: .utility) { decoder(path) }
+        }
         inFlight[path] = task
         let art = await task.value
-        inFlight.removeValue(forKey: path)
+        if loadGenerations[path] == generation { inFlight.removeValue(forKey: path) }
         completedLoads += 1
         guard art.image != nil else {
-            if let old = entries.removeValue(forKey: path) { bytes -= old.bytes }
+            if loadGenerations[path] == generation, let old = entries.removeValue(forKey: path) { bytes -= old.bytes }
             return art
         }
+        guard loadGenerations[path] == generation else { return art }
 
         let artBytes = Self.decodedBytes(art.image)
         if let old = entries[path] { bytes -= old.bytes }
@@ -92,7 +106,8 @@ actor ClipThumbnailStore {
         guard !paths.isEmpty else { return }
         for path in paths {
             if let entry = entries.removeValue(forKey: path) { bytes -= entry.bytes }
-            inFlight.removeValue(forKey: path)
+            loadGenerations[path, default: 0] &+= 1
+            inFlight.removeValue(forKey: path)?.cancel()
         }
         Task { @MainActor in ClipArtworkMemo.forget(paths: paths) }
     }
@@ -103,7 +118,9 @@ actor ClipThumbnailStore {
 
     func resetForTesting() async {
         entries.removeAll()
+        for task in inFlight.values { task.cancel() }
         inFlight.removeAll()
+        loadGenerations.removeAll()
         bytes = 0
         completedLoads = 0
         statCount = 0
