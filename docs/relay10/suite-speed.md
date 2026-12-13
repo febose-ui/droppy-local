@@ -35,3 +35,7 @@ The table is the slowest-20 review required by R1. Times are from the first post
 ## Speed conclusion so far
 
 Using the green baseline run (287.071 s) would understate the host contention in the original three-run flake hunt; its median full-suite time was 381.513 s. The first post-speed gate was already 244.308 s, and the subsequent measured reductions remove at least another 24 s from the normal suite-critical path (key-view loop alone accounts for about 16.4 s). The final R1 verdict must still come from three consecutive post-change full runs with their loads recorded; this document is the per-test verdict table, not the final wall-time proof.
+
+## Final R1 consecutive-run proof (2026-12-13)
+
+Post-fix full-suite runs were consecutive and green: the full gate ran 1,517 tests / 11 skips / 0 failures in 156.768 s (load 6.87 → 3.93), followed by 150.125 s and 177.138 s runs, both 1,517 / 11 / 0. Median 156.768 s versus the original flake-hunt median 381.513 s (59% lower) or the original green baseline 287.071 s (45% lower). Assertion sites are 8,410, up from 8,408 rather than reduced. Logs: `/tmp/relay10-r1-final-gate2.log`, `/tmp/relay10-r1-suite-run2.log`, `/tmp/relay10-r1-suite-run3.log`.
