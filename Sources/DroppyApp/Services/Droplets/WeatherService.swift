@@ -152,9 +152,10 @@ final class WeatherLocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
         onMain {
-            switch manager.authorizationStatus {
-            case .authorizedAlways, .authorizedWhenInUse: manager.requestLocation()
+            switch status {
+            case .authorizedAlways, .authorizedWhenInUse: self.manager.requestLocation()
             case .denied, .restricted: self.onError?(L10n.s("Location is off for Droppy, so Weather can't pick your area."))
             default: break
             }

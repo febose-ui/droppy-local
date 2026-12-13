@@ -16,13 +16,13 @@ enum ListMotion {
 
     /// A row slides down a few points as it fades in, and shrinks toward its
     /// leading edge as it fades out.
-    static let row: AnyTransition = .asymmetric(
+    static var row: AnyTransition { .asymmetric(
         insertion: .opacity.combined(with: .offset(y: -5)),
         removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .leading))
-    )
+    ) }
 
     /// A section header or note that appears in place, without travelling.
-    static let fade: AnyTransition = .opacity
+    static var fade: AnyTransition { .opacity }
 
     /// The animation to use, or `nil` when the user has asked for less motion.
     static func animation(_ animation: Animation = spring, reduceMotion: Bool) -> Animation? {

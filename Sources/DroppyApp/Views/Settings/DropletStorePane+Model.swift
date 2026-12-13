@@ -122,7 +122,7 @@ final class DropletToggleState: ObservableObject {
         }
     }
 
-    deinit {
+    isolated deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 

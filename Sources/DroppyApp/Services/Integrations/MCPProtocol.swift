@@ -3,7 +3,7 @@ import Foundation
 /// The notch's approval hook. The lead supplies this: an implementation posts
 /// an approval card and calls back once with the decision. No callback (or a
 /// late one past the timeout) means "denied".
-typealias MCPWriteApproval = @Sendable (@escaping (Bool) -> Void) -> Void
+typealias MCPWriteApproval = @Sendable (@escaping @Sendable (Bool) -> Void) -> Void
 
 /// A decoded JSON-RPC request. `params` holds JSON primitives only.
 struct MCPRequest: @unchecked Sendable {

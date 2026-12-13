@@ -288,7 +288,7 @@ final class NotchPanel: NSPanel {
         super.close()
     }
 
-    deinit {
+    isolated deinit {
         hoverWorkItem?.cancel()
         pointerGraceWorkItem?.cancel()
         interactionRecheckWorkItem?.cancel()

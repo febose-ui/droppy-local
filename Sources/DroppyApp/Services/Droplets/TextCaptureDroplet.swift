@@ -210,10 +210,9 @@ final class TextCaptureDroplet: ObservableObject {
     func recognize(imageData: Data) {
         isWorking = true
         status = L10n.s("Recognising text…")
-        let box = DataBox(data: imageData)
         work = Task { @MainActor in
             let fragments = await Task.detached(priority: .userInitiated) {
-                Self.recognizeImageData(box.data)
+                Self.recognizeImageData(imageData)
             }.value
             self.apply(fragments)
         }
@@ -222,10 +221,9 @@ final class TextCaptureDroplet: ObservableObject {
     func recognize(pdfData: Data) {
         isWorking = true
         status = L10n.s("Recognising text…")
-        let box = DataBox(data: pdfData)
         work = Task { @MainActor in
             let result = await Task.detached(priority: .userInitiated) {
-                guard let document = PDFDocument(data: box.data) else {
+                guard let document = PDFDocument(data: pdfData) else {
                     return (fragments: [RecognizedFragment](), pageCount: 0)
                 }
                 return Self.recognize(document: document)
@@ -237,20 +235,17 @@ final class TextCaptureDroplet: ObservableObject {
     /// The whole-display fallback, kept for when the marquee's shareable
     /// content could not be loaded but Screen Recording is granted.
     private func captureMainDisplay() {
-        let bounds = RectBox(rect: CGDisplayBounds(CGMainDisplayID()))
+        let bounds = CGDisplayBounds(CGMainDisplayID())
         isWorking = true
         status = L10n.s("Capturing the screen…")
         work = Task { @MainActor in
             let fragments = await Task.detached(priority: .userInitiated) {
-                guard let image = CGDisplayCreateImage(CGMainDisplayID(), rect: bounds.rect) else { return [RecognizedFragment]() }
+                guard let image = CGDisplayCreateImage(CGMainDisplayID(), rect: bounds) else { return [RecognizedFragment]() }
                 return Self.recognize(cgImage: image)
             }.value
             self.apply(fragments, emptyStatus: L10n.s("The screen could not be captured."))
         }
     }
-
-    private struct DataBox: @unchecked Sendable { let data: Data }
-    private struct RectBox: @unchecked Sendable { let rect: CGRect }
 
     /// Applies recognition results on the main actor. `emptyStatus` distinguishes
     /// a failed capture from a screen that simply held no text.

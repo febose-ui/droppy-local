@@ -90,7 +90,10 @@ private extension String {
 /// register here when the probe is active. Invalidated and deallocated timers
 /// are pruned at snapshot time, giving an honest live count for the timers the
 /// app owns without adding any work to a normal launch.
-final class RuntimeTimerRegistry {
+/// Lock-protected inventory shared by timer owners and the energy probe.
+/// The unchecked conformance states exactly that `state` is the only mutable
+/// ownership boundary and every access goes through it.
+final class RuntimeTimerRegistry: @unchecked Sendable {
     struct Snapshot: Equatable {
         var total: Int
         var labels: [String: Int]

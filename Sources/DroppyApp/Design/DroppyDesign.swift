@@ -323,7 +323,17 @@ enum DropletArtwork {
         "live": "live-activities-132",
     ]
 
-    private static let cache = NSCache<NSString, NSImage>()
+    /// NSCache is thread-safe; this wrapper states that invariant once and
+    /// bounds the cache to the small shipped-artwork set rather than letting
+    /// every future caller grow it without a decision.
+    private final class ArtworkCache: @unchecked Sendable {
+        private let cache = NSCache<NSString, NSImage>()
+        init() { cache.countLimit = 16 }
+        func object(forKey key: NSString) -> NSImage? { cache.object(forKey: key) }
+        func setObject(_ image: NSImage, forKey key: NSString) { cache.setObject(image, forKey: key) }
+    }
+
+    private static let cache = ArtworkCache()
 
     static func image(for id: String) -> NSImage? {
         if let cached = cache.object(forKey: id as NSString) { return cached }

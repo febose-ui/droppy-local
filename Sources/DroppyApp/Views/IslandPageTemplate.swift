@@ -24,14 +24,14 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
         return copy
     }
 
-    static var headerHeight: CGFloat { NotchMetrics.headerHeight }
+    static var headerHeight: CGFloat { IslandPageMetrics.headerHeight }
     /// At the default type scale the subtitle fits under the title; larger
     /// type needs the header's horizontal space instead.
     static func headerStacksSubtitle(scale: CGFloat = DroppyUI.typeScale) -> Bool { scale < 1.05 }
 
-    static var heroHeight: CGFloat { 136 }
-    static var secondaryHeight: CGFloat { 180 }
-    static var spacing: CGFloat { NotchMetrics.pageSpacing }
+    static var heroHeight: CGFloat { IslandPageMetrics.heroHeight }
+    static var secondaryHeight: CGFloat { IslandPageMetrics.secondaryHeight }
+    static var spacing: CGFloat { IslandPageMetrics.spacing }
     /// The body's height when it is the only section on the page.
     static var singleCardHeight: CGFloat { heroHeight + spacing + secondaryHeight }
 
@@ -173,8 +173,12 @@ extension IslandPageTemplate where SecondaryContent == EmptyView {
 /// their spacing. The island reserves exactly this much so the secondary card
 /// never runs under the pager.
 enum IslandPageMetrics {
-    static let totalHeight: CGFloat = {
-        typealias T = IslandPageTemplate<EmptyView, EmptyView, EmptyView>
-        return T.headerHeight + T.spacing * 2 + T.heroHeight + T.secondaryHeight
-    }()
+    static var headerHeight: CGFloat { NotchMetrics.headerHeight }
+    static var heroHeight: CGFloat { 136 }
+    static var secondaryHeight: CGFloat { 180 }
+    static var spacing: CGFloat { NotchMetrics.pageSpacing }
+
+    static var totalHeight: CGFloat {
+        headerHeight + spacing * 2 + heroHeight + secondaryHeight
+    }
 }

@@ -9,7 +9,7 @@ final class MCPApprovalController {
     static let shared = MCPApprovalController()
 
     private let panel = LazyContentPanel()
-    private var completion: ((Bool) -> Void)?
+    private var completion: (@Sendable (Bool) -> Void)?
     private var pending: String?
 
     /// Test-visible ownership state: the text waiting for the owner's answer.
@@ -18,13 +18,13 @@ final class MCPApprovalController {
     /// Replaces any older pending request (denying it) and stores the new
     /// completion. Kept separate from panel presentation so the ownership
     /// rules are testable without ordering a window onto the real screen.
-    func prepare(_ description: String, completion: @escaping (Bool) -> Void) {
+    func prepare(_ description: String, completion: @escaping @Sendable (Bool) -> Void) {
         finish(false)
         self.completion = completion
         self.pending = description
     }
 
-    func ask(_ description: String, completion: @escaping (Bool) -> Void) {
+    func ask(_ description: String, completion: @escaping @Sendable (Bool) -> Void) {
         prepare(description, completion: completion)
         panel.styleMask = [.borderless, .nonactivatingPanel]
         panel.isFloatingPanel = true

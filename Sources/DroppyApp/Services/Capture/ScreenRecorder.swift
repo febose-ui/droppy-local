@@ -113,15 +113,23 @@ public struct RecordingStartPlan {
 /// ScreenCaptureKit delivers buffers on its own queue. Forward them to the
 /// main actor through `onMain` instead of assuming isolation off the main
 /// thread. The writer itself is only ever touched on the main actor.
+/// CMSampleBuffer is immutable once delivered and the hop retains it; only
+/// the main-actor writer reads it. The wrapper states that CoreMedia
+/// invariant in the one place Swift cannot see it.
+private struct SendableSampleBuffer: @unchecked Sendable {
+    let value: CMSampleBuffer
+}
+
 private final class RecorderStreamOutput: NSObject, SCStreamOutput {
     weak var owner: ScreenRecorder?
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
                 of type: SCStreamOutputType) {
         guard type == .screen, let owner else { return }
+        let buffer = SendableSampleBuffer(value: sampleBuffer)
         onMain {
             guard case .recording = owner.state else { return }
-            owner.append(sampleBuffer)
+            owner.append(buffer.value)
         }
     }
 }

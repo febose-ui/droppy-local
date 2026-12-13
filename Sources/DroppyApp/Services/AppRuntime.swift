@@ -57,7 +57,9 @@ enum AppRuntime {
         }
     }()
     static var isIsolated: Bool { review != nil }
-    static let defaults: UserDefaults = {
+    // UserDefaults is documented as thread-safe, and the review/standard
+    // domain is fixed before any service reads this immutable reference.
+    nonisolated(unsafe) static let defaults: UserDefaults = {
         guard let review else { return .standard }
         return UserDefaults(suiteName: review.preferencesDomain)!
     }()

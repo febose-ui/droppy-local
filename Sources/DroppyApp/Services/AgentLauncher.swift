@@ -36,8 +36,11 @@ enum AgentLauncher {
             return
         }
         guard let path = applicationPath(for: tool) else { unavailable(tool, fallback: fallback); return }
+        // AppKit may invoke this completion off-main, but the fallback itself
+        // is only dereferenced after the explicit main-actor hop.
+        let fallbackBox = UncheckedSendableBox(fallback)
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if error != nil { onMain { unavailable(tool, fallback: fallback) } }
+            if error != nil { onMain { unavailable(tool, fallback: fallbackBox.value) } }
         }
     }
 

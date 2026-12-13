@@ -99,7 +99,7 @@ final class NowPlayingService: ObservableObject {
         refresh()
     }
 
-    deinit {
+    isolated deinit {
         timer?.invalidate()
         if let workspaceCenter {
             lifecycleObservers.forEach { workspaceCenter.removeObserver($0) }

@@ -128,9 +128,9 @@ final class MainThreadWatchdog: @unchecked Sendable {
         pendingSince = sent
         reported = false
         DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
             let answered = Date()
-            self?.queue.async {
-                guard let self else { return }
+            self.queue.async { [self] in
                 let stall = answered.timeIntervalSince(sent)
                 if stall >= self.threshold {
                     self.write("main thread stalled for \(String(format: "%.1f", stall))s")

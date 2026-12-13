@@ -11,7 +11,7 @@ enum CloudArt {
         let base: UnsafeMutablePointer<UInt8>
     }
 
-    private static var cache: [String: NSImage] = [:]
+    @MainActor private static var cache: [String: NSImage] = [:]
 
     @MainActor
     static func image(width: Int, height: Int, seed: Int) -> NSImage {
@@ -51,6 +51,7 @@ enum CloudArt {
             }
         }
 
+        let completedPuffCells = puffCells
         // Rows are independent deterministic pixels. Generating them
         // concurrently keeps the artwork bit-for-bit identical while taking
         // the first Settings paint off the single-core critical path.
@@ -68,7 +69,7 @@ enum CloudArt {
                 var brightness = 0.0
                 let cellX = min(x / cellSize, gridWidth - 1)
                 let cellY = min(y / cellSize, gridHeight - 1)
-                for puffIndex in puffCells[cellY * gridWidth + cellX] {
+                for puffIndex in completedPuffCells[cellY * gridWidth + cellX] {
                     let puff = puffs[puffIndex]
                     let dx = (warpX - puff.x) / puff.r
                     let dy = (warpY - puff.y) / puff.r

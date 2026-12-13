@@ -1,6 +1,6 @@
 import Foundation
 #if canImport(Translation)
-import Translation
+@preconcurrency import Translation
 #endif
 
 /// Pure language-pair rules and the honest availability label. The live

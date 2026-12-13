@@ -80,7 +80,10 @@ private final class ProgressGate: @unchecked Sendable {
     private var pending: [Task<Void, Never>] = []
 
     func enqueue(_ work: @escaping @MainActor () -> Void) {
-        let task = Task { @MainActor in work() }
+        // The closure is executed exactly once, on the main actor, inside
+        // the task below; the box only crosses the task creation boundary.
+        let workBox = UncheckedSendableBox(work)
+        let task = Task { @MainActor in workBox.value() }
         append(task)
     }
 

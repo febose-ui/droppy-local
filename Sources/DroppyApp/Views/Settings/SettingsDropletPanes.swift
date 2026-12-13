@@ -92,7 +92,7 @@ struct ConverterPane: View {
                     }
                     .contentShape(Rectangle())
                     .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
-                        providers.loadFileURLs(convert)
+                        return providers.loadFileURLs(convert)
                     }
                     .opacity(isConverting ? 0.75 : 1)
                     .accessibilityElement(children: .combine)

@@ -70,7 +70,9 @@ struct DropletHeaderButton {
 // there is no dismiss action and no close button is drawn.
 
 private struct DropletDismissKey: EnvironmentKey {
-    static let defaultValue: (() -> Void)? = nil
+    // The shared default is only the immutable nil value; sheet-specific
+    // closures are stored inside each environment, never in this global.
+    nonisolated(unsafe) static let defaultValue: (() -> Void)? = nil
 }
 
 extension EnvironmentValues {

@@ -381,6 +381,7 @@ protocol SystemStatsSampling: Sendable {
 
 /// Owns both source and callback context. Teardown runs on the source's main
 /// run loop, keeping the weak context alive until callbacks are invalidated.
+@MainActor
 private final class PowerSourceObservation {
     private let source: CFRunLoopSource
     private let box: WeakStatsBox
@@ -399,13 +400,9 @@ private final class PowerSourceObservation {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
     }
 
-    deinit {
-        let source = source
-        let box = box
-        onMain {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-            CFRunLoopSourceInvalidate(source)
-            withExtendedLifetime(box) {}
-        }
+    isolated deinit {
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        CFRunLoopSourceInvalidate(source)
+        withExtendedLifetime(box) {}
     }
 }

@@ -78,6 +78,9 @@ enum NoteCapture {
             var texts: [String?]
         }
         let group = DispatchGroup()
+        // The draft completion crosses DispatchGroup's sendable notify block,
+        // but is dereferenced only after the explicit main-actor hop below.
+        let completionBox = UncheckedSendableBox(completion)
         let state = OSAllocatedUnfairLock(initialState: LoadState(
             files: [URL?](repeating: nil, count: providers.count),
             links: [URL?](repeating: nil, count: providers.count),
@@ -110,7 +113,7 @@ enum NoteCapture {
             let result = state.withLock {
                 draft(files: $0.files.compactMap { $0 }, links: $0.links.compactMap { $0 }, texts: $0.texts.compactMap { $0 })
             }
-            onMain { completion(result) }
+            onMain { completionBox.value(result) }
         }
     }
 

@@ -69,8 +69,11 @@ final class CameraMirrorService: NSObject, ObservableObject, DropletStartable {
 
     /// Call only from the owner's enable action.
     static func requestPermission(completion: @escaping (Bool) -> Void) {
+        // AVFoundation answers on its own queue; the completion itself is
+        // dereferenced only after this explicit main-actor hop.
+        let completionBox = UncheckedSendableBox(completion)
         AVCaptureDevice.requestAccess(for: .video) { granted in
-            onMain { completion(granted) }
+            onMain { completionBox.value(granted) }
         }
     }
 
