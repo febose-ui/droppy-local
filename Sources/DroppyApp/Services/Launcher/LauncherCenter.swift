@@ -271,12 +271,11 @@ final class LauncherCenter: ObservableObject {
         appRefreshGeneration += 1
         let generation = appRefreshGeneration
         let loader = appRecordsLoader
-        let discovery = Task.detached(priority: .utility) {
-            let records = loader()
-            return LauncherSources.appCandidates(records)
-        }
         Task { [weak self] in
-            let candidates = await discovery.value
+            let candidates = await StructuredOffMain.immediate(priority: .utility) {
+                let records = loader()
+                return LauncherSources.appCandidates(records)
+            }
             guard let self, self.appRefreshGeneration == generation else { return }
             self.indexedAppCandidates = candidates
             let activeQuery = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
