@@ -40,6 +40,84 @@ final class LocalizationTests: XCTestCase {
         try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: Self.catalogURL))
     }
 
+    /// Decode only the escapes this scanner treats as significant. The old
+    /// implementation repeatedly searched and rebuilt the whole normalized
+    /// source for every unicode escape; this one-pass version keeps the audit
+    /// linear in the size of the source tree.
+    private func decodeScannerEscapes(_ raw: String) -> String {
+        var result = ""
+        result.reserveCapacity(raw.count)
+        var index = raw.startIndex
+        while index < raw.endIndex {
+            if raw[index] == "\u{5C}" {
+                let next = raw.index(after: index)
+                if next < raw.endIndex, raw[next] == "n" {
+                    result.append("\n")
+                    index = raw.index(after: next)
+                    continue
+                }
+                if next < raw.endIndex, raw[next] == "u" {
+                    let brace = raw.index(after: next)
+                    if brace < raw.endIndex, raw[brace] == "{" {
+                        var close = raw.index(after: brace)
+                        var digits = ""
+                        while close < raw.endIndex, raw[close] != "}", digits.count < 8 {
+                            digits.append(raw[close])
+                            close = raw.index(after: close)
+                        }
+                        if close < raw.endIndex, raw[close] == "}",
+                           let scalar = UInt32(digits, radix: 16),
+                           let value = Unicode.Scalar(scalar) {
+                            result.append(Character(value))
+                            index = raw.index(after: close)
+                            continue
+                        }
+                    }
+                }
+            }
+            result.append(raw[index])
+            index = raw.index(after: index)
+        }
+        return result
+    }
+
+    /// Extract ordinary one-line string literals with a small UTF-8 state
+    /// machine. It intentionally matches the semantics of the former regex
+    /// (`"((?:[^"\\]|\\.)*)"`) while avoiding regex-engine overhead across
+    /// hundreds of Swift files; triple-quoted literals are not catalog keys.
+    private func simpleStringLiterals(in source: String) -> [String] {
+        let bytes = Array(source.utf8)
+        var literals: [String] = []
+        var index = 0
+        while index < bytes.count {
+            guard bytes[index] == 34 else {
+                index += 1
+                continue
+            }
+            var cursor = index + 1
+            var content: [UInt8] = []
+            var closed = false
+            while cursor < bytes.count {
+                if bytes[cursor] == 92, cursor + 1 < bytes.count {
+                    content.append(bytes[cursor])
+                    content.append(bytes[cursor + 1])
+                    cursor += 2
+                    continue
+                }
+                if bytes[cursor] == 34 {
+                    literals.append(String(decoding: content, as: UTF8.self))
+                    cursor += 1
+                    closed = true
+                    break
+                }
+                content.append(bytes[cursor])
+                cursor += 1
+            }
+            index = closed ? cursor : bytes.count
+        }
+        return literals
+    }
+
     /// Proper nouns and non-words that may stay as literals — one per line.
     private func allowList() throws -> Set<String> {
         let url = Self.repoRoot.appendingPathComponent("Tests/DroppyAppTests/localization-allowlist.txt")
@@ -208,35 +286,17 @@ final class LocalizationTests: XCTestCase {
     /// thousands of keys.
     func testCatalogHasNoUnusedKeys() throws {
         let catalog = try loadCatalog()
-        let literalPattern = try NSRegularExpression(pattern: #""((?:[^"\\]|\\.)*)""#)
         var literals = Set<String>()
         var normalizedSource = ""
         let enumerator = FileManager.default.enumerator(at: Self.sourcesURL, includingPropertiesForKeys: nil)!
         for case let file as URL in enumerator where file.pathExtension == "swift" {
             let source = try String(contentsOf: file, encoding: .utf8)
             normalizedSource += source + "\n"
-            for match in literalPattern.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
-                guard let range = Range(match.range(at: 1), in: source) else { continue }
-                var literal = String(source[range])
-                literal = literal.replacingOccurrences(of: "\\n", with: "\n")
-                literal = literal.replacingOccurrences(of: "\\u{", with: "§")
-                while let start = literal.range(of: "§"),
-                      let end = literal.range(of: "}", range: start.upperBound..<literal.endIndex),
-                      let scalar = UInt32(literal[literal.index(after: start.lowerBound)..<end.lowerBound], radix: 16),
-                      let scalarValue = Unicode.Scalar(scalar) {
-                    literal.replaceSubrange(start.lowerBound..<end.upperBound, with: String(Character(scalarValue)))
-                }
-                literals.insert(literal)
+            for literal in simpleStringLiterals(in: source) {
+                literals.insert(decodeScannerEscapes(literal))
             }
         }
-        normalizedSource = normalizedSource.replacingOccurrences(of: "\\n", with: "\n")
-        normalizedSource = normalizedSource.replacingOccurrences(of: "\\u{", with: "§")
-        while let start = normalizedSource.range(of: "§"),
-              let end = normalizedSource.range(of: "}", range: start.upperBound..<normalizedSource.endIndex),
-              let scalar = UInt32(normalizedSource[normalizedSource.index(after: start.lowerBound)..<end.lowerBound], radix: 16),
-              let scalarValue = Unicode.Scalar(scalar) {
-            normalizedSource.replaceSubrange(start.lowerBound..<end.upperBound, with: String(Character(scalarValue)))
-        }
+        normalizedSource = decodeScannerEscapes(normalizedSource)
         // Most keys are complete literals. The few deliberately composed or
         // plural-selected keys are escaped into one alternating regex, so the
         // source tree is scanned once rather than once per residual key.

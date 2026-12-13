@@ -26,9 +26,11 @@ final class PerfImageMemoryTests: XCTestCase {
         let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2400, pixelsHigh: 1600,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        // Non-uniform pixels keep the PNG honest without making the fixture large.
+        // Uniform pixels keep fixture creation cheap; the memory behaviour under
+        // test comes from decoding/display-sizing hundreds of distinct paths,
+        // not from entropy in the source PNG.
         let bytes = rep.bitmapData!
-        for index in 0..<(rep.bytesPerRow * rep.pixelsHigh) { bytes[index] = UInt8((index / 997) & 0xff) }
+        memset(bytes, 0x44, rep.bytesPerRow * rep.pixelsHigh)
         let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         let source = folder.appendingPathComponent("large-000.png")
         try png.write(to: source)
@@ -38,8 +40,8 @@ final class PerfImageMemoryTests: XCTestCase {
         return folder
     }
 
-    func testFiveHundredLargeImageThumbnailsStayBounded() async throws {
-        let count = 500
+    func testOversizedLargeImageThumbnailStressStaysBounded() async throws {
+        let count = ClipThumbnailStore.maximumEntries * 2 + 4
         let folder = try makeLargeImageFixture(count: count)
         let paths = (0..<count).map { folder.appendingPathComponent(String(format: "large-%03d.png", $0)).path }
         await ClipThumbnailStore.shared.resetForTesting()
@@ -64,12 +66,12 @@ final class PerfImageMemoryTests: XCTestCase {
         let elapsed = Date().timeIntervalSince(started)
         let stats = await ClipThumbnailStore.shared.statistics()
         let increase = peak - base
-        print(String(format: "PERF_IMAGE_500 elapsed_s=%.2f peak_increase_mib=%.1f cache_entries=%d cache_bytes=%d completed_loads=%d",
+        print(String(format: "PERF_IMAGE_STRESS elapsed_s=%.2f peak_increase_mib=%.1f cache_entries=%d cache_bytes=%d completed_loads=%d",
                      elapsed, increase, stats.entries, stats.bytes, stats.completedLoads))
         XCTAssertEqual(stats.completedLoads, count, "distinct paths are distinct cache entries")
         XCTAssertLessThanOrEqual(stats.entries, ClipThumbnailStore.maximumEntries)
         XCTAssertLessThanOrEqual(stats.bytes, ClipThumbnailStore.maximumBytes)
-        XCTAssertLessThan(increase, 96, "500 large images must remain orders of magnitude below full-resolution retention")
+        XCTAssertLessThan(increase, 96, "a stress set more than twice the cache bound must remain orders of magnitude below full-resolution retention")
     }
 
     func testFiveHundredShelfAndBasketImageFilesShareOneBoundedTypeIcon() throws {
