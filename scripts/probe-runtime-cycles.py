@@ -27,9 +27,43 @@ def compile_metric(workdir):
     subprocess.run(['clang','-O2',src,'-o',exe],check=True)
     return exe
 
+def process_counts(pid):
+    counts={'threads':None,'file_descriptors':None}
+    try:
+        rows=subprocess.check_output(['ps','-M','-p',str(pid)],text=True,stderr=subprocess.DEVNULL).splitlines()
+        counts['threads']=max(0,len(rows)-1)
+    except (subprocess.CalledProcessError,FileNotFoundError):
+        pass
+    try:
+        rows=subprocess.check_output(['lsof','-nP','-p',str(pid)],text=True,stderr=subprocess.DEVNULL).splitlines()
+        counts['file_descriptors']=max(0,len(rows)-1)
+    except (subprocess.CalledProcessError,FileNotFoundError):
+        pass
+    return counts
+
 def metric(exe,pid):
     out=subprocess.check_output([exe,str(pid)],text=True).split()
-    return dict(footprint_mib=float(out[0]),resident_mib=float(out[1]),cpu_time_s=float(out[2]),interrupt_wakeups=int(out[3]),package_idle_wakeups=int(out[4]),billed_energy=int(out[5]))
+    row=dict(footprint_mib=float(out[0]),resident_mib=float(out[1]),cpu_time_s=float(out[2]),interrupt_wakeups=int(out[3]),package_idle_wakeups=int(out[4]),billed_energy=int(out[5]))
+    row.update(process_counts(pid))
+    return row
+
+WINDOW_PAIRS=[
+    ('settings-open','settings-close'),
+    ('intro-open','intro-close'),
+    ('whatsnew-open','whatsnew-close'),
+    ('lock-open','lock-close'),
+    ('transform-open','transform-close'),
+    ('floating-open','floating-close'),
+    ('launcher-open','launcher-close'),
+    ('command-open','command-close'),
+]
+
+def cycle_windows(root,events_path,poster,present_delay,dismiss_delay):
+    for open_action,close_action in WINDOW_PAIRS:
+        send_action(root,events_path,poster,open_action)
+        if present_delay: time.sleep(present_delay)
+        send_action(root,events_path,poster,close_action)
+        if dismiss_delay: time.sleep(dismiss_delay)
 
 def events_at(path): return rt.read_events(path)
 def count(events,name,**fields): return rt.event_count(events,name,**fields)
@@ -104,16 +138,31 @@ def cycle_probe(args):
                 rt.send_action(root,events_path,poster,'basket-close'); time.sleep(args.basket_dismiss_delay)
                 if (i+1)%100==0: checkpoints['basket_'+str(i+1)]=metric(meter,proc.pid)
             basket_wall=time.monotonic()-t0
-            end=metric(meter,proc.pid)
+            # The first hundred window cycles are warm-up; the measured hundred
+            # is therefore the second hundred required by R6.4. Windows are
+            # ordered behind everything at negative offscreen coordinates through
+            # the isolated-only runtime actions, never made key or visible.
+            window_start=window_end=None
+            if args.window_cycles:
+                for i in range(args.window_warmup):
+                    cycle_windows(root,events_path,poster,args.window_present_delay,args.window_dismiss_delay)
+                time.sleep(args.window_settle)
+                window_start=metric(meter,proc.pid)
+                for i in range(args.window_cycles):
+                    cycle_windows(root,events_path,poster,args.window_present_delay,args.window_dismiss_delay)
+                    if (i+1)%100==0: checkpoints['windows_'+str(i+1)]=metric(meter,proc.pid)
+                time.sleep(args.window_settle)
+                window_end=metric(meter,proc.pid)
+            end=window_end or metric(meter,proc.pid)
             def med(xs): return round(statistics.median(xs),3) if xs else None
-            row={'repetition':rep,'start':start,'after_open_close':after_open,'after_page_switches':after_pages,'end':end,'open_latency_ms_median':med(open_lat),'close_latency_ms_median':med(close_lat),'page_switch_latency_ms_median':med(switch_lat),'open_close_count':len(open_lat),'page_switch_count':len(switch_lat),'open_close_footprint_delta_mib':round(after_open['footprint_mib']-start['footprint_mib'],3),'page_switch_footprint_delta_mib':round(after_pages['footprint_mib']-after_open['footprint_mib'],3),'basket_footprint_delta_mib':round(end['footprint_mib']-after_pages['footprint_mib'],3),'total_footprint_delta_mib':round(end['footprint_mib']-start['footprint_mib'],3),'basket_wall_s':round(basket_wall,3),'latencies':{'open_ms':open_lat,'close_ms':close_lat,'page_ms':switch_lat},'checkpoints':checkpoints}
+            row={'repetition':rep,'start':start,'after_open_close':after_open,'after_page_switches':after_pages,'end':end,'open_latency_ms_median':med(open_lat),'close_latency_ms_median':med(close_lat),'page_switch_latency_ms_median':med(switch_lat),'open_close_count':len(open_lat),'page_switch_count':len(switch_lat),'open_close_footprint_delta_mib':round(after_open['footprint_mib']-start['footprint_mib'],3),'page_switch_footprint_delta_mib':round(after_pages['footprint_mib']-after_open['footprint_mib'],3),'basket_footprint_delta_mib':round(end['footprint_mib']-after_pages['footprint_mib'],3),'total_footprint_delta_mib':round(end['footprint_mib']-start['footprint_mib'],3),'basket_wall_s':round(basket_wall,3),'window_start':window_start,'window_end':window_end,'window_cycles':args.window_cycles,'window_warmup_cycles':args.window_warmup,'window_footprint_delta_mib':(round(window_end['footprint_mib']-window_start['footprint_mib'],3) if window_start and window_end else None),'window_resident_delta_mib':(round(window_end['resident_mib']-window_start['resident_mib'],3) if window_start and window_end else None),'window_thread_delta':((window_end['threads']-window_start['threads']) if window_start and window_end and window_start['threads'] is not None and window_end['threads'] is not None else None),'window_fd_delta':((window_end['file_descriptors']-window_start['file_descriptors']) if window_start and window_end and window_start['file_descriptors'] is not None and window_end['file_descriptors'] is not None else None),'latencies':{'open_ms':open_lat,'close_ms':close_lat,'page_ms':switch_lat},'checkpoints':checkpoints}
             artifact['repetitions'].append(row); rt.write_json(args.out,artifact)
-            print('rep',rep,'open',row['open_latency_ms_median'],'close',row['close_latency_ms_median'],'page',row['page_switch_latency_ms_median'],'footprint delta',row['total_footprint_delta_mib'],flush=True)
+            print('rep',rep,'open',row['open_latency_ms_median'],'close',row['close_latency_ms_median'],'page',row['page_switch_latency_ms_median'],'footprint delta',row['total_footprint_delta_mib'],'windows',row['window_footprint_delta_mib'],row['window_thread_delta'],row['window_fd_delta'],flush=True)
         finally: rt.stop_process(proc)
     artifact['load_average_end']=rt.load_average(); artifact['finished']=datetime.now().astimezone().isoformat(timespec='seconds'); rt.write_json(args.out,artifact)
     print(args.out)
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--config',default='release',choices=['release','debug']); p.add_argument('--executable'); p.add_argument('--cycles',type=int,default=100); p.add_argument('--repetitions',type=int,default=3); p.add_argument('--warmup',type=int,default=5); p.add_argument('--basket-present-delay',type=float,default=.32); p.add_argument('--basket-dismiss-delay',type=float,default=.10); p.add_argument('--out',default='docs/measurements/runtime-cycles-'+datetime.now().strftime('%Y%m%d-%H%M%S')+'.json')
+    p=argparse.ArgumentParser(); p.add_argument('--config',default='release',choices=['release','debug']); p.add_argument('--executable'); p.add_argument('--cycles',type=int,default=100); p.add_argument('--repetitions',type=int,default=3); p.add_argument('--warmup',type=int,default=5); p.add_argument('--basket-present-delay',type=float,default=.32); p.add_argument('--basket-dismiss-delay',type=float,default=.10); p.add_argument('--window-cycles',type=int,default=100); p.add_argument('--window-warmup',type=int,default=100); p.add_argument('--window-present-delay',type=float,default=.01); p.add_argument('--window-dismiss-delay',type=float,default=.005); p.add_argument('--window-settle',type=float,default=2.0); p.add_argument('--out',default='docs/measurements/runtime-cycles-'+datetime.now().strftime('%Y%m%d-%H%M%S')+'.json')
     cycle_probe(p.parse_args())
 if __name__=='__main__': main()

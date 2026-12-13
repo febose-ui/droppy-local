@@ -35,6 +35,22 @@ enum RuntimeEnergyProbe {
         case page(NotchHUDView.Tab)
         case presentBasket
         case dismissBasket
+        case openSettings
+        case closeSettings
+        case openIntro
+        case closeIntro
+        case openWhatsNew
+        case closeWhatsNew
+        case openLockPlayer
+        case closeLockPlayer
+        case openTransform
+        case closeTransform
+        case openFloatingPlayer
+        case closeFloatingPlayer
+        case openLauncher
+        case closeLauncher
+        case openCommandCenter
+        case closeCommandCenter
 
         var logName: String {
             switch self {
@@ -44,6 +60,22 @@ enum RuntimeEnergyProbe {
             case .page(let tab): "page:\(tab.rawValue)"
             case .presentBasket: "basket"
             case .dismissBasket: "basket-close"
+            case .openSettings: "settings-open"
+            case .closeSettings: "settings-close"
+            case .openIntro: "intro-open"
+            case .closeIntro: "intro-close"
+            case .openWhatsNew: "whatsnew-open"
+            case .closeWhatsNew: "whatsnew-close"
+            case .openLockPlayer: "lock-open"
+            case .closeLockPlayer: "lock-close"
+            case .openTransform: "transform-open"
+            case .closeTransform: "transform-close"
+            case .openFloatingPlayer: "floating-open"
+            case .closeFloatingPlayer: "floating-close"
+            case .openLauncher: "launcher-open"
+            case .closeLauncher: "launcher-close"
+            case .openCommandCenter: "command-open"
+            case .closeCommandCenter: "command-close"
             }
         }
     }
@@ -59,6 +91,22 @@ enum RuntimeEnergyProbe {
         case "collapse": return .collapse
         case "basket": return .presentBasket
         case "basket-close": return .dismissBasket
+        case "settings-open": return .openSettings
+        case "settings-close": return .closeSettings
+        case "intro-open": return .openIntro
+        case "intro-close": return .closeIntro
+        case "whatsnew-open": return .openWhatsNew
+        case "whatsnew-close": return .closeWhatsNew
+        case "lock-open": return .openLockPlayer
+        case "lock-close": return .closeLockPlayer
+        case "transform-open": return .openTransform
+        case "transform-close": return .closeTransform
+        case "floating-open": return .openFloatingPlayer
+        case "floating-close": return .closeFloatingPlayer
+        case "launcher-open": return .openLauncher
+        case "launcher-close": return .closeLauncher
+        case "command-open": return .openCommandCenter
+        case "command-close": return .closeCommandCenter
         default: break
         }
         if let tab = text.stripPrefix("page:"), let page = NotchHUDView.Tab(rawValue: tab) {

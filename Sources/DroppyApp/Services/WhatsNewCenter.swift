@@ -73,6 +73,10 @@ final class WhatsNewWindowController: NSObject, NSWindowDelegate {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    func close() {
+        panel?.close()
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard notification.object as? NSPanel === panel else { return }
         panel?.contentView = nil

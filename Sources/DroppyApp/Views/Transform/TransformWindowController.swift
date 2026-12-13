@@ -8,8 +8,12 @@ final class TransformWindowController: NSObject, NSWindowDelegate {
     static let shared = TransformWindowController()
     private var panel: NSPanel?
 
-    func show(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
+    /// Builds the sheet panel without ordering it. Tests and the isolated
+    /// runtime probe use this seam so the real close lifecycle can run without
+    /// putting a window on the owner's desktop.
+    @discardableResult
+    func prepare(_ urls: [URL]) -> NSPanel? {
+        guard !urls.isEmpty else { return nil }
         if panel == nil {
             let frame = NSRect(x: 0, y: 0, width: 480, height: 560)
             let panel = NSPanel(
@@ -25,12 +29,17 @@ final class TransformWindowController: NSObject, NSWindowDelegate {
             panel.isMovableByWindowBackground = true
             panel.level = .floating
             panel.delegate = self
-            panel.center()
             self.panel = panel
         }
         let sheet = TransformSheet(urls: urls) { [weak self] in self?.close() }
         panel?.contentViewController = NSHostingController(rootView: sheet)
-        panel?.makeKeyAndOrderFront(nil)
+        return panel
+    }
+
+    func show(_ urls: [URL]) {
+        guard let panel = prepare(urls) else { return }
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 

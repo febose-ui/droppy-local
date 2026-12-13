@@ -45,6 +45,20 @@ final class PerfRuntimeEnergyProbeTests: XCTestCase {
         XCTAssertEqual(RuntimeEnergyProbe.action(from: " page:shelf "), .page(.shelf))
         XCTAssertEqual(RuntimeEnergyProbe.action(from: "basket"), .presentBasket)
         XCTAssertEqual(RuntimeEnergyProbe.action(from: "basket-close"), .dismissBasket)
+        let windowActions: [(String, RuntimeEnergyProbe.Action)] = [
+            ("settings-open", .openSettings), ("settings-close", .closeSettings),
+            ("intro-open", .openIntro), ("intro-close", .closeIntro),
+            ("whatsnew-open", .openWhatsNew), ("whatsnew-close", .closeWhatsNew),
+            ("lock-open", .openLockPlayer), ("lock-close", .closeLockPlayer),
+            ("transform-open", .openTransform), ("transform-close", .closeTransform),
+            ("floating-open", .openFloatingPlayer), ("floating-close", .closeFloatingPlayer),
+            ("launcher-open", .openLauncher), ("launcher-close", .closeLauncher),
+            ("command-open", .openCommandCenter), ("command-close", .closeCommandCenter),
+        ]
+        for (raw, expected) in windowActions {
+            XCTAssertEqual(RuntimeEnergyProbe.action(from: raw), expected, raw)
+            XCTAssertEqual(RuntimeEnergyProbe.action(from: expected.logName), expected, expected.logName)
+        }
         XCTAssertEqual(RuntimeEnergyProbe.action(from: "snapshot:page-agents"), .snapshot("page-agents"))
         for raw in ["", "open", "page:music", "page:agents;rm", "snapshot:../x", "snapshot:page agents", "basket;open"] {
             XCTAssertNil(RuntimeEnergyProbe.action(from: raw), raw)

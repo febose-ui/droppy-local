@@ -191,6 +191,16 @@ final class LauncherCenter: ObservableObject {
         refreshApps()
     }
 
+    /// Runtime-memory probes need the real panel and content lifecycle but
+    /// must never put a keyboard launcher on the owner's desktop. This path is
+    /// compiled inert unless the isolated runtime probe is active.
+    func presentOffscreenForRuntimeProbe() {
+        guard RuntimeEnergyProbe.isActive else { return }
+        panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        panel.orderFrontRegardless()
+        isOpen = true
+    }
+
     func close() {
         guard isOpen else { return }
         panel.orderOut(nil)

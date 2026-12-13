@@ -149,6 +149,32 @@ final class WindowLifecycleExpansionTests: XCTestCase {
         }
     }
 
+
+    func testSettingsWindowControllerReleasesAfterOffscreenClose() {
+        LifecycleProbe.assertReleased("settings window controller") {
+            let controller = SettingsWindowController(store: DroppyStore(defaults: TestDefaults.make("settings-window-life").defaults))
+            let window = controller.prepareWindow()
+            window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            window.orderBack(nil)
+            return controller
+        } close: { controller in
+            controller.prepareWindow().close()
+        }
+    }
+
+
+    func testSettingsWindowItselfReleasesAfterOffscreenClose() {
+        LifecycleProbe.assertReleased("settings window") {
+            let controller = SettingsWindowController(store: DroppyStore(defaults: TestDefaults.make("settings-window-object-life").defaults))
+            let window = controller.prepareWindow()
+            window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            window.orderBack(nil)
+            return window
+        } close: { window in
+            window.close()
+        }
+    }
+
     func testMCPApprovalControllerReleasesAfterFinish() {
         LifecycleProbe.assertReleased("MCP approval controller") {
             let controller = MCPApprovalController()

@@ -127,6 +127,53 @@ extension AppDelegate {
             basket?.presentFromNotch()
         case .dismissBasket:
             basket?.putAway()
+        case .openSettings:
+            let window = settingsWindow.prepareWindow()
+            window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            window.orderBack(nil)
+        case .closeSettings:
+            settingsWindow.close()
+        case .openIntro:
+            let panel = IntroWindowController.shared.prepare(openIsland: {}, openSettings: {})
+            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            panel.orderBack(nil)
+        case .closeIntro:
+            IntroWindowController.shared.close()
+        case .openWhatsNew:
+            let panel = WhatsNewWindowController.shared.prepare(version: "runtime-probe+1")
+            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            panel.orderBack(nil)
+        case .closeWhatsNew:
+            WhatsNewWindowController.shared.close()
+        case .openLockPlayer:
+            let panel = NowPlayingLockWindowController.shared.preparePanel()
+            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            panel.orderBack(nil)
+        case .closeLockPlayer:
+            NowPlayingLockWindowController.shared.hide()
+        case .openTransform:
+            guard let review = AppRuntime.review,
+                  let panel = TransformWindowController.shared.prepare([RuntimeEnergyProbe.actionURL(root: review.root)]) else { return }
+            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            panel.orderBack(nil)
+        case .closeTransform:
+            TransformWindowController.shared.close()
+        case .openFloatingPlayer:
+            let panel = optionalPanels.floatingPanelForUse()
+            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            panel.orderFrontRegardless()
+        case .closeFloatingPlayer:
+            optionalPanels.floatingPanel?.orderOut(nil)
+        case .openLauncher:
+            LauncherCenter.shared.presentOffscreenForRuntimeProbe()
+        case .closeLauncher:
+            LauncherCenter.shared.close()
+        case .openCommandCenter:
+            let panel = optionalPanels.menuPanelForUse()
+            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            panel.orderFrontRegardless()
+        case .closeCommandCenter:
+            optionalPanels.menuPanel?.orderOut(nil)
         }
     }
 

@@ -169,6 +169,10 @@ final class IntroWindowController: NSObject, NSWindowDelegate {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    func close() {
+        panel?.close()
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard notification.object as? NSPanel === panel else { return }
         // The introduction is a transient owner, not a process-lifetime

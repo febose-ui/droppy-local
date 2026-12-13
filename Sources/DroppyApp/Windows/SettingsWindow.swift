@@ -93,6 +93,10 @@ final class SettingsWindowController {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
+
+    func close() {
+        window?.close()
+    }
 }
 
 /// Opens only the Settings window, with no island or menu bar item and with
