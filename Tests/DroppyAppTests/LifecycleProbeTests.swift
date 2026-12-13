@@ -201,3 +201,55 @@ final class WindowLifecycleExpansionTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class IslandPageLifecycleTests: XCTestCase {
+    @MainActor private struct PageFixture {
+        let defaults = TestDefaults.make("island-page-life").defaults
+        let store: DroppyStore
+        let clipboard: ClipboardService
+        let calendar: CalendarService
+        let island: IslandState
+        let recipeStore: DropRecipeStore
+
+        init() {
+            calendar = CalendarService()
+            island = IslandState()
+            store = DroppyStore(defaults: defaults)
+            clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+            recipeStore = DropRecipeStore(defaults: defaults)
+        }
+    }
+
+    private func assertHostingReleases<V: View>(_ label: String, _ root: V, width: CGFloat = 640, height: CGFloat = 360) {
+        LifecycleProbe.assertReleased(label) {
+            let host = NSHostingView(rootView: root)
+            host.frame = NSRect(x: 0, y: 0, width: width, height: height)
+            host.layoutSubtreeIfNeeded()
+            return host
+        }
+    }
+
+    func testPopulatedIslandPageHostingViewsRelease() {
+        let fixture = PageFixture()
+        SnapshotRenderer.addClipFixtures(to: fixture.clipboard)
+        assertHostingReleases("usage page host", IslandUsageView(island: fixture.island, previewReport: .empty(window: .today)))
+        assertHostingReleases("today page host", IslandTodayView(store: fixture.store, calendar: fixture.calendar, open: { _ in }))
+        assertHostingReleases("homework page host", IslandHomeworkView(store: fixture.store, calendar: fixture.calendar, island: fixture.island))
+        assertHostingReleases("notes page host", IslandNotesView(store: fixture.store, island: fixture.island))
+        assertHostingReleases("files page host", IslandFilesView(clipboard: fixture.clipboard, island: fixture.island, recipeStore: fixture.recipeStore))
+        assertHostingReleases("clips page host", IslandClipboardView(clipboard: fixture.clipboard, island: fixture.island, saveToNotes: { _ in }))
+        assertHostingReleases("agents page host", IslandAgentsView(island: fixture.island))
+        assertHostingReleases("shelf music page host", ShelfMusicPage(accent: DroppyUI.accent))
+    }
+
+    func testTransformBasketLauncherAndCommandCenterHostingViewsRelease() {
+        let fixture = PageFixture()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("lifecycle-transform.txt")
+        try? Data("transform".utf8).write(to: file)
+        assertHostingReleases("transform sheet host", TransformSheet(urls: [file], onClose: {}), width: 480, height: 560)
+        assertHostingReleases("basket host", BasketView(model: BasketModel(store: ShelfTrayStore(defaults: fixture.defaults, key: "basket.host.lifecycle"))), width: 264, height: 180)
+        assertHostingReleases("launcher host", LauncherView(center: LauncherCenter(defaults: fixture.defaults, appRecordsLoader: { [] }), onClose: {}), width: 520, height: 340)
+        assertHostingReleases("command center host", CommandCenterBoard(store: fixture.store), width: 680, height: 400)
+    }
+}
