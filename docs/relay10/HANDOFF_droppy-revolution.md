@@ -1,7 +1,7 @@
 # Relay 10 handoff — Droppy revolution
 
-- Worktree: `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-58a6416caf0f8a5c` (continuation r3; continuation r2 was `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-f8fcfe8172e1d378`; original worktree was `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-bf4c45c777dd0de6`)
-- Branch: `relay10/droppy-revolution-dec13-r3` (continuation r3 based on r2 tip `fb5b048db`; original branch `relay10/droppy-revolution-dec13` stopped at `3f9724eb2`)
+- Worktree: `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-a2ffcb0cf84e6500` (continuation r4; continuation r3 was `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-58a6416caf0f8a5c`, continuation r2 was `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-f8fcfe8172e1d378`; original worktree was `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-bf4c45c777dd0de6`)
+- Branch: `relay10/droppy-revolution-dec13-r4` (continuation r4 based on r3 tip `555fd62a0`; original branch `relay10/droppy-revolution-dec13` stopped at `3f9724eb2`)
 - Base commit: `f2ce3c1a5` (`docs(board): release settings design lane claim`, tip of `relay9/droppy-settings-design-seq-dec12`)
 - Start time: 2026-12-13 09:46 machine local (`+0000`)
 - Host load at start: `6.07 5.86 4.83`; hardware `arm64`; macOS 26.6.1 (25G76)
@@ -10,6 +10,7 @@
 - Scope rule: local commits only; no push, no PR, no install, no launch of the real app, no input driving, no fast-forward run.
 - Continuation r2: carry re-checked at 2026-12-13 14:20; no patch or archive pending outside `applied/`. Newer-chain re-check found only the three ignored empty non-`-seq` relay9 stub handoff commits missing from HEAD; no merge needed.
 - Continuation r3: carry re-checked at 2026-12-13 19:10; no patch or archive pending outside `applied/`. Work begins at r2 tip `fb5b048db` with a clean tree.
+- Continuation r4: carry re-checked at 2026-12-13 20:27; no patch or archive pending outside `applied/`. Work begins at r3 tip `555fd62a0` with a clean tree; board claim transferred to this worktree.
 
 Items are numbered `RD-<phase>-<n>` as evidence is added. Each completed item must record before, after, commit and log/artifact path.
 
