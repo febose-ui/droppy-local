@@ -18,10 +18,10 @@ struct LockScreenPane: View {
                     MockPlayer(scale: 0.8)
                         .padding(14)
                         .frame(width: 287, height: 136)
-                        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
+                        .background(.white.opacity(DroppyUI.Opacity.a12), in: RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous).strokeBorder(.white.opacity(DroppyUI.Opacity.a22), lineWidth: 1) }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
         } content: {
             SSection(title: L10n.s("Available now"), subtitle: L10n.s("These controls work in this build."), trailingSpace: 12) {
                 SCard {
@@ -55,7 +55,7 @@ struct LockScreenPane: View {
                         // drew nothing because it had no destination.
                         SRow(title: L10n.s("Now Playing"), subtitle: L10n.s("The media card on the lock screen and its position.")) {
                             Image(systemName: "lock.fill")
-                                .font(.system(size: 11))
+                                .font(DroppyUI.systemFont(.s11))
                                 .foregroundStyle(SettingsMetrics.tertiary)
                                 .accessibilityHidden(true)
                         }

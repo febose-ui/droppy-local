@@ -110,13 +110,13 @@ private struct QuickActionDropReviewSheet: View {
                 Text(verbatim: "After")
                     .frame(width: 230)
             }
-            .font(.system(size: 10, weight: .semibold))
+            .font(DroppyUI.systemFont(.s10, weight: .semibold))
             .foregroundStyle(.secondary)
 
             ForEach(scenarios) { scenario in
                 HStack(spacing: 10) {
                     Text(verbatim: scenario.label)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(DroppyUI.systemFont(.s10, weight: .medium))
                         .foregroundStyle(.primary)
                         .frame(width: 82, alignment: .leading)
                     LegacyQuickActionsBarPreview(tiles: tiles, highlighted: scenario.target)
@@ -161,7 +161,7 @@ private struct LegacyQuickActionTilePreview: View {
 
     var body: some View {
         Image(systemName: action.symbol)
-            .font(.system(size: 13, weight: .semibold))
+            .font(DroppyUI.systemFont(.s13, weight: .semibold))
             .foregroundStyle(action == .transform ? DroppyUI.accent : .white)
             .frame(width: 42, height: 32)
             .background(.white.opacity(isTargeted ? 0.28 : 0), in: Capsule())

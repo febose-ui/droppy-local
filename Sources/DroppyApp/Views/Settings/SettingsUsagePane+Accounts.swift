@@ -196,7 +196,7 @@ extension SettingsUsagePane {
             .foregroundStyle(tint)
             .padding(.horizontal, 7)
             .padding(.vertical, 2.5)
-            .background(tint.opacity(0.14), in: Capsule())
+            .background(tint.opacity(DroppyUI.Opacity.a14), in: Capsule())
             .fixedSize()
     }
 
@@ -266,7 +266,7 @@ extension SettingsUsagePane {
                         .help(plan)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(providerAccent(account.provider).opacity(0.16), in: Capsule())
+                        .background(providerAccent(account.provider).opacity(DroppyUI.Opacity.a16), in: Capsule())
                 }
             }
 
@@ -297,7 +297,7 @@ extension SettingsUsagePane {
             .foregroundStyle(tint)
             .padding(.horizontal, 7)
             .padding(.vertical, 2.5)
-            .background(tint.opacity(0.14), in: Capsule())
+            .background(tint.opacity(DroppyUI.Opacity.a14), in: Capsule())
             .fixedSize()
     }
 
@@ -319,7 +319,7 @@ extension SettingsUsagePane {
                     .foregroundStyle(SettingsMetrics.tertiary)
                 Text(L10n.s("CLIProxyAPI may not expose limits for this provider."))
                     .font(DroppyUI.bodyFont())
-                    .foregroundStyle(SettingsMetrics.tertiary.opacity(0.8))
+                    .foregroundStyle(SettingsMetrics.tertiary.opacity(DroppyUI.Opacity.a80))
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -360,12 +360,12 @@ extension SettingsUsagePane {
     func accountStatusLine(text: String, symbol: String, tint: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.systemFont(.s10, weight: .semibold))
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(text)
                 .font(DroppyUI.bodyFont())
-                .foregroundStyle(tint.opacity(0.92))
+                .foregroundStyle(tint.opacity(DroppyUI.Opacity.a92))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }

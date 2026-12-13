@@ -30,9 +30,9 @@ extension SettingsUsagePane {
         .padding(.horizontal, 11)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.white.opacity(DroppyUI.Opacity.a045), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                 .strokeBorder(tint.opacity(0.20), lineWidth: 1)
         }
         .accessibilityElement(children: .ignore)
@@ -88,10 +88,10 @@ extension SettingsUsagePane {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Image(systemName: symbol)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DroppyUI.systemFont(.s10_5, weight: .semibold))
                     .foregroundStyle(accent)
                     .frame(width: 22, height: 22)
-                    .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(accent.opacity(DroppyUI.Opacity.a14), in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous))
                     .accessibilityHidden(true)
             }
             Text(value)
@@ -112,15 +112,15 @@ extension SettingsUsagePane {
         .padding(14)
         .background(
             LinearGradient(
-                colors: [accent.opacity(0.08), SettingsMetrics.card],
+                colors: [accent.opacity(DroppyUI.Opacity.a08), SettingsMetrics.card],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            in: RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+            RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
+                .strokeBorder(Color.white.opacity(DroppyUI.Opacity.a06), lineWidth: 1)
         }
         .accessibilityElement(children: .combine)
     }
@@ -187,7 +187,7 @@ extension SettingsUsagePane {
     func inlineMessage(_ text: String, symbol: String, tint: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 11))
+                .font(DroppyUI.systemFont(.s11))
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(text)
@@ -215,7 +215,7 @@ extension SettingsUsagePane {
                     .foregroundStyle(DroppyUI.info)
                 Spacer()
                 Image(systemName: showingAll ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.systemFont(.s10, weight: .semibold))
                     .foregroundStyle(SettingsMetrics.tertiary)
                     .accessibilityHidden(true)
             }

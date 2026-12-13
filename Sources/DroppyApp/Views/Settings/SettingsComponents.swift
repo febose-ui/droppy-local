@@ -9,8 +9,12 @@ enum SettingsMetrics {
     static let backgroundRGB: UInt32 = 0x181818
     static let background = Color(hex: backgroundRGB)
     static let card = DroppyUI.Palette.settingsCard
-    static let separator = Color.white.opacity(0.06)
+    static let separator = Color.white.opacity(DroppyUI.Opacity.a06)
     static let chip = DroppyUI.Palette.settingsChip
+    static let chipRadius: CGFloat = 6
+    static let controlRadius: CGFloat = 7
+    static let iconTileRadius: CGFloat = 8
+    static let cardRadius: CGFloat = 12
     static let secondaryOpacity: Double = 0.55
     static let tertiaryOpacity: Double = 0.5
     static var secondary: Color { DroppyUI.whiteForeground(secondaryOpacity) }
@@ -137,7 +141,7 @@ struct SCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.top, -1)
             .background(SettingsMetrics.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
             .padding(.bottom, bottomGap)
     }
 }
@@ -151,7 +155,7 @@ struct SComingLaterNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 15))
+                .font(DroppyUI.systemFont(.s15))
                 .foregroundStyle(DroppyUI.caution)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
@@ -164,7 +168,7 @@ struct SComingLaterNotice: View {
             }
         }
         .padding(12)
-        .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.f("%@. %@", notice.title, notice.detail))
     }

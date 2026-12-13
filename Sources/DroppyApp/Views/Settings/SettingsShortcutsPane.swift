@@ -96,13 +96,13 @@ struct ShortcutSettingsPalette {
 
     var page: Color { scheme == .dark ? SettingsMetrics.background : DroppyUI.Palette.settingsLightPage }
     var card: Color { scheme == .dark ? SettingsMetrics.card : Color.white }
-    var cardStroke: Color { scheme == .dark ? .white.opacity(0.035) : .black.opacity(0.08) }
-    var separator: Color { scheme == .dark ? SettingsMetrics.separator : .black.opacity(0.08) }
+    var cardStroke: Color { scheme == .dark ? .white.opacity(DroppyUI.Opacity.a035) : .black.opacity(DroppyUI.Opacity.a08) }
+    var separator: Color { scheme == .dark ? SettingsMetrics.separator : .black.opacity(DroppyUI.Opacity.a08) }
     var secondary: Color { scheme == .dark ? SettingsMetrics.secondary : .black.opacity(Self.lightSecondaryOpacity) }
     var tertiary: Color { scheme == .dark ? SettingsMetrics.tertiary : .black.opacity(Self.lightTertiaryOpacity) }
     var success: Color { scheme == .dark ? DroppyUI.mint : DroppyUI.Palette.lightSuccessGreen }
     var warning: Color { scheme == .dark ? DroppyUI.amber : DroppyUI.Palette.lightWarningOrange }
-    var iconTile: Color { scheme == .dark ? .white.opacity(0.1) : .black.opacity(0.06) }
+    var iconTile: Color { scheme == .dark ? .white.opacity(DroppyUI.Opacity.a10) : .black.opacity(DroppyUI.Opacity.a06) }
 }
 
 @MainActor

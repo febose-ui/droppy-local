@@ -62,7 +62,7 @@ struct TransportControls: View {
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: size + 6))
+                    .font(DroppyUI.systemScaled(size + 6))
                     .frame(width: size + 18, height: size + 18)
                     .contentShape(Circle())
             }
@@ -77,7 +77,7 @@ struct TransportControls: View {
     private func transportIcon(_ symbol: String, label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: .medium))
+                .font(DroppyUI.systemScaled(size, weight: .medium))
                 .frame(width: size + 14, height: size + 14)
                 .contentShape(Circle())
         }

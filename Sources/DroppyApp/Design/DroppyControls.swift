@@ -80,7 +80,7 @@ struct TagPill: View {
     var body: some View {
         HStack(spacing: 4) {
             if let icon {
-                Image(systemName: icon).font(.system(size: 8, weight: .bold))
+                Image(systemName: icon).font(DroppyUI.systemFont(.s8, weight: .bold))
             }
             Text(text).font(DroppyUI.font(9.5, .semibold))
         }

@@ -90,12 +90,12 @@ struct DropletStorePane: View {    enum Filter: String, CaseIterable, Identifiab
                                 .lineLimit(1)
                             Text("\(count(item))").font(DroppyUI.emphasisFont(.medium))
                                 .monospacedDigit()
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(.white.opacity(DroppyUI.Opacity.a80))
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
-                        .background(model.storeFilter == item ? DroppyUI.Palette.prominentBlue : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(model.storeFilter == item ? DroppyUI.Palette.prominentBlue : .clear, in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -104,7 +104,7 @@ struct DropletStorePane: View {    enum Filter: String, CaseIterable, Identifiab
                     .accessibilityAddTraits(model.storeFilter == item ? [.isSelected] : [])
                 }
             }
-            .background(SettingsMetrics.chip.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(SettingsMetrics.chip.opacity(DroppyUI.Opacity.a75), in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous))
             .padding(.top, 18)
         }
     }
@@ -119,7 +119,7 @@ struct DropletStorePane: View {    enum Filter: String, CaseIterable, Identifiab
     private var emptyResults: some View {
         VStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .medium))
+                .font(DroppyUI.systemFont(.s18, weight: .medium))
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .accessibilityHidden(true)
             Text(L10n.f("No matches for “%@”", storeQuery))
@@ -244,9 +244,9 @@ private struct DropletRow: View {
         if notOfferedReason == nil {
             HStack(spacing: 3) {
                 Image(systemName: "arrow.down.to.line")
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .font(DroppyUI.systemFont(.s8_5, weight: .semibold))
                 Text(DropletCatalog.compact(item.installs))
-                    .font(.system(size: 10, weight: .medium))
+                    .font(DroppyUI.systemFont(.s10, weight: .medium))
                     .monospacedDigit()
             }
             .foregroundStyle(SettingsMetrics.tertiary)
@@ -271,7 +271,7 @@ private struct DropletRow: View {
         } else {
             HStack(spacing: 4) {
                 Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
-                    .font(.system(size: 11))
+                    .font(DroppyUI.systemFont(.s11))
                     .foregroundStyle(isInstalled ? DroppyUI.Palette.positiveGreen : DroppyUI.Palette.updateOrange)
                     .accessibilityHidden(true)
                 Text(actionLabel)
@@ -340,7 +340,7 @@ private struct DropletRow: View {
                 trailingStatus
                 if navigates {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(DroppyUI.systemFont(.s8, weight: .bold))
                         .foregroundStyle(SettingsMetrics.tertiary)
                         .accessibilityHidden(true)
                 }
@@ -348,7 +348,7 @@ private struct DropletRow: View {
             .opacity(notOfferedReason != nil ? 0.55 : 1)
             .padding(.horizontal, 8)
             .frame(minHeight: 48)
-            .background(hovering ? Color.white.opacity(0.04) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(hovering ? Color.white.opacity(DroppyUI.Opacity.a04) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

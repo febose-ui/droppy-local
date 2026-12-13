@@ -179,7 +179,7 @@ struct SSliderRow: View {
                         .fixedSize()
                         .padding(.horizontal, 10)
                         .frame(height: 26)
-                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous))
                 } else {
                     Text(value(current))
                         .font(DroppyUI.emphasisFont())
@@ -211,7 +211,7 @@ struct SSpeedRow: View {
                         speed = index
                     } label: {
                         Image(systemName: symbols[index])
-                            .font(.system(size: 12))
+                            .font(DroppyUI.systemFont(.s12))
                             .frame(width: 30, height: 22)
                             .foregroundStyle(.white)
                             .background(speed == index ? DroppyUI.Palette.speedBlue : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
@@ -222,7 +222,7 @@ struct SSpeedRow: View {
                     .accessibilityAddTraits(speed == index ? .isSelected : [])
                 }
             }
-            .background(SettingsMetrics.chip.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(SettingsMetrics.chip.opacity(DroppyUI.Opacity.a70), in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous))
         }
     }
 }
@@ -265,7 +265,7 @@ struct SLinkRow: View {
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DroppyUI.systemFont(.s10, weight: .semibold))
                         .foregroundStyle(SettingsMetrics.tertiary)
                         .padding(.trailing, 2)
                 }
@@ -325,7 +325,7 @@ struct SThumbRow: View {
                                 CloudBanner(width: thumbWidth, height: thumbHeight, seed: 11 + index, radius: 8) { choice.notch }
                                     .padding(2)
                                     .overlay {
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                                             .strokeBorder(selection == choice.id ? DroppyUI.Palette.selectionBlue : .clear, lineWidth: 2.5)
                                     }
                                 Text(L10n.s(choice.id))
@@ -394,7 +394,7 @@ struct SToast: View {
                     Capsule().fill(.ultraThinMaterial)
                 }
             }
-            .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+            .overlay { Capsule().strokeBorder(Color.white.opacity(DroppyUI.Opacity.a12), lineWidth: 1) }
             .clipShape(Capsule())
             // A toast appears without focus, so VoiceOver would never reach it.
             .onAppear { AccessibilityNotification.Announcement(text).post() }

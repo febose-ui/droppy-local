@@ -163,14 +163,14 @@ struct SettingsUsagePane: View {
     func quotaStatusGlyph(now: Date) -> some View {
         let tint = quotaStatusTint(now: now)
         return ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(tint.opacity(0.14))
+            RoundedRectangle(cornerRadius: SettingsMetrics.controlRadius, style: .continuous)
+                .fill(tint.opacity(DroppyUI.Opacity.a14))
                 .frame(width: 24, height: 24)
             if cliProxy.isLoading {
                 ProgressView().controlSize(.mini)
             } else {
                 Image(systemName: quotaStatusSymbol(now: now))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.systemFont(.s11, weight: .semibold))
                     .foregroundStyle(tint)
             }
         }
@@ -282,17 +282,17 @@ struct SettingsUsagePane: View {
                     ProgressView().controlSize(.mini)
                 } else if coolingDown {
                     Image(systemName: "clock.fill")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DroppyUI.systemFont(.s10, weight: .semibold))
                 } else {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.systemFont(.s11, weight: .semibold))
                 }
                 Text(L10n.s("Refresh quotas"))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.systemFont(.s12, weight: .medium))
             }
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: SettingsMetrics.controlRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!canRefreshQuotas)

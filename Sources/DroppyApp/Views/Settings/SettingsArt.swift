@@ -268,7 +268,7 @@ struct MockPlayer: View {
                 Text("6:15")
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.22))
+                        Capsule().fill(.white.opacity(DroppyUI.Opacity.a22))
                         Capsule().fill(.white).frame(width: proxy.size.width * 0.2)
                     }
                 }

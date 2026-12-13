@@ -78,7 +78,7 @@ private struct ShortcutResetControl: View {
             if let label {
                 Button(action: action) {
                     Image(systemName: symbol)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DroppyUI.systemFont(.s10, weight: .semibold))
                         .foregroundStyle(ShortcutSettingsPalette(scheme: colorScheme).secondary)
                         .frame(width: 22, height: 22)
                         .contentShape(Rectangle())
@@ -125,7 +125,7 @@ private struct ShortcutControlRow<Trailing: View>: View {
         HStack(alignment: .center, spacing: 10) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 12))
+                    .font(DroppyUI.systemFont(.s12))
                     .foregroundStyle(palette.secondary)
                     .frame(width: 15)
                     .accessibilityHidden(true)
@@ -162,7 +162,7 @@ private struct ShortcutStatusRow: View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 11))
+                .font(DroppyUI.systemFont(.s11))
                 .foregroundStyle(palette.warning)
                 .frame(width: 15)
                 .padding(.top, 1)

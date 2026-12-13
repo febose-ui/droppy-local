@@ -9,7 +9,7 @@ struct SInfo: View {
 
     var body: some View {
         Image(systemName: "info.circle.fill")
-            .font(.system(size: 11))
+            .font(DroppyUI.systemFont(.s11))
             .foregroundStyle(SettingsMetrics.tertiary)
             .help(help)
             .accessibilityLabel(L10n.s("More information"))
@@ -156,18 +156,18 @@ struct SMenu: View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     if let symbol = symbols[selection] {
-                        Image(systemName: symbol).font(.system(size: 11))
+                        Image(systemName: symbol).font(DroppyUI.systemFont(.s11))
                     }
                     Text(L10n.s(selection))
-                        .font(.system(size: 13))
+                        .font(DroppyUI.systemFont(.s13))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: 220, alignment: .trailing)
                         .help(L10n.s(selection))
                 }
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .font(DroppyUI.systemFont(.s8, weight: .bold))
+                    .foregroundStyle(.white.opacity(DroppyUI.Opacity.a85))
                     .frame(width: 18, height: 18)
                     .background(SettingsMetrics.chip, in: Circle())
             }
@@ -206,7 +206,7 @@ struct SFlatButtonStyle: ButtonStyle {
             .frame(height: prominent ? 26 : 25)
             .background(
                 prominent ? DroppyUI.Palette.prominentBlue : SettingsMetrics.chip,
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous)
             )
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -244,7 +244,7 @@ struct SSetUp: View {
                     .frame(maxWidth: 260, alignment: .trailing)
                     .help(label)
                 if chevron {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                    Image(systemName: "chevron.right").font(DroppyUI.systemFont(.s9, weight: .bold))
                 }
             }
         }

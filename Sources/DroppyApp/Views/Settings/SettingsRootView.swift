@@ -91,12 +91,12 @@ struct SettingsRootView: View {
             Button { model.go(.account) } label: {
                 HStack(spacing: 10) {
                     Circle()
-                        .fill(Color.white.opacity(0.28))
+                        .fill(Color.white.opacity(DroppyUI.Opacity.a28))
                         .frame(width: 44, height: 44)
                         .overlay {
                             Image(systemName: "drop.fill")
-                                .font(.system(size: 22))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .font(DroppyUI.systemFont(.s22))
+                                .foregroundStyle(.white.opacity(DroppyUI.Opacity.a85))
                         }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(account.profile?.name ?? L10n.s("Droppy Local"))
@@ -221,7 +221,7 @@ struct SettingsRootView: View {
     private var storeSearch: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 12))
+                .font(DroppyUI.systemFont(.s12))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .accessibilityHidden(true)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
@@ -253,7 +253,7 @@ struct SettingsRootView: View {
         case .about:
             HStack(spacing: 5) {
                 Image(systemName: "checkmark.seal.fill").foregroundStyle(DroppyUI.Palette.liveGreen)
-                Text(version).font(.system(size: 13, weight: .semibold))
+                Text(version).font(DroppyUI.systemFont(.s13, weight: .semibold))
             }
             .padding(.horizontal, 8)
         default:

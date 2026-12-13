@@ -269,7 +269,7 @@ struct AgentPrivacySettings: View {
             if let status {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: statusFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 12))
+                        .font(DroppyUI.systemFont(.s12))
                         .foregroundStyle(statusFailed ? DroppyUI.caution : DroppyUI.Palette.liveGreen)
                         .frame(width: 16)
                         .accessibilityHidden(true)
@@ -415,7 +415,7 @@ private struct AgentHookStatusMessage: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill")
-                .font(.system(size: 13))
+                .font(DroppyUI.systemFont(.s13))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .frame(width: 16)
                 .accessibilityHidden(true)

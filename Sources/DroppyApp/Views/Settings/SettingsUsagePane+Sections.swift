@@ -60,14 +60,14 @@ extension SettingsUsagePane {
                     ProgressView().controlSize(.mini)
                 } else {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.systemFont(.s11, weight: .semibold))
                 }
                 Text(L10n.s("Refresh report"))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.systemFont(.s12, weight: .medium))
             }
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: SettingsMetrics.controlRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(isLoading || previewReport != nil)
@@ -82,13 +82,13 @@ extension SettingsUsagePane {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.systemFont(.s11, weight: .semibold))
                 Text(L10n.s("Copy report"))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.systemFont(.s12, weight: .medium))
             }
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: SettingsMetrics.controlRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .help(L10n.s("Copy a Markdown summary without local file paths"))
@@ -101,7 +101,7 @@ extension SettingsUsagePane {
     var reportStatusLine: some View {
         HStack(spacing: 6) {
             Image(systemName: "doc.text.magnifyingglass")
-                .font(.system(size: 10, weight: .medium))
+                .font(DroppyUI.systemFont(.s10, weight: .medium))
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .accessibilityHidden(true)
 

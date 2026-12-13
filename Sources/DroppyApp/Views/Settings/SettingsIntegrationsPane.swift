@@ -47,7 +47,7 @@ struct IntegrationsPane: View {
                                     }
                                 } label: {
                                     Image(systemName: "doc.on.doc")
-                                        .font(.system(size: 11))
+                                        .font(DroppyUI.systemFont(.s11))
                                         .frame(width: 24, height: 24)
                                         .contentShape(Rectangle())
                                 }

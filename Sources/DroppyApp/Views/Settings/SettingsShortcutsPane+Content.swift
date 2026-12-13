@@ -120,10 +120,10 @@ private struct ShortcutRecorderGuide: View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: "keyboard")
-                .font(.system(size: 16, weight: .medium))
+                .font(DroppyUI.systemFont(.s16, weight: .medium))
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 30, height: 30)
-                .background(palette.iconTile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(palette.iconTile, in: RoundedRectangle(cornerRadius: SettingsMetrics.iconTileRadius, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Recording shortcuts"))
                     .font(DroppyUI.emphasisFont(.semibold))
@@ -136,9 +136,9 @@ private struct ShortcutRecorderGuide: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
                 .strokeBorder(palette.cardStroke, lineWidth: 1)
         }
         .accessibilityElement(children: .combine)
@@ -183,9 +183,9 @@ struct ShortcutCard<Content: View>: View {
     var body: some View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         VStack(spacing: 0) { content() }
-            .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(palette.card, in: RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
                     .strokeBorder(palette.cardStroke, lineWidth: 1)
             }
     }
@@ -215,10 +215,10 @@ private struct ShortcutGroupButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: ShortcutPanePresentation.groupSymbol(group))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.systemFont(.s13, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 30, height: 30)
-                    .background(DroppyUI.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(DroppyUI.accent, in: RoundedRectangle(cornerRadius: SettingsMetrics.iconTileRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ShortcutPanePresentation.groupTitle(group))
                         .font(DroppyUI.emphasisFont(.semibold))
@@ -230,7 +230,7 @@ private struct ShortcutGroupButton: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.systemFont(.s10, weight: .semibold))
                     .foregroundStyle(palette.tertiary)
             }
             .padding(.horizontal, 10)
@@ -238,9 +238,9 @@ private struct ShortcutGroupButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
                 .strokeBorder(palette.cardStroke, lineWidth: 1)
         }
         .accessibilityLabel(L10n.f("Edit %@", group.title))

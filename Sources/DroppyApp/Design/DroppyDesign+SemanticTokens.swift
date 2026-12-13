@@ -56,6 +56,35 @@ extension DroppyUI {
         Color.white.opacity(increasedContrast ? min(1.0, base + 0.35) : base)
     }
 
+    enum Opacity {
+        static let a035 = 0.035
+        static let a04 = 0.04
+        static let a045 = 0.045
+        static let a06 = 0.06
+        static let a07 = 0.07
+        static let a08 = 0.08
+        static let a10 = 0.1
+        static let a12 = 0.12
+        static let a13 = 0.13
+        static let a14 = 0.14
+        static let a16 = 0.16
+        static let a22 = 0.22
+        static let a25 = 0.25
+        static let a28 = 0.28
+        static let a48 = 0.48
+        static let a55 = 0.55
+        static let a70 = 0.7
+        static let a75 = 0.75
+        static let a80 = 0.8
+        static let a85 = 0.85
+        static let a90 = 0.9
+        static let a92 = 0.92
+    }
+
+    static func blackForeground(_ base: Double) -> Color {
+        Color.black.opacity(increasedContrast ? 1.0 - (1.0 - base) * 0.35 : base)
+    }
+
     enum Palette {
         static let canvasBlack = Color(hex: "#050506")
         static let lessonBlue = Color(hex: "#3B82F6")

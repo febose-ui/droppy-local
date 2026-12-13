@@ -114,7 +114,7 @@ private struct AIStatsDetail: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
-                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: SettingsMetrics.iconTileRadius, style: .continuous))
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -258,7 +258,7 @@ struct AudioControlDetail: View {
                     HStack(spacing: 8) {
                         Image(systemName: device.symbolName).frame(width: 18)
                             .accessibilityHidden(true)
-                        Text(device.name).font(.system(size: 12)).lineLimit(1)
+                        Text(device.name).font(DroppyUI.systemFont(.s12)).lineLimit(1)
                             .truncationMode(.tail)
                             .help(device.name)
                         Spacer()
@@ -372,7 +372,7 @@ private struct WindowListDetail: View {
                     HStack(spacing: 8) {
                         Image(systemName: "app.dashed").frame(width: 18)
                             .accessibilityHidden(true)
-                        Text(window.owner).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.white)
+                        Text(window.owner).font(DroppyUI.systemFont(.s11, weight: .semibold)).foregroundStyle(Color.white)
                             .lineLimit(1)
                             .help(window.owner)
                         Text(window.title).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary).lineLimit(1)

@@ -93,7 +93,7 @@ struct ClipboardPane: View {
                                 .fixedSize()
                                 .padding(.horizontal, DroppyUI.Space.m)
                                 .frame(height: 26)
-                                .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous))
                                 .accessibilityHidden(true)
                         }
                     }
@@ -278,7 +278,7 @@ struct ClipboardStatusNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 15))
+                .font(DroppyUI.systemFont(.s15))
                 .foregroundStyle(tint)
                 .frame(width: 18)
                 .accessibilityHidden(true)
@@ -351,10 +351,10 @@ struct ClipCardsMock: View {
             .padding(.bottom, DroppyUI.Space.xs)
         }
         .frame(maxWidth: .infinity)
-        .background(DroppyUI.Palette.recessedPanel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(DroppyUI.Palette.recessedPanel, in: RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(selected ? .white.opacity(0.9) : .white.opacity(0.12), lineWidth: selected ? 2 : 1)
+            RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
+                .strokeBorder(selected ? .white.opacity(DroppyUI.Opacity.a90) : .white.opacity(DroppyUI.Opacity.a12), lineWidth: selected ? 2 : 1)
         }
     }
 }

@@ -63,6 +63,31 @@ extension DroppyUI {
 
     /// Monospaced values still follow the same size floor and scale; only the
     /// design differs, because Inter has no monospaced interface cut.
+
+    enum SystemFontSize: CGFloat {
+        case s8 = 8
+        case s8_5 = 8.5
+        case s9 = 9
+        case s10 = 10
+        case s10_5 = 10.5
+        case s11 = 11
+        case s12 = 12
+        case s13 = 13
+        case s15 = 15
+        case s16 = 16
+        case s18 = 18
+        case s20 = 20
+        case s22 = 22
+    }
+
+    static func systemFont(_ token: SystemFontSize, weight: Font.Weight = .regular) -> Font {
+        systemScaled(token.rawValue, weight: weight)
+    }
+
+    static func systemScaled(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size * typeScale, weight: weight)
+    }
+
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: snappedTextSize(size) * typeScale, weight: weight, design: .monospaced)
     }
