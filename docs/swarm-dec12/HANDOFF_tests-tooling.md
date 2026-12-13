@@ -84,6 +84,8 @@ Items are numbered SW05-1, SW05-2, … with evidence.
 
   Baseline probe values across runs: Clipboard 5,000 thirty distinct searches **159.31–164.75 ms**; repeated reads **5.61–5.79 ms**; warm 5,000-clip first frame **26.9–28.3 ms**; Launcher 5,000 medians **s 2.366–2.708, se 2.365–2.658, sea 2.352–2.568, searc 1.707–1.921, search 1.717–1.920, zzzzzz 1.011–1.246 ms CPU**; Notes 2,000 typed search average **3.36–3.50 ms CPU**. The prompt's older 540 ms Clipboard failure is therefore not reproduced in the quiet baseline, but the guard remains wall-clock and is a P1 conversion target.
 
+- **SW05-3: shared `PerfBudget` timing helper added.** It measures synchronous work with `CLOCK_THREAD_CPUTIME_ID`/process CPU instead of wall time, keeps wall time for diagnostics or genuinely asynchronous ceilings, reads the one-minute load average once per process, and documents a `max(1, load/cores)` scale capped at **4×** so a shared host cannot excuse unbounded regressions. Focused evidence: `swift test --no-parallel --filter PerfBudgetTests` **4 tests, 0 failures in 0.050 s** (`/tmp/swarm-tests-tooling-p1/perfbudget-before-use.log`), covering scale math, floor/cap/invalid input, once-per-process load reading, sleep-vs-CPU behavior and repetition count.
+
 ## Notes for the integrator
 
 - Lane in progress.
