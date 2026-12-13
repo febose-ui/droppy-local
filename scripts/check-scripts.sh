@@ -36,6 +36,7 @@ scripts/test-timings.py --self-test >/dev/null || fail "test-timings self-test"
 scripts/count-assertions.py --self-test >/dev/null || fail "count-assertions self-test"
 scripts/probe-runtime-energy.py --self-test >/dev/null || fail "probe-runtime-energy self-test"
 scripts/compare-a11y-matrix.py --self-test >/dev/null || fail "compare-a11y-matrix self-test"
+scripts/settings-literal-scan.py --self-test >/dev/null || fail "settings-literal-scan self-test"
 
 if [[ $failures -eq 0 ]]; then
     echo "check-scripts: PASS"

@@ -28,6 +28,10 @@ This index is the documentation reference for the executable/tooling files in `s
 - `scripts/probe-runtime-energy.py`
 - `scripts/relaunch.sh`
 - `scripts/render-a11y-matrix.sh`
+- `scripts/settings-literal-scan.py`
 - `scripts/review-isolated.sh`
 - `scripts/review-tray-move.sh`
+- `scripts/settings-literal-scan.py`
+- `scripts/settings-literal-scan.sh`
+- `scripts/settings-literal-scan.sh`
 - `scripts/test-timings.py`
