@@ -23,6 +23,7 @@ This index is the documentation reference for the executable/tooling files in `s
 - `scripts/probe-hangs-media.sh`
 - `scripts/probe-open-latency-post.c`
 - `scripts/probe-open-latency.py`
+- `scripts/probe-open-latency-run.sh`
 - `scripts/probe-page-switch-run.sh`
 - `scripts/probe-page-switch.py`
 - `scripts/probe-runtime-cycles.py`
