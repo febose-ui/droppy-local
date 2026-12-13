@@ -156,9 +156,9 @@ final class TextCaptureDroplet: ObservableObject {
             switch await CaptureCoordinator.shared.captureRegionImage() {
             case .image(let image, _):
                 self.status = L10n.s("Recognising text…")
-                let fragments = await Task.detached(priority: .userInitiated) {
+                let fragments = await StructuredOffMain.immediate(priority: .userInitiated) {
                     Self.recognize(cgImage: image)
-                }.value
+                }
                 self.apply(fragments)
             case .cancelled:
                 self.isWorking = false
@@ -198,11 +198,11 @@ final class TextCaptureDroplet: ObservableObject {
         isWorking = true
         status = L10n.s("Recognising text…")
         work = Task { @MainActor in
-            let result = await Task.detached(priority: .userInitiated) {
+            let result = await StructuredOffMain.immediate(priority: .userInitiated) {
                 path.lowercased().hasSuffix(".pdf")
                     ? Self.recognizePDF(at: path)
                     : (fragments: Self.recognizeImageFile(at: path), pageCount: 0)
-            }.value
+            }
             self.apply(result.fragments, note: Self.pageNote(for: result.pageCount))
         }
     }
@@ -211,9 +211,9 @@ final class TextCaptureDroplet: ObservableObject {
         isWorking = true
         status = L10n.s("Recognising text…")
         work = Task { @MainActor in
-            let fragments = await Task.detached(priority: .userInitiated) {
+            let fragments = await StructuredOffMain.immediate(priority: .userInitiated) {
                 Self.recognizeImageData(imageData)
-            }.value
+            }
             self.apply(fragments)
         }
     }
@@ -222,12 +222,12 @@ final class TextCaptureDroplet: ObservableObject {
         isWorking = true
         status = L10n.s("Recognising text…")
         work = Task { @MainActor in
-            let result = await Task.detached(priority: .userInitiated) {
+            let result = await StructuredOffMain.immediate(priority: .userInitiated) {
                 guard let document = PDFDocument(data: pdfData) else {
                     return (fragments: [RecognizedFragment](), pageCount: 0)
                 }
                 return Self.recognize(document: document)
-            }.value
+            }
             self.apply(result.fragments, note: Self.pageNote(for: result.pageCount))
         }
     }
@@ -239,10 +239,10 @@ final class TextCaptureDroplet: ObservableObject {
         isWorking = true
         status = L10n.s("Capturing the screen…")
         work = Task { @MainActor in
-            let fragments = await Task.detached(priority: .userInitiated) {
+            let fragments = await StructuredOffMain.immediate(priority: .userInitiated) {
                 guard let image = CGDisplayCreateImage(CGMainDisplayID(), rect: bounds) else { return [RecognizedFragment]() }
                 return Self.recognize(cgImage: image)
-            }.value
+            }
             self.apply(fragments, emptyStatus: L10n.s("The screen could not be captured."))
         }
     }

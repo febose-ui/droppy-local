@@ -61,9 +61,9 @@ extension ScreenshotMonitorService {
     @MainActor
     public func fullResolutionImage(for item: ScreenshotItem) async -> NSImage? {
         guard item.imageIsPreview, let url = item.url else { return item.image }
-        let decoded = await Task.detached(priority: .userInitiated) {
+        let decoded = await StructuredOffMain.immediate(priority: .userInitiated) {
             Self.decodeFullImage(url)
-        }.value
+        }
         return decoded ?? item.image
     }
 

@@ -91,7 +91,7 @@ final class CLIProxyStore: ObservableObject {
     /// returns here.
     func syncKeyStatusOffMain() async {
         let load = keychainLoad
-        let present = await Task.detached(priority: .userInitiated) { load() != nil }.value
+        let present = await StructuredOffMain.immediate(priority: .userInitiated) { load() != nil }
         applyKeyPresence(present)
     }
 
@@ -219,7 +219,7 @@ final class CLIProxyStore: ObservableObject {
     /// so they must pay that cost off the island's main actor.
     private func loadKeyOffMain() async -> String? {
         let load = keychainLoad
-        return await Task.detached(priority: .userInitiated) { load() }.value
+        return await StructuredOffMain.immediate(priority: .userInitiated) { load() }
     }
 
     @discardableResult

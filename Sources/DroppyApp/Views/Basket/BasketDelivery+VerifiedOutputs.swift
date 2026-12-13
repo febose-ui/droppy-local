@@ -51,10 +51,11 @@ extension BasketDelivery {
         beforePublication: (@MainActor () -> Void)? = nil
     ) async -> BasketVerifiedOutputAdditionReport {
         var seenSelections = Set<DropRecipeRecentOutputSelection>()
-        var unique: [DropRecipeRecentOutputSelection] = []
+        var uniqueBuilding: [DropRecipeRecentOutputSelection] = []
         for selection in selections where seenSelections.insert(selection).inserted {
-            unique.append(selection)
+            uniqueBuilding.append(selection)
         }
+        let unique = uniqueBuilding
         var alreadyPresent = selections.count - unique.count
         let explicitDestinationSlot: Int?
         if case .slot(let requested, _) = destination {
@@ -74,7 +75,7 @@ extension BasketDelivery {
 
         // Off-main precheck: useful work and, just as importantly, the suspension
         // point a queued operation may cross. Nothing from this pass is trusted.
-        let precheckStatuses = await Task.detached(priority: .userInitiated) { () -> [DropRecipeHistoryVerification.FileStatus] in
+        let precheckStatuses = await StructuredOffMain.immediate(priority: .userInitiated) { () -> [DropRecipeHistoryVerification.FileStatus] in
             if precheckDelayNanoseconds > 0 {
                 try? await Task.sleep(nanoseconds: precheckDelayNanoseconds)
             }
@@ -82,20 +83,20 @@ extension BasketDelivery {
                 guard case .succeeded(let url, _, _) = selection.report.status else { return .unverifiable }
                 return DropRecipeHistoryVerification.verifyFile(url: url, expectedIdentity: selection.report.outputIdentity)
             }
-        }.value
+        }
         let precheckVerified = precheckStatuses.filter(\.isVerified).count
 
         // Content evidence captured in the same off-main pass: at most 128 KiB
         // per file, only for rows the user reviewed with a signet. The
         // publication boundary compares bytes of evidence, never file bytes.
-        let currentSignets: [UUID: DropRecipeOutputSignet] = await Task.detached(priority: .userInitiated) { () -> [UUID: DropRecipeOutputSignet] in
+        let currentSignets: [UUID: DropRecipeOutputSignet] = await StructuredOffMain.immediate(priority: .userInitiated) { () -> [UUID: DropRecipeOutputSignet] in
             var result: [UUID: DropRecipeOutputSignet] = [:]
             for selection in unique where selection.signet != nil {
                 guard case .succeeded(let url, _, _) = selection.report.status else { continue }
                 result[selection.reportID] = DropRecipeOutputSignet.capture(for: url)
             }
             return result
-        }.value
+        }
 
         beforePublication?()
 

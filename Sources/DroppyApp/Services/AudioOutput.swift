@@ -29,7 +29,7 @@ enum AudioOutput {
     /// Output devices and the current one, read on a utility task so a view's
     /// appearance never waits on Core Audio IPC.
     static func snapshotOffMain() async -> ([Device], Device?) {
-        await Task.detached(priority: .userInitiated) { (devices(), currentDevice()) }.value
+        await StructuredOffMain.immediate(priority: .userInitiated) { (devices(), currentDevice()) }
     }
 
     /// One scanner for the whole app. Because it is an actor, concurrent page
@@ -67,13 +67,13 @@ enum AudioOutput {
     /// bodies must use this rather than `currentDevice()`: Core Audio property
     /// reads are synchronous IPC and can occasionally cost many frames.
     static func currentDeviceOffMain() async -> Device? {
-        await Task.detached(priority: .utility) { currentDevice() }.value
+        await StructuredOffMain.immediate(priority: .utility) { currentDevice() }
     }
 
     /// Switches the default output off the caller's actor for the same reason.
     @discardableResult
     static func setDefaultOffMain(_ id: AudioDeviceID) async -> Bool {
-        await Task.detached(priority: .userInitiated) { setDefault(id) }.value
+        await StructuredOffMain.immediate(priority: .userInitiated) { setDefault(id) }
     }
 
     static func devices() -> [Device] {

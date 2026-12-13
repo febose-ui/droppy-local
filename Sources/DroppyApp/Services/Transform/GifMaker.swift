@@ -29,7 +29,7 @@ enum GifMaker {
 
     @discardableResult
     static func makeGIF(from urls: [URL], frameDuration: Double, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             let delay = frameDelay(secondsPerFrame: frameDuration)
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -69,6 +69,6 @@ enum GifMaker {
             guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("%lld frames · %lldcs", images.count, delay))
-        }.value
+        }
     }
 }

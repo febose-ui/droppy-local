@@ -226,7 +226,7 @@ final class BatteriesDroplet: ObservableObject {
         refreshTask?.cancel()
         isRefreshing = true
         refreshTask = Task { @MainActor in
-            let found = await Task.detached(priority: .utility) { Self.readDevices() }.value
+            let found = await StructuredOffMain.immediate(priority: .utility) { Self.readDevices() }
             guard !Task.isCancelled else { return }
             self.devices = found
             self.lastUpdated = Date()

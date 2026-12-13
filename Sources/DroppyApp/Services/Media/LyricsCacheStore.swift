@@ -87,12 +87,12 @@ enum LyricsCacheStore {
     // MARK: - Main-thread-safe wrappers
 
     static func loadAsync(key: String, directory: URL) async -> LyricsCacheEntry? {
-        await Task.detached(priority: .utility) { load(key: key, directory: directory) }.value
+        await StructuredOffMain.immediate(priority: .utility) { load(key: key, directory: directory) }
     }
 
     static func saveAsync(_ entry: LyricsCacheEntry, key: String, directory: URL, limit: Int = defaultLimit) async {
-        await Task.detached(priority: .utility) {
+        await StructuredOffMain.immediate(priority: .utility) {
             _ = save(entry, key: key, directory: directory, limit: limit)
-        }.value
+        }
     }
 }

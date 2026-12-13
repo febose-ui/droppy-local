@@ -20,7 +20,7 @@ enum BackgroundRemover {
     @discardableResult
     static func remove(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         guard #available(macOS 14, *) else { throw TransformError.notAvailable(unsupportedLabel) }
-        return try await Task.detached(priority: .userInitiated) {
+        return try await StructuredOffMain.immediate(priority: .userInitiated) {
             guard #available(macOS 14, *) else { throw TransformError.notAvailable(unsupportedLabel) }
             progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -53,6 +53,6 @@ enum BackgroundRemover {
             guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
             progress?(.finished)
             return TransformResult.single(output, note: L10n.s("Transparent PNG · original untouched"))
-        }.value
+        }
     }
 }

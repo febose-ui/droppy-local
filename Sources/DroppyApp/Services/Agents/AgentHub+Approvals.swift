@@ -106,7 +106,7 @@ extension AgentHub {
     /// that command. What's there now is checkpointed first, so it can be undone too.
     func undo(to checkpoint: AgentCheckpoint, agent: String, restore: @escaping @Sendable (AgentCheckpoint) -> AgentCheckpoint? = { AgentCheckpoints.restore($0) }) {
         Task { @MainActor [weak self] in
-            let safety = await Task.detached(priority: .userInitiated) { restore(checkpoint) }.value
+            let safety = await StructuredOffMain.immediate(priority: .userInitiated) { restore(checkpoint) }
             guard let self else { return }
             guard let safety else {
                 self.confirmation = HubConfirmation(text: L10n.s("Couldn't undo · the files were left as they are"), date: self.now())

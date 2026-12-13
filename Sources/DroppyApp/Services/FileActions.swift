@@ -135,14 +135,14 @@ enum FileActions {
 enum TextRecognizer {
     /// Off the main actor: recognition takes noticeable time on a large image.
     static func text(in url: URL) async -> String? {
-        await Task.detached(priority: .userInitiated) {
+        await StructuredOffMain.immediate(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
             let request = VNRecognizeTextRequest()
             request.usesLanguageCorrection = true
             try? VNImageRequestHandler(cgImage: image).perform([request])
             return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-        }.value
+        }
     }
 }
 
@@ -208,7 +208,7 @@ enum FileConverter {
     static func convert(_ url: URL, settings: Settings) async throws -> URL {
         let type = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType) ?? UTType(filenameExtension: url.pathExtension)
         if type?.conforms(to: .image) == true {
-            return try await Task.detached(priority: .userInitiated) { try convertImage(url, settings: settings) }.value
+            return try await StructuredOffMain.immediate(priority: .userInitiated) { try convertImage(url, settings: settings) }
         }
         if type?.conforms(to: .movie) == true {
             return try await exportMedia(url, preset: AVAssetExportPresetHighestQuality, type: .mp4, ext: "mp4", settings: settings)

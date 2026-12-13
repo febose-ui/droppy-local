@@ -66,9 +66,9 @@ enum TrayShare {
     static func preflight(_ item: ShelfTrayStore.Item, in tray: ShelfTrayStore) async -> Result<URL, Blocked> {
         guard item.outputSignet != nil else { return resolve(item, in: tray) }
         let path = item.path
-        let captured = await Task.detached(priority: .userInitiated) {
+        let captured = await StructuredOffMain.immediate(priority: .userInitiated) {
             DropRecipeOutputSignet.capture(for: URL(fileURLWithPath: path))
-        }.value
+        }
         tray.recoverMovedFile(id: item.id)
         guard let live = tray.items.first(where: { $0.id == item.id }) else { return .failure(.removed) }
         guard !live.isMissing() else { return .failure(.missing(canRelink: tray.canRelink(live))) }

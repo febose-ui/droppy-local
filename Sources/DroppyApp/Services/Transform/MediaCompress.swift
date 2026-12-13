@@ -69,7 +69,7 @@ enum MediaCompress {
 
     @discardableResult
     static func compressImage(_ url: URL, to targetBytes: Int, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = ImageTransform.uprightImage(from: source) else {
@@ -83,7 +83,7 @@ enum MediaCompress {
             try data.write(to: output)
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("JPEG quality %lld%%", Int(quality * 100)))
-        }.value
+        }
     }
 
     @discardableResult

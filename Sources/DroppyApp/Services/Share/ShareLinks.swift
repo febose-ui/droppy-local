@@ -41,9 +41,9 @@ enum ShareLinks {
     ) async -> ShareResult {
         let settings = settings ?? .live
         progress?(.validating)
-        let validation = await Task.detached(priority: .userInitiated) {
+        let validation = await StructuredOffMain.immediate(priority: .userInitiated) {
             ShareValidation.validate(urls, probe: probe)
-        }.value
+        }
         guard validation.isValid else {
             let message = validation.rejections.map(\.description).joined(separator: " ")
             progress?(.failed(message))

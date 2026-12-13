@@ -41,7 +41,7 @@ extension LiveActivityCenter {
         audioAnnouncementPending = audioAnnouncementPending || announceOutput
         let generation = audioSnapshotGeneration
         Task { [weak self] in
-            let snapshot = await Task.detached(priority: .utility) { LiveAudioHardware.snapshot() }.value
+            let snapshot = await StructuredOffMain.immediate(priority: .utility) { LiveAudioHardware.snapshot() }
             self?.applyAudioSnapshot(snapshot, generation: generation)
         }
     }
@@ -78,7 +78,7 @@ extension LiveActivityCenter {
         volumeReadGeneration &+= 1
         let generation = volumeReadGeneration
         Task { [weak self] in
-            let level = await Task.detached(priority: .utility) { LiveAudioHardware.volume(of: device) }.value
+            let level = await StructuredOffMain.immediate(priority: .utility) { LiveAudioHardware.volume(of: device) }
             self?.applyVolume(level, on: device, generation: generation)
         }
     }
@@ -95,7 +95,7 @@ extension LiveActivityCenter {
         micReadGeneration &+= 1
         let generation = micReadGeneration
         Task { [weak self] in
-            let running = await Task.detached(priority: .utility) { LiveAudioHardware.isRunning(device) }.value
+            let running = await StructuredOffMain.immediate(priority: .utility) { LiveAudioHardware.isRunning(device) }
             self?.applyMicRunning(running, on: device, generation: generation)
         }
     }

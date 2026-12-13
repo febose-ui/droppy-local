@@ -225,7 +225,7 @@ final class OffMainValueLoader<Value: Sendable>: Sendable {
     /// with a stale result. The caller resumes on whichever actor awaited it.
     func resolved(_ ticket: UInt64) async -> Value? {
         let work = load
-        let value = await Task.detached(priority: .utility) { work() }.value
+        let value = await StructuredOffMain.immediate(priority: .utility) { work() }
         let current = generation.withLock { $0 == ticket }
         return current ? value : nil
     }
@@ -233,7 +233,7 @@ final class OffMainValueLoader<Value: Sendable>: Sendable {
     /// Runs a synchronous side effect off main (for example switching the
     /// default output device), then starts a fresh load for the updated value.
     func performAndReload(_ work: @escaping @Sendable () -> Void) async -> Value? {
-        await Task.detached(priority: .utility) { work() }.value
+        await StructuredOffMain.immediate(priority: .utility) { work() }
         return await resolved(loadFresh())
     }
 }

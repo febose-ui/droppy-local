@@ -49,10 +49,10 @@ enum ImageDownsampler {
 
     /// Off the main thread.
     static func load(path: String, maxPixels: Int) async -> NSImage? {
-        await Task.detached(priority: .utility) { image(atPath: path, maxPixels: maxPixels) }.value
+        await StructuredOffMain.immediate(priority: .utility) { image(atPath: path, maxPixels: maxPixels) }
     }
 
     static func load(data: Data, maxPixels: Int) async -> NSImage? {
-        await Task.detached(priority: .utility) { image(from: data, maxPixels: maxPixels) }.value
+        await StructuredOffMain.immediate(priority: .utility) { image(from: data, maxPixels: maxPixels) }
     }
 }

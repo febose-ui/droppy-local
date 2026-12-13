@@ -27,9 +27,9 @@ enum ClipArtwork {
 
     static func load(path: String) async -> Art {
         guard !path.isEmpty else { return Art(image: nil, pixelSize: nil) }
-        return await Task.detached(priority: .utility) {
+        return await StructuredOffMain.immediate(priority: .utility) {
             loadSync(path: path)
-        }.value
+        }
     }
 
     /// ImageIO properties only; no pixel decode. Runs off the main thread.

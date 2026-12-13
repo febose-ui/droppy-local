@@ -17,7 +17,7 @@ extension ShelfTrayStore {
     }
 
     nonisolated static func copyFiles(_ fresh: [URL], to folder: URL, now: Date) async -> [Item] {
-        await Task.detached(priority: .utility) {
+        await StructuredOffMain.immediate(priority: .utility) {
             fresh.compactMap { url in
                 let directory = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
                 let destination = directory.appendingPathComponent(url.lastPathComponent)
@@ -30,7 +30,7 @@ extension ShelfTrayStore {
                     return nil
                 }
             }
-        }.value
+        }
     }
 
     /// The file's identity (`FileIdentity`): stable across renames and

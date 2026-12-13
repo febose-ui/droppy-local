@@ -44,9 +44,9 @@ extension DropRecipeRelaunchProbe {
             // Explicit check is the only file scan and covers every part.
             var snapshots: [UUID: DropRecipeHistoryVerification.BatchLiveSnapshot] = [:]
             for member in jobMembers {
-                snapshots[member.id] = await Task.detached(priority: .userInitiated) {
+                snapshots[member.id] = await StructuredOffMain.immediate(priority: .userInitiated) {
                     DropRecipeHistoryVerification.inspectBatch(member)
-                }.value
+                }
             }
             let checkedJob = DropRecipeJobReceipt(members: jobMembers, liveSnapshots: snapshots,
                                                   checkedAt: Date(), recordSource: "archive")

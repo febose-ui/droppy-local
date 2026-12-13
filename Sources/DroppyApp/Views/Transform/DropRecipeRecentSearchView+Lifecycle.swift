@@ -103,9 +103,9 @@ extension DropRecipeRecentSearchView {
     func rebuildSearchIndex(for batches: [DropRecipeBatchRecord]) async {
         indexGeneration += 1
         let generation = indexGeneration
-        let built = await Task.detached(priority: .userInitiated) {
+        let built = await StructuredOffMain.immediate(priority: .userInitiated) {
             DropRecipeRecentSearchSnapshot(batches: batches)
-        }.value
+        }
         // Publish only while the built set is still the wanted one: the whole
         // archive normally, or the pinned job members while a scope is open.
         guard generation == indexGeneration, batches == scopedBatches else { return }

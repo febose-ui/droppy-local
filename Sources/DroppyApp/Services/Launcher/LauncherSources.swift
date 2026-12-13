@@ -197,9 +197,9 @@ final class LauncherFileSearch {
         let folders = (scopes ?? []).filter { $0.isFileURL }
         guard !folders.isEmpty else { return await indexSearch(text) }
         async let indexed = indexSearch(text, scopes: folders)
-        let walked = await Task.detached(priority: .userInitiated) {
+        let walked = await StructuredOffMain.immediate(priority: .userInitiated) {
             Self.scanHits(in: folders, matching: text)
-        }.value
+        }
         let indexHits = await indexed
         return Self.mergedHits([indexHits, walked])
     }

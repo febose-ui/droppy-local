@@ -156,7 +156,7 @@ enum ArchiveService {
     // MARK: Execution
 
     static func run(executable: String, arguments: [String], currentDirectory: URL? = nil) async throws {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             guard FileManager.default.isExecutableFile(atPath: executable) else {
                 throw TransformError.notAvailable(comingLaterLabel)
             }
@@ -177,7 +177,7 @@ enum ArchiveService {
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 throw TransformError.commandFailed(text.isEmpty ? L10n.s("Unknown error") : text)
             }
-        }.value
+        }
     }
 
     @discardableResult

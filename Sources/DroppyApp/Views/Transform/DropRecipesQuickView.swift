@@ -137,9 +137,9 @@ struct DropRecipesQuickView: View {
                 selectedValidationIssues = []
                 return
             }
-            let issues = await Task.detached(priority: .userInitiated) {
+            let issues = await StructuredOffMain.immediate(priority: .userInitiated) {
                 recipe.validationIssues()
-            }.value
+            }
             if !Task.isCancelled {
                 selectedValidationIssues = issues
             }
@@ -150,9 +150,9 @@ struct DropRecipesQuickView: View {
                   let batch = visibleRecentBatches.first(where: { $0.id == batchID }) else {
                 return
             }
-            let snapshot = await Task.detached(priority: .userInitiated) {
+            let snapshot = await StructuredOffMain.immediate(priority: .userInitiated) {
                 DropRecipeHistoryVerification.inspectBatch(batch)
-            }.value
+            }
             if !Task.isCancelled {
                 liveSnapshots[batchID] = snapshot
             }

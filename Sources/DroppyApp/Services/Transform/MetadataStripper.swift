@@ -51,7 +51,7 @@ enum MetadataStripper {
 
     @discardableResult
     static func stripImage(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
@@ -75,12 +75,12 @@ enum MetadataStripper {
                 note: removed.isEmpty ? L10n.s("No metadata found") : L10n.f("Removed %@", removed.joined(separator: ", ")),
                 removedFields: removed
             )
-        }.value
+        }
     }
 
     @discardableResult
     static func stripPDF(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
             guard let document = PDFDocument(url: url) else { throw TransformError.unreadableInput(url.lastPathComponent) }
             var attributes = document.documentAttributes ?? [:]
@@ -98,6 +98,6 @@ enum MetadataStripper {
                 note: removed.isEmpty ? L10n.s("No metadata found") : L10n.f("Removed %@", removed.joined(separator: ", ")),
                 removedFields: removed
             )
-        }.value
+        }
     }
 }

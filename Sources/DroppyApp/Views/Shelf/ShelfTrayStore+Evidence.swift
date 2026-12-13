@@ -16,8 +16,8 @@ extension ShelfTrayStore {
     }
 
     nonisolated static func evaluateParkedEvidence(for item: Item) async -> ParkedEvidence {
-        await Task.detached(priority: .userInitiated) {
+        await StructuredOffMain.immediate(priority: .userInitiated) {
             evaluateParkedEvidenceSync(for: item)
-        }.value
+        }
     }
 }

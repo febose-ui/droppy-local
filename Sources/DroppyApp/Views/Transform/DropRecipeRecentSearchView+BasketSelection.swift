@@ -198,9 +198,9 @@ extension DropRecipeRecentSearchView {
         selectedOutputs = selectedOutputs.map { $0.requiringEvidence() }
         let pending = selectedOutputs
         signetCaptureTask = Task {
-            let captured = await Task.detached(priority: .userInitiated) {
+            let captured = await StructuredOffMain.immediate(priority: .userInitiated) {
                 pending.map { $0.withCapturedSignet() }
-            }.value
+            }
             guard !Task.isCancelled else { return }
             let byID = Dictionary(uniqueKeysWithValues: captured.map { ($0.reportID, $0) })
             selectedOutputs = selectedOutputs.map { byID[$0.reportID] ?? $0 }

@@ -115,9 +115,9 @@ final class CleanerDroplet: ObservableObject {
         let supportPath = support.path
         let cachePath = cacheRoot.path
         scanTask = Task { @MainActor in
-            let found = await Task.detached(priority: .utility) {
+            let found = await StructuredOffMain.immediate(priority: .utility) {
                 Self.collect(supportPath: supportPath, cachePath: cachePath, homePath: homePath)
-            }.value
+            }
             guard !Task.isCancelled else { return }
             self.targets = found
             self.isScanning = false

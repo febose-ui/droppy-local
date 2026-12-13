@@ -428,9 +428,9 @@ struct DropRecipeReceiptPreviewView: View {
         Task {
             var snapshots: [UUID: DropRecipeHistoryVerification.BatchLiveSnapshot] = [:]
             for batch in batches {
-                let snapshot = await Task.detached(priority: .userInitiated) {
+                let snapshot = await StructuredOffMain.immediate(priority: .userInitiated) {
                     DropRecipeHistoryVerification.inspectBatch(batch)
-                }.value
+                }
                 snapshots[batch.id] = snapshot
             }
             liveSnapshots = snapshots

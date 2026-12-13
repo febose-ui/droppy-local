@@ -26,14 +26,14 @@ extension ShelfTrayStore {
             if !staleEvidence.isEmpty { staleEvidence = [] }
             return
         }
-        let stale = await Task.detached(priority: .utility) {
+        let stale = await StructuredOffMain.immediate(priority: .utility) {
             var found: Set<UUID> = []
             for row in rows {
                 if Task.isCancelled { return found }
                 if Self.evaluateParkedEvidenceSync(for: row) == .changed { found.insert(row.id) }
             }
             return found
-        }.value
+        }
         guard !Task.isCancelled else { return }
         staleEvidence = stale
     }
@@ -78,7 +78,7 @@ extension ShelfTrayStore {
         let folder = copiesFolder
         let directoryName = UUID().uuidString
         let fileName = row.name
-        let outcome: PrepareDragCopyOutcome = await Task.detached(priority: .userInitiated) {
+        let outcome: PrepareDragCopyOutcome = await StructuredOffMain.immediate(priority: .userInitiated) {
             // Re-verify the source immediately before copying.
             guard let before = DropRecipeOutputSignet.capture(for: sourceURL), before == evidence else {
                 return .stale
@@ -128,7 +128,7 @@ extension ShelfTrayStore {
                 return .copyFailed
             }
             return .prepared
-        }.value
+        }
 
         guard outcome == .prepared else { return outcome }
         // Commit only if the row is still present with the same evidence — a
@@ -179,9 +179,9 @@ extension ShelfTrayStore {
     @discardableResult
     func reReviewParked(id: UUID) async -> Bool {
         guard let row = items.first(where: { $0.id == id }), row.outputSignet != nil else { return false }
-        let captured = await Task.detached(priority: .userInitiated) {
+        let captured = await StructuredOffMain.immediate(priority: .userInitiated) {
             DropRecipeOutputSignet.capture(for: row.url)
-        }.value
+        }
         guard let fresh = captured else { return false }
         guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
         items[index].outputSignet = fresh

@@ -45,7 +45,7 @@ enum PdfTransform {
 
     @discardableResult
     static func combine(_ urls: [URL], folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             let merged = PDFDocument()
             var completed = 0
             progress?(.of(completed, urls.count))
@@ -65,12 +65,12 @@ enum PdfTransform {
             guard merged.write(to: output) else { throw TransformError.exportFailed }
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("%lld pages", merged.pageCount))
-        }.value
+        }
     }
 
     @discardableResult
     static func split(_ url: URL, ranges: String, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             guard let document = PDFDocument(url: url) else { throw TransformError.unreadableInput(url.lastPathComponent) }
             let selection = parsePageRanges(ranges, pageCount: document.pageCount)
             guard !selection.isEmpty else { throw TransformError.invalidRange }
@@ -94,7 +94,7 @@ enum PdfTransform {
             guard !outputs.isEmpty else { throw TransformError.exportFailed }
             progress?(.finished)
             return TransformResult(outputs: outputs, note: L10n.f("%lld pages", outputs.count), removedFields: [])
-        }.value
+        }
     }
 
     private static func jpegData(_ image: CGImage, quality: CGFloat) -> Data? {
@@ -113,7 +113,7 @@ enum PdfTransform {
     /// preserved — the sheet says so in its note.
     @discardableResult
     static func compress(_ url: URL, quality: CGFloat = 0.7, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             guard let document = PDFDocument(url: url) else { throw TransformError.unreadableInput(url.lastPathComponent) }
             let compact = PDFDocument()
             let scale: CGFloat = 2
@@ -142,6 +142,6 @@ enum PdfTransform {
             guard compact.write(to: output) else { throw TransformError.exportFailed }
             progress?(.finished)
             return TransformResult.single(output, note: L10n.s("Images re-encoded · text becomes an image"))
-        }.value
+        }
     }
 }
