@@ -61,9 +61,9 @@ extension ClipboardService {
 
     /// The Settings window's limit, or the built-in default when unset.
     var historyLimit: Int {
-        if defaults.bool(forKey: SettingsKey.noEntryLimit) { return .max }
+        if defaults.bool(forKey: SettingsKey.noEntryLimit) { return Self.absoluteMaximumItems }
         let stored = defaults.integer(forKey: SettingsKey.historyLimit)
-        return stored > 0 ? stored : Self.maximumItems
+        return min(stored > 0 ? stored : Self.maximumItems, Self.absoluteMaximumItems)
     }
 
     /// Caps history length without ever dropping a pinned clip or a batch that
@@ -123,8 +123,8 @@ extension ClipboardService {
 
     var sizeCapBytes: Int64? {
         let mb = sizeCapMB
-        guard mb > 0 else { return nil }
-        return Int64(mb) * 1024 * 1024
+        let effective = mb > 0 ? min(mb, Self.absoluteMaximumSizeCapMB) : Self.absoluteMaximumSizeCapMB
+        return Int64(effective) * 1024 * 1024
     }
 
     /// The URL of an image file this service wrote into ClipImages. A clip of
@@ -163,7 +163,7 @@ extension ClipboardService {
     /// evict it, even if it alone is larger than the cap. The age retention and
     /// the entry-count limit stay independent — this only looks at bytes.
     func enforceSizeCap(protecting: Set<UUID> = []) {
-        guard let capBytes = sizeCapBytes else { return } // 0 = no cap
+        guard let capBytes = sizeCapBytes else { return }
         var total: Int64 = 0
         var evictable: [(offset: Int, item: ClipboardItem, footprint: Int64)] = []
         evictable.reserveCapacity(items.count)

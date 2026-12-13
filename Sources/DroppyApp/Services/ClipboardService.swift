@@ -51,12 +51,20 @@ public final class ClipboardService: ObservableObject {
     nonisolated public static let encryptionEnabledKey = ClipboardEncryption.enabledKey
     var encryption: ClipboardEncryption?
     static let maximumItems = 50
+    /// Hard memory backstop even when the owner chooses "no entry limit".
+    /// Clipboard history is searchable process memory as well as persistence;
+    /// unlimited truly means unbounded, so the preference means "the large
+    /// backstop", never infinity.
+    static let absoluteMaximumItems = 5_000
     /// Settings row: total stored text + copied-image bytes, in whole MB.
-    /// Independent of the entry-count limit and the age retention. 0 = no cap.
+    /// Independent of the entry-count limit and the age retention. 0 = the hard safety cap.
     /// Nonisolated like `copiedImageDetail`: the SettingsKey registry aliases
     /// it from a nonisolated context.
     nonisolated static let sizeCapKey = "settings.clipboard.sizeCapMB"
     static let defaultSizeCapMB = 50
+    /// Even the Settings "cap off" choice has a finite safety backstop: a
+    /// clipboard with no byte ceiling is an unbounded process-lifetime cache.
+    static let absoluteMaximumSizeCapMB = 1_000
     nonisolated public static let copiedImageDetail = "Copied image"
     public static let tags = ["Work", "School", "Personal"]
     let captureReader = ClipboardCaptureReader()

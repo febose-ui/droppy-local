@@ -81,7 +81,7 @@ struct ClipboardPane: View {
                     .opacity(noEntryLimit ? 0.45 : 1)
                     SToggleRow(L10n.s("No entry limit"), key: SettingsKey.noEntryLimit, help: L10n.s("Keep entries without a cap."))
                     SMenuRow(title: L10n.s("Keep entries for"), help: L10n.s("Delete entries older than this. Pinned clips stay."), key: "clipboard.keepFor", options: ["1 day", "1 week", "1 month", "∞ Forever"], selected: "∞ Forever")
-                    SRow(title: L10n.s("Size cap"), help: L10n.s("Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 turns the cap off.")) {
+                    SRow(title: L10n.s("Size cap"), help: L10n.s("Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 uses the 1,000 MB safety cap.")) {
                         HStack(spacing: 9) {
                             Stepper("", value: $sizeCapMB, in: 0...1000, step: 10)
                                 .labelsHidden()
