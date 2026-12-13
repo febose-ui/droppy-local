@@ -50,7 +50,7 @@ final class NowPlayingService: ObservableObject {
     private var refreshPending = false
     var commandRevision = 0
     var artworkKey: String?
-    private var appIconCache: [String: NSImage] = [:]
+    private var appIconCache = BoundedCache<String, NSImage>(maximumEntries: 32)
     private var lifecycleObservers: [NSObjectProtocol] = []
     private var workspaceCenter: NotificationCenter?
 
@@ -186,7 +186,7 @@ final class NowPlayingService: ObservableObject {
         }
         let icon = NSWorkspace.shared.icon(forFile: url.path)
         icon.size = NSSize(width: 32, height: 32)
-        appIconCache[source] = icon
+        appIconCache.insert(icon, forKey: source)
         return icon
     }
 

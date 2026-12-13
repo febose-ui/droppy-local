@@ -255,7 +255,7 @@ enum AgentAppIcons {
         ("t3", ["com.t3tools.t3code"]),
         ("cursor", ["com.todesktop.230313mzl4w4u92"]),
     ]
-    private static var cache: [String: NSImage?] = [:]
+    private static var cache = BoundedCache<String, NSImage?>(maximumEntries: 16)
 
     static func icon(for tool: String) -> NSImage? {
         let key = tool.lowercased()
@@ -265,7 +265,7 @@ enum AgentAppIcons {
             .compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
             .first
             .map { NSWorkspace.shared.icon(forFile: $0.path) }
-        cache[key] = .some(icon)
+        cache.insert(icon, forKey: key)
         return icon
     }
 }

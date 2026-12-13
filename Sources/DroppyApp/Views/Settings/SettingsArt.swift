@@ -7,7 +7,7 @@ enum CloudArt {
     /// Rows write disjoint pixels, so sharing the buffer across
     /// `concurrentPerform` workers is safe; the type erases the compiler's
     /// conservative pointer non-Sendable diagnostic without changing ownership.
-    @MainActor private static var cache: [String: NSImage] = [:]
+    @MainActor private static var cache = BoundedCache<String, NSImage>(maximumEntries: 12)
 
     @MainActor
     static func image(width: Int, height: Int, seed: Int) -> NSImage {
@@ -122,7 +122,7 @@ enum CloudArt {
 
         let image = NSImage(size: NSSize(width: width, height: height))
         image.addRepresentation(rep)
-        cache[key] = image
+        cache.insert(image, forKey: key)
         return image
     }
 

@@ -103,7 +103,7 @@ enum DroppyFonts {
     }
 
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var cache: [String: Font] = [:]
+    nonisolated(unsafe) private static var cache = BoundedCache<String, Font>(maximumEntries: 64)
     nonisolated(unsafe) private static var registered = false
 
     static func register() {
@@ -183,7 +183,7 @@ enum DroppyFonts {
         } else {
             font = .system(size: size, weight: weight)
         }
-        cache[key] = font
+        cache.insert(font, forKey: key)
         return font
     }
 
