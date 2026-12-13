@@ -14,7 +14,8 @@ Items are numbered SW05-1, SW05-2, … with evidence.
 
 ## Items
 
-_Lane work has started; baseline measurement is next._
+- **SW05-1: baseline measurement tooling and assertion-count baseline committed.** `scripts/test-timings.py` parses XCTest console logs into per-test and per-suite CSVs; its embedded fixture self-test passes (`test-timings self-test: PASS`). `scripts/count-assertions.py` lexically blanks comments/strings before counting `XCTAssert*`/`XCTFail`/bare `expect` call sites; its embedded fixture self-test passes (`count-assertions self-test: PASS`). The pre-speed-pass assertion baseline is `docs/swarm-dec12/assert-count-before.txt`: **8,250 assertion call sites across 205 Swift test files**. This count is a stability oracle, not a claim that lexical sites are runtime assertions.
+
 
 ## Notes for the integrator
 
