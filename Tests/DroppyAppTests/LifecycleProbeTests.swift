@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import XCTest
 @testable import DroppyApp
@@ -173,6 +174,82 @@ final class WindowLifecycleExpansionTests: XCTestCase {
         } close: { window in
             window.close()
         }
+    }
+
+
+    func testDropRecipesControllerReleasesAfterClose() {
+        LifecycleProbe.assertReleased("drop recipes window controller") {
+            let defaults = TestDefaults.make("drop-recipes-life").defaults
+            let store = DropRecipeStore(defaults: defaults)
+            let history = DropRecipeHistoryStore(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("drop-recipes-life-\(UUID().uuidString).json"))
+            let session = DropRecipeSession(store: store, historyStore: history, revealOutputs: { _ in })
+            let controller = DropRecipesWindowController(store: store, session: session, historyStore: history, onOpenSettings: {})
+            _ = controller.makeRootView()
+            return controller
+        } close: { controller in
+            controller.close()
+        }
+    }
+
+    func testPopoverAndHostingControllerReleaseAfterClose() {
+        LifecycleProbe.assertReleased("popover") {
+            let popover = NSPopover()
+            popover.contentViewController = NSHostingController(rootView: Text("popover"))
+            return popover
+        } close: { popover in
+            popover.close()
+        }
+        LifecycleProbe.assertReleased("hosting controller") {
+            NSHostingController(rootView: Text("host"))
+        }
+    }
+
+    func testCombineTimerDispatchSourceAndClosureOwnersReleaseAfterInvalidate() {
+        final class CombineOwner {
+            var token: AnyCancellable?
+            var count = 0
+            init() {
+                token = NotificationCenter.default.publisher(for: .init("LifecycleProbeCombine")).sink { [self] _ in count += 1 }
+            }
+            func invalidate() { token?.cancel(); token = nil }
+        }
+        LifecycleProbe.assertReleased("combine observer owner") { CombineOwner() } close: { $0.invalidate() }
+
+        final class TimerOwner: @unchecked Sendable {
+            var timer: Timer?
+            var count = 0
+            init() {
+                timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [self] _ in count += 1 }
+            }
+            func invalidate() { timer?.invalidate(); timer = nil }
+        }
+        LifecycleProbe.assertReleased("timer owner") { TimerOwner() } close: { $0.invalidate() }
+
+        final class SourceOwner {
+            var source: DispatchSourceTimer?
+            var count = 0
+            init() {
+                let source = DispatchSource.makeTimerSource(queue: .main)
+                source.setEventHandler { [self] in count += 1 }
+                source.schedule(deadline: .now() + 60)
+                source.resume()
+                self.source = source
+            }
+            func invalidate() {
+                source?.setEventHandler {}
+                source?.cancel()
+                source = nil
+            }
+        }
+        LifecycleProbe.assertReleased("dispatch source owner") { SourceOwner() } close: { $0.invalidate() }
+
+        final class ClosureOwner {
+            var work: (() -> Void)?
+            var count = 0
+            init() { work = { [self] in count += 1 } }
+            func invalidate() { work = nil }
+        }
+        LifecycleProbe.assertReleased("long-lived closure owner") { ClosureOwner() } close: { $0.invalidate() }
     }
 
     func testMCPApprovalControllerReleasesAfterFinish() {
