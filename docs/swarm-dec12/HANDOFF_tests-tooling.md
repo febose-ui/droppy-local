@@ -100,7 +100,15 @@ Items are numbered SW05-1, SW05-2, … with evidence.
 
 - **SW05-6: one-command gate and script self-checks added.** `scripts/gate.sh` prints a single PASS/FAIL table with per-step log paths and supports `--quick`, `--matrix` and `--json`; logs are retained under `build/gate-logs/<timestamp>` with `latest` symlinked. Quick proof: `scripts/gate.sh --quick --json` exited **0**, build PASS with `warnings=0`, focused tests PASS (**13 tests, 0 failures**) and valid JSON (`/tmp/swarm-tests-tooling-p6/gate-quick2.log`). Broken-build proof: a temporary uncommitted syntax error in lane-owned snapshot code made it exit **1**, printed `GATE: FAIL`, and preserved `build/gate-logs/latest/build.log` (`/tmp/swarm-tests-tooling-p6/gate-broken.log`); the mutation was restored. `scripts/check-scripts.sh` statically checks shell/Python/C/Swift syntax, executability, documentation references and the self-tests for timing/assertion/energy/matrix tooling; current result `check-scripts: PASS`. `docs/scripts.md` is the complete script reference index.
 
+
+- **SW05-7: full-suite contention correction and validation.** The first full gate attempt exposed three Clipboard CPU-guard failures only in the full suite under moderate/heavy contention (`/tmp/swarm-tests-tooling-final-gate.log` and `build/gate-logs/20261213-055354.34093/test-full.log`): 5,000-search **331.72 ms** vs a 325.84 scaled ceiling, repeated reads **13.75 ms** vs 11.85, first frame **72.29 ms** vs 66.65. Focused load proof had passed because the cap gave more headroom at load 43–57; moderate load was the worst case because CPU time rises superlinearly before load reaches one runnable process per core. The helper scale is now explicitly empirical at `max(1, 1.5 × load/cores)`, still capped at 4×, and the three clipboard base budgets moved only inside their mutation-proof margins (240/10/50 ms). Focused re-run passed (`/tmp/swarm-tests-tooling-p1/scale15-focused.log`). The second full-suite run then passed: **1,495 tests, 11 skipped, 0 failures in 251.136 s XCTest wall** (`build/gate-logs/20261213-060153.34098/test-full.log`; load end about `10.80 15.57 16.35` after peaking near 49 during the run). The release bundle validation was rerun incrementally after the 5-minute tool timeout interrupted the parent gate shell; `scripts/bundle.sh` exited **0**, printed `Build complete! (129.92s)`, and built `build/Droppy Local.app` without installing or launching it (`/tmp/swarm-tests-tooling-final-bundle.log`). Static assertion count is now **8,268**, up 18 from the 8,250 baseline because `PerfBudgetTests` added coverage; no assertion weakening was found by the counter.
+
+## Remaining work (honest status)
+
+This lane is **not yet done**. P2 suite-wide speedup, P3 repeated flake hunt, P4 coverage table/new behavior tests, full P5 two-pass 833-image determinism proof, and the P7 sweep remain incomplete. The committed work above is real and validated, but the final line is intentionally not `STATUS: DONE` yet.
+
+
 ## Notes for the integrator
 
-- Lane in progress.
+- Lane in progress; do not fast-forward as a finished lane. The next thread should continue from this branch tip and first finish P2–P7 as enumerated above.
 

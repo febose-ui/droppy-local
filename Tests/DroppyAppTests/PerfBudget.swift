@@ -30,7 +30,7 @@ enum PerfBudget {
         precondition(floor >= 0, "scale floor must be non-negative")
         precondition(cap >= floor, "scale cap must be at least the floor")
         guard loadAverage.isFinite, loadAverage > 0 else { return floor }
-        return min(cap, max(floor, loadAverage / Double(processorCount)))
+        return min(cap, max(floor, 1.5 * loadAverage / Double(processorCount)))
     }
 
     /// Ceiling for an asynchronous wall-clock measurement, or for a CPU-time

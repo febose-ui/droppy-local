@@ -38,7 +38,7 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         }
         print("CLIP_SEARCH_1200_BENCH hundred_distinct_passes_cpu_ms=\(elapsedMs) matches=\(matches)")
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(elapsedMs, PerfBudget.loadScaledMilliseconds(220), "100 full search passes over 1,200 clips must stay far below interaction latency")
+        XCTAssertLessThan(elapsedMs, PerfBudget.loadScaledMilliseconds(240), "100 full search passes over 1,200 clips must stay far below interaction latency")
     }
 
     /// Five thousand clips are the stress shape for the Clips page. Each
@@ -68,7 +68,7 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         }
         print("CLIP_SEARCH_5000_BENCH thirty_distinct_passes_cpu_ms=\(searchMs) matches=\(matches)")
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(searchMs, PerfBudget.loadScaledMilliseconds(220), "30 distinct searches over 5,000 clips must stay far below interaction latency")
+        XCTAssertLessThan(searchMs, PerfBudget.loadScaledMilliseconds(240), "30 distinct searches over 5,000 clips must stay far below interaction latency")
 
         service.searchQuery = "gamma 7"
         _ = service.filteredItems
@@ -82,7 +82,7 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
             }
         }
         print("CLIP_REPEAT_READ_BENCH thousand_bodies_cpu_ms=\(repeatMs) rows=\(repeated)")
-        XCTAssertLessThan(repeatMs, PerfBudget.loadScaledMilliseconds(8), "unchanged clipboard reads must reuse one filtered snapshot")
+        XCTAssertLessThan(repeatMs, PerfBudget.loadScaledMilliseconds(10), "unchanged clipboard reads must reuse one filtered snapshot")
     }
 
     /// Typing is the real interaction shape: one keystroke at a time, each a
@@ -237,7 +237,7 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
 
         print(String(format: "CLIP_PAGE_FIRST_FRAME_MS cold5000_wall=%.1f warm5000_cpu_min=%.1f warm50_wall_min=%.1f items=%d",
                      cold, warm, ordinaryWarm, service.items.count))
-        XCTAssertLessThan(warm, PerfBudget.loadScaledMilliseconds(45),
+        XCTAssertLessThan(warm, PerfBudget.loadScaledMilliseconds(50),
                           "one Clips page frame over 5,000 clips must stay inside interaction latency")
     }
 

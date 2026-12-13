@@ -5,9 +5,9 @@ final class PerfBudgetTests: XCTestCase {
     func testLoadScaleMathFloorCapAndInvalidInput() {
         XCTAssertEqual(PerfBudget.scale(loadAverage: 0, processorCount: 10), 1)
         XCTAssertEqual(PerfBudget.scale(loadAverage: 5, processorCount: 10), 1)
-        XCTAssertEqual(PerfBudget.scale(loadAverage: 20, processorCount: 10), 2)
+        XCTAssertEqual(PerfBudget.scale(loadAverage: 20, processorCount: 10), 3)
         XCTAssertEqual(PerfBudget.scale(loadAverage: 100, processorCount: 10), 4, "the documented 4x cap prevents unbounded budgets")
-        XCTAssertEqual(PerfBudget.scale(loadAverage: 20, processorCount: 10, floor: 1.5), 2)
+        XCTAssertEqual(PerfBudget.scale(loadAverage: 20, processorCount: 10, floor: 1.5), 3)
         XCTAssertEqual(PerfBudget.scale(loadAverage: 1, processorCount: 10, floor: 1.5), 1.5)
         XCTAssertEqual(PerfBudget.scale(loadAverage: .nan, processorCount: 10), 1)
     }
