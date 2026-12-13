@@ -62,3 +62,5 @@ The relay chain already established the foundations this revolution must preserv
 - Cross-area risks and follow-ups will be recorded as they are found.
 
 STATUS: IN PROGRESS
+
+`scripts/coverage-summary.py` is the R1 coverage-table generator; the generated table lands in `docs/relay10/coverage.md`.

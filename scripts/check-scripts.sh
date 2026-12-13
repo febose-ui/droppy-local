@@ -27,7 +27,7 @@ for path in scripts/*.sh scripts/*.py scripts/*.c scripts/*.swift; do
     [[ -f "$path" ]] || continue
     base=$(basename "$path")
     [[ -x "$path" ]] || fail "not executable: $path"
-    if ! grep -R -F -q "scripts/$base" AGENTS.md docs/*.md docs/swarm-dec12/*.md 2>/dev/null; then
+    if ! grep -R -F -q "scripts/$base" AGENTS.md docs/*.md docs/swarm-dec12/*.md docs/relay10/*.md 2>/dev/null; then
         fail "not referenced in docs: scripts/$base"
     fi
 done
@@ -40,6 +40,7 @@ scripts/compare-a11y-matrix.py --self-test >/dev/null || fail "compare-a11y-matr
 scripts/settings-literal-scan.py --self-test >/dev/null || fail "settings-literal-scan self-test"
 scripts/strict-diagnostics.py --self-test >/dev/null || fail "strict-diagnostics self-test"
 scripts/code-inventory.py --self-test >/dev/null || fail "code-inventory self-test"
+scripts/coverage-summary.py --self-test >/dev/null || fail "coverage-summary self-test"
 
 if [[ $failures -eq 0 ]]; then
     echo "check-scripts: PASS"
