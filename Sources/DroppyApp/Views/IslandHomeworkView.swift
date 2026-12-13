@@ -176,6 +176,7 @@ struct IslandHomeworkView: View {
                             .accessibilityLabel(L10n.s("Add a task"))
                             .textFieldStyle(.plain)
                             .font(DroppyUI.emphasisFont())
+                            .frame(height: DroppyUI.scaled(15))
                             .focused($composing)
                             .onSubmit(add)
                     }
@@ -215,6 +216,7 @@ struct IslandHomeworkView: View {
                         .accessibilityLabel(L10n.s("Add a task"))
                         .textFieldStyle(.plain)
                         .font(DroppyUI.emphasisFont())
+                        .frame(height: DroppyUI.scaled(15))
                         .focused($composing)
                         .onSubmit(add)
                     if let preview {

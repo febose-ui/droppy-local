@@ -227,6 +227,7 @@ struct SettingsRootView: View {
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
+                .frame(height: DroppyUI.scaled(15))
                 .accessibilityLabel(L10n.s("Search droplets"))
         }
         .padding(.horizontal, 8)

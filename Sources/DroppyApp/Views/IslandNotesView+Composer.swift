@@ -12,6 +12,7 @@ extension IslandNotesView {
                 .accessibilityLabel(L10n.s("Add a note or to-do"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
+                .frame(height: DroppyUI.scaled(15))
                 .foregroundStyle(.white)
                 .focused($editing, equals: .draft)
                 .onSubmit(addNote)
@@ -99,6 +100,7 @@ extension IslandNotesView {
                 .accessibilityLabel(L10n.s("Search notes"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
+                .frame(height: DroppyUI.scaled(15))
                 .foregroundStyle(.white)
                 .focused($editing, equals: .search)
                 .onExitCommand {

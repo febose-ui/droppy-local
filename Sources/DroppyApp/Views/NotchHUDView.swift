@@ -435,7 +435,10 @@ struct NotchHUDView: View {
 
 enum IslandPrewarmPolicy {
     static func enabled(environment: [String: String]) -> Bool {
-        environment["DROPPY_ISLAND_PREWARM"] != "0"
+        // Snapshot renders ask for one exact state. The hidden prewarm panel
+        // still participates in layout, so a timed prewarm can turn a compact
+        // capture into an expanded one merely because the host was slow.
+        environment["DROPPY_SNAPSHOT_DIR"] == nil && environment["DROPPY_ISLAND_PREWARM"] != "0"
     }
 }
 

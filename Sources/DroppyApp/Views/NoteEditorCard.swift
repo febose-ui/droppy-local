@@ -68,6 +68,7 @@ struct NoteEditorCard: View {
                 TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
                     .textFieldStyle(.plain)
                     .font(DroppyUI.titleFont(.semibold))
+                    .frame(height: DroppyUI.scaled(18))
                     .foregroundStyle(.white)
                     .focused(focus, equals: .title(note.id))
                     .onSubmit { focus.wrappedValue = .body(note.id) }
@@ -221,6 +222,7 @@ struct NoteEditorCard: View {
             ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
             .textFieldStyle(.plain)
             .font(DroppyUI.emphasisFont())
+            .frame(height: DroppyUI.scaled(15))
             .strikethrough(item.done, color: .white.opacity(0.3))
             .foregroundStyle(.white.opacity(item.done ? 0.4 : 0.85))
             .focused(focus, equals: .item(item.id))

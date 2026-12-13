@@ -154,6 +154,7 @@ struct DropRecipesSection: View {
                         HStack(spacing: 8) {
                             TextField(L10n.s("Recipe name"), text: $renameDraft)
                                 .textFieldStyle(.roundedBorder)
+                                .frame(height: 24)
                                 .focused($renameFieldFocused)
                                 .frame(minWidth: 140, maxWidth: .infinity)
                                 .onSubmit { commitRename() }
@@ -346,7 +347,7 @@ struct DropRecipesSection: View {
                 set: { val in session.updateSelected { $0.suffix = val } }
             ))
             .textFieldStyle(.roundedBorder)
-            .frame(maxWidth: 220)
+            .frame(width: 220, height: 24)
             Spacer(minLength: 6)
         }
     }

@@ -273,7 +273,7 @@ public struct MarkupEditorView: View {
         HStack(spacing: 8) {
             TextField(L10n.s("Label"), text: $label)
                 .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 140, idealWidth: 220, maxWidth: 260)
+                .frame(minWidth: 140, idealWidth: 220, maxWidth: 260, minHeight: 24, idealHeight: 24, maxHeight: 24)
                 .accessibilityLabel(L10n.s("Label"))
 
             Text(L10n.s("Drag on the image to place a label."))

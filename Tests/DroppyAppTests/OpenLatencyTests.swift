@@ -89,5 +89,6 @@ final class OpenLatencyTests: XCTestCase {
         XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: [:]))
         XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: ["DROPPY_ISLAND_PREWARM": "1"]))
         XCTAssertFalse(IslandPrewarmPolicy.enabled(environment: ["DROPPY_ISLAND_PREWARM": "0"]))
+        XCTAssertFalse(IslandPrewarmPolicy.enabled(environment: ["DROPPY_SNAPSHOT_DIR": "/tmp/snapshots"]))
     }
 }

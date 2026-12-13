@@ -326,6 +326,7 @@ struct TransformSheet: View {
         case .splitPDF:
             TextField(L10n.s("Pages, e.g. 1-3, 5"), text: $run.options.pageRanges)
                 .textFieldStyle(.roundedBorder)
+                .frame(height: 24)
                 .accessibilityLabel(L10n.s("Pages, e.g. 1-3, 5"))
         default:
             EmptyView()

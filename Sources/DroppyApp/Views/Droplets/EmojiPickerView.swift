@@ -24,6 +24,7 @@ struct EmojiPickerView: View {
                         TextField(L10n.s("Search emoji"), text: $query)
                             .textFieldStyle(.plain)
                             .font(DroppyUI.bodyFont())
+                            .frame(height: DroppyUI.scaled(14))
                             .foregroundStyle(DroppyUI.text)
                             .accessibilityLabel(Text(L10n.s("Search emoji")))
                     }

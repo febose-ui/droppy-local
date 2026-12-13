@@ -312,6 +312,7 @@ struct AgentSessionSheet: View {
                 TextField(L10n.f("Tell %@ what to do next\u{2026}", name), text: $steerText)
                     .textFieldStyle(.plain)
                     .font(DroppyUI.bodyFont())
+                    .frame(height: DroppyUI.scaled(14))
                     .foregroundStyle(DroppyUI.text)
                     .focused($steerFocused)
                     .onSubmit(submitSteer)

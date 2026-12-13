@@ -17,7 +17,7 @@ struct LocalAccountPane: View {
                         TextField(L10n.s("Your name"), text: $name)
                             .textFieldStyle(.roundedBorder)
                             .lineLimit(1)
-                            .frame(width: 220)
+                            .frame(width: 220, height: 24)
                             .accessibilityLabel(L10n.s("Name"))
                             .accessibilityHint(L10n.s("Stored only in Droppy Local."))
                     }

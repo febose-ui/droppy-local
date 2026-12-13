@@ -363,6 +363,7 @@ struct IslandClipboardView: View {
             TextField(L10n.s("Search clips"), text: $clipboard.searchQuery)
                 .textFieldStyle(.plain)
                 .font(DroppyUI.captionFont())
+                .frame(height: DroppyUI.scaled(12))
                 .foregroundStyle(Color.primary)
                 .focused($focus, equals: .search)
                 // Escape clears the search before it leaves the field; a

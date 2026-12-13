@@ -166,9 +166,11 @@ public struct CaptureStudioView: View {
             HStack(spacing: 8) {
                 TextField(L10n.s("Trim from (s)"), text: $startText)
                     .textFieldStyle(.roundedBorder)
+                    .frame(height: 24)
                     .accessibilityLabel(L10n.s("Trim from (s)"))
                 TextField(L10n.s("Trim to (s)"), text: $endText)
                     .textFieldStyle(.roundedBorder)
+                    .frame(height: 24)
                     .accessibilityLabel(L10n.s("Trim to (s)"))
             }
             .disabled(isBusy)

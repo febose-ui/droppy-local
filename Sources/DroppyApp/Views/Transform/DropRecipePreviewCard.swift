@@ -366,7 +366,7 @@ struct DropRecipePreviewCard: View {
             HStack(spacing: 8) {
                 TextField(L10n.s("Ready files in this part"), text: $partSizeText)
                     .labelsHidden()
-                    .frame(width: 62)
+                    .frame(width: 62, height: 24)
                     .accessibilityLabel(L10n.s("Ready files in this part"))
                     .accessibilityHint(L10n.f("Enter a number from 1 to %lld.", DropRecipeHistoryStore.maxReportsPerBatch))
                     .onSubmit(reviewRequestedPart)

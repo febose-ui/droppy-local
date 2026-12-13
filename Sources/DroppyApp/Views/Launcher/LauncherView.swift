@@ -73,6 +73,7 @@ struct LauncherView: View {
             .textFieldStyle(.plain)
             .accessibilityLabel(L10n.s("Search Pulse"))
             .font(DroppyUI.titleFont())
+            .frame(height: DroppyUI.scaled(18))
             .foregroundStyle(DroppyUI.text)
             .focused($isSearching)
             .onSubmit { submit() }

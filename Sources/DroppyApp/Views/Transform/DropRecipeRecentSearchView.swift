@@ -170,6 +170,7 @@ struct DropRecipeRecentSearchView: View {
                     HStack(spacing: 8) {
                         TextField(L10n.s("Original or output name"), text: $query)
                             .textFieldStyle(.roundedBorder)
+                            .frame(height: 24)
                             .focused($searchFocused)
                             .accessibilityLabel(L10n.s("Find in Recent"))
                         Picker(L10n.s("Outcome"), selection: $filter) {

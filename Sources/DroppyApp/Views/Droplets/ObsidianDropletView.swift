@@ -131,6 +131,7 @@ struct ObsidianDropletView: View {
                 )
                 .textFieldStyle(.plain)
                 .font(DroppyUI.bodyFont())
+                .frame(height: DroppyUI.scaled(14))
                 .foregroundStyle(DroppyUI.text)
                 .accessibilityLabel(Text(L10n.s("Line to append")))
             }

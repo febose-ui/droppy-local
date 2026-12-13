@@ -97,7 +97,7 @@ struct SettingsUsagePane: View {
             SRow(title: L10n.s("Proxy address"), help: L10n.s("Default CLIProxyAPI address on this Mac.")) {
                 TextField(CLIProxySettings.defaultBaseURL, text: $urlDraft)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 220)
+                    .frame(width: 220, height: 24)
                     .accessibilityLabel(L10n.s("Proxy address"))
             }
             SRow(
@@ -108,7 +108,7 @@ struct SettingsUsagePane: View {
                 HStack(spacing: 8) {
                     SecureField(L10n.s("Paste management key"), text: $managementKeyDraft)
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 190)
+                        .frame(width: 190, height: 24)
                         .accessibilityLabel(L10n.s("Management key"))
                         .onSubmit { connectCLIProxy() }
                     Button(L10n.s("Connect & fetch quotas")) { connectCLIProxy() }
