@@ -151,7 +151,7 @@ struct ClipboardPane: View {
     }
 
     private var sizeCapText: String {
-        sizeCapMB == 0 ? L10n.s("Off") : L10n.f("%lld MB", sizeCapMB)
+        L10n.f("%lld MB", sizeCapMB == 0 ? ClipboardService.absoluteMaximumSizeCapMB : sizeCapMB)
     }
 
     /// Clearing keeps a 20-second undo in the service; the row appears only

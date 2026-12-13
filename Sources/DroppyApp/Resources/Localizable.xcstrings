@@ -10403,23 +10403,6 @@
         }
       }
     },
-    "Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 turns the cap off.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 turns the cap off."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar os clips mais antigos quando o texto guardado e as imagens copiadas ultrapassam este tamanho. Os clips fixados ficam; 0 desliga o limite."
-          }
-        }
-      }
-    },
     "Delete this local account?": {
       "extractionState": "manual",
       "localizations": {
@@ -38203,6 +38186,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Controlo de volume"
+          }
+        }
+      }
+    },
+    "Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 uses the 1,000 MB safety cap.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 uses the 1,000 MB safety cap."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar os clips mais antigos quando o texto guardado e as imagens copiadas ultrapassam este tamanho. Os clips fixados ficam; 0 usa o limite de segurança de 1.000 MB."
           }
         }
       }
