@@ -52,6 +52,7 @@ struct PlayerProgressBar: View {
 }
 
 struct TransportControls: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var player: NowPlayingService
     var size: CGFloat = 17
     var spacing: CGFloat = 26
@@ -61,7 +62,7 @@ struct TransportControls: View {
             transportIcon("backward.fill", label: L10n.s("Previous track"), size: size) { player.previous() }
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .font(DroppyUI.systemScaled(size + 6))
                     .frame(width: size + 18, height: size + 18)
                     .contentShape(Circle())

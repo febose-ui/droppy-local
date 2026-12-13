@@ -192,10 +192,12 @@ struct SSliderRow: View {
 }
 
 struct SSpeedRow: View {
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     let title: String
     var help: String?
     @AppStorage private var speed: Int
     private let symbols = ["tortoise.fill", "figure.walk", "hare.fill", "bird.fill"]
+    private let segmentRadius: CGFloat = 5
 
     init(_ title: String, key: String, help: String? = nil) {
         self.title = title
@@ -214,7 +216,13 @@ struct SSpeedRow: View {
                             .font(DroppyUI.systemFont(.s12))
                             .frame(width: 30, height: 22)
                             .foregroundStyle(.white)
-                            .background(speed == index ? DroppyUI.Palette.speedBlue : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .background(speed == index ? DroppyUI.Palette.speedBlue : .clear, in: RoundedRectangle(cornerRadius: segmentRadius, style: .continuous))
+                            .overlay {
+                                if speed == index && differentiateWithoutColor {
+                                    RoundedRectangle(cornerRadius: segmentRadius, style: .continuous)
+                                        .strokeBorder(SettingsMetrics.secondary, lineWidth: 1)
+                                }
+                            }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

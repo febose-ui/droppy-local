@@ -29,9 +29,8 @@ extension SnapshotRenderer {
         let url = scene.url
 
         let accountModel = SettingsModel()
-        let xlargeType = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
-        DroppyUI.updateTypeScale(xlargeType ? .accessibility3 : .large)
-        render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: xlargeType ? 660 : 460), to: url.appendingPathComponent("intro-welcome.png"))
+        DroppyUI.updateTypeScale(snapshotDynamicTypeSize())
+        render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: snapshotDynamicTypeSize() != .large ? 660 : 460), to: url.appendingPathComponent("intro-welcome.png"))
         render(WhatsNewView(version: "1.0.0", close: {}).background(Color(nsColor: .windowBackgroundColor)), size: CGSize(width: 380, height: 560), to: url.appendingPathComponent("whats-new.png"))
 
         // The route→pane mapper exists so review captures can draw any pane

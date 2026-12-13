@@ -139,6 +139,8 @@ private struct QuickActionDropReviewSheet: View {
 private typealias QuickActionDropReviewScenario = QuickActionDropReview.Scenario
 
 private struct LegacyQuickActionsBarPreview: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     let tiles: [QuickAction]
     let highlighted: QuickAction?
 
@@ -150,7 +152,7 @@ private struct LegacyQuickActionsBarPreview: View {
         }
         .padding(3)
         .background(.black.opacity(0.55), in: Capsule())
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(reduceTransparency || snapshotReduceTransparency ? AnyShapeStyle(DroppyUI.Palette.hudSurface) : AnyShapeStyle(.ultraThinMaterial), in: Capsule())
         .overlay { Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 1) }
     }
 }

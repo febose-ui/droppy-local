@@ -30,8 +30,7 @@ extension SnapshotRenderer {
             to: url.appendingPathComponent("notch-volume-ruler-muted.png")
         )
 
-        let xlargeType = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
-        DroppyUI.updateTypeScale(xlargeType ? .accessibility3 : .large)
+        DroppyUI.updateTypeScale(snapshotDynamicTypeSize())
         // Wide battery + memory values are deliberate: the stats strip must
         // remain readable on a large-memory Mac rather than depending on the
         // host that happens to render the matrix.
@@ -47,7 +46,7 @@ extension SnapshotRenderer {
             render(
                 MenuBarPopupView(store: store, displays: DisplaySummary(), stats: statsFixture,
                                  commandCenterPage: page, onShowNotch: {}, onQuit: {}),
-                size: CGSize(width: 360, height: xlargeType ? 740 : 600),
+                size: CGSize(width: 360, height: snapshotDynamicTypeSize() != .large ? 740 : 600),
                 to: url.appendingPathComponent("\(name).png")
             )
         }
@@ -66,7 +65,7 @@ extension SnapshotRenderer {
             render(
                 MenuBarPopupView(store: store, displays: DisplaySummary(), stats: statsFixture, commandCenterModel: model,
                                  commandCenterPage: .system, onShowNotch: {}, onQuit: {}),
-                size: CGSize(width: 360, height: xlargeType ? 740 : 600),
+                size: CGSize(width: 360, height: snapshotDynamicTypeSize() != .large ? 740 : 600),
                 to: url.appendingPathComponent("\(name).png")
             )
         }

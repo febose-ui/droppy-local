@@ -115,8 +115,10 @@ extension DroppyUI {
         static let liveGreen = Color(hex: "#30D158")
         static let lockScreenBlue = Color(hex: "#1414E8")
         static let settingsLightPage = Color(hex: "#F2F2F5")
-        static let lightSuccessGreen = Color(hex: "#1F8A3A")
-        static let lightWarningOrange = Color(hex: "#9A4E00")
+        static let lightSuccessGreenHex = "#1F8739"
+        static let lightSuccessGreen = Color(hex: lightSuccessGreenHex)
+        static let lightWarningOrangeHex = "#9A4E00"
+        static let lightWarningOrange = Color(hex: lightWarningOrangeHex)
         static let disabledGray = Color(hex: "#8E8E93")
         static let integrationLavender = Color(hex: "#A78BFA")
         static let musicPink = Color(hex: "#EC4899")

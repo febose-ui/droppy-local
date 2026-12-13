@@ -37,6 +37,22 @@ extension SnapshotRenderer {
         }
     }
 
+    static func snapshotDynamicTypeSize() -> DynamicTypeSize {
+        let env = ProcessInfo.processInfo.environment
+        switch env["DROPPY_SNAPSHOT_TYPE_SIZE"] {
+        case "large": return .large
+        case "xLarge": return .xLarge
+        case "xxLarge": return .xxLarge
+        case "xxxLarge": return .xxxLarge
+        case "accessibility1": return .accessibility1
+        case "accessibility2": return .accessibility2
+        case "accessibility3": return .accessibility3
+        case "accessibility4": return .accessibility4
+        case "accessibility5": return .accessibility5
+        default: return env["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1" ? .accessibility3 : .large
+        }
+    }
+
     static func notchSize() -> CGSize {
         let geometry = NotchDetector.geometry()
         return CGSize(width: min(460, geometry.expandedFrame.width), height: geometry.expandedFrame.height)
@@ -153,20 +169,20 @@ extension SnapshotRenderer {
         // same accessibility environment the system would apply. Off when
         // unset, so ordinary snapshot runs stay byte-identical.
         let env = ProcessInfo.processInfo.environment
-        let xlargeType = env["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
+        let dynamicTypeSize = snapshotDynamicTypeSize()
         // Set the type scale before any body evaluates: fonts are fixed at
         // body evaluation time, so the root view's onAppear would come too
         // late for the first render of the process.
         let reduceTransparency = env["DROPPY_SNAPSHOT_REDUCE_TRANSPARENCY"] == "1"
         let increaseContrast = env["DROPPY_SNAPSHOT_INCREASE_CONTRAST"] == "1"
-        DroppyUI.typeScale = DroppyUI.typeScale(for: xlargeType ? .accessibility3 : .large)
+        DroppyUI.typeScale = DroppyUI.typeScale(for: dynamicTypeSize)
         DroppyUI.increasedContrast = increaseContrast
         let hosting = NSHostingView(rootView: ZStack(alignment: .topLeading) {
             backdrop
             view
         }
         .environment(\.colorScheme, colorScheme)
-        .environment(\.dynamicTypeSize, xlargeType ? .accessibility3 : .large)
+        .environment(\.dynamicTypeSize, dynamicTypeSize)
         .environment(\.snapshotReduceTransparency, reduceTransparency)
         .environment(\.snapshotIncreaseContrast, increaseContrast))
         hosting.frame = NSRect(origin: .zero, size: size)

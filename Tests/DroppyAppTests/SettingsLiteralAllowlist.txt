@@ -1,5 +1,4 @@
 # id|category|path|exact trimmed source line
 0001|font|Sources/DroppyApp/Views/Settings/SettingsArt.swift|Image(systemName: "play.fill").font(.system(size: 26 * scale))
 0002|radius|Sources/DroppyApp/Views/Settings/DropletStorePane.swift|.background(hovering ? Color.white.opacity(DroppyUI.Opacity.a04) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-0003|radius|Sources/DroppyApp/Views/Settings/SettingsSelectionRows.swift|.background(speed == index ? DroppyUI.Palette.speedBlue : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
 0004|opacity|Sources/DroppyApp/Views/Settings/SettingsUsagePane+RowsAndActions.swift|.strokeBorder(tint.opacity(0.20), lineWidth: 1)
