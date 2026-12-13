@@ -88,9 +88,12 @@ if [[ $build_ec -eq 0 ]]; then
         test_ec=$?
     fi
     test_elapsed=$(( $(date +%s) - test_started ))
-    summary=$(awk '/Executed [0-9]+ tests, with [0-9]+ failures/{line=$0} END{print line}' "$test_log" | sed 's/^\t //')
-    skips=$(awk '/with [0-9]+ skipped/{line=$0} END{print line}' "$test_log" | sed -E 's/.*with ([0-9]+) skipped.*/\1/' | tail -1)
-    [[ -n "$skips" ]] || skips=0
+    parsed_summary=$(scripts/parse-test-summary.py "$test_log" 2>/dev/null || true)
+    if [[ -n "$parsed_summary" ]]; then
+        IFS=$'\t' read -r whole_tests skips whole_failures whole_seconds summary <<< "$parsed_summary"
+    else
+        whole_tests=0; skips=0; whole_failures=1; whole_seconds=0; summary="no XCTest summary parsed"
+    fi
     if [[ $test_ec -eq 0 ]]; then
         add_step tests PASS "${test_elapsed}s skips=$skips ${summary}" "$test_log"
     else

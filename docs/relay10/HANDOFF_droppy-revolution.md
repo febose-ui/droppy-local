@@ -50,7 +50,8 @@ The relay chain already established the foundations this revolution must preserv
 |---|---|---|---|---|
 | RD-R0-1 worktree/chain/carry disposition | dedicated worktree at base; no carry patch; no newer chain merge needed | recorded; board claim added | this commit | `git status`, `git for-each-ref`, carry directory listing |
 | RD-R0-2 reproducible inventory tooling | strict/static counts only in prose in prior relays | `scripts/strict-diagnostics.py` and `scripts/code-inventory.py` added with fixture self-tests wired into `check-scripts` | 98f39181 | `/tmp/relay10-droppy-r0/check-scripts-after-inventory.log` — `check-scripts: PASS` |
-| RD-R0-3 open-latency runner | open probe required manual process orchestration | `scripts/probe-open-latency-run.sh` added, isolated and fail-closed like the page-switch runner | pending commit | `bash -n scripts/probe-open-latency-run.sh`; docs index updated |
+| RD-R0-3 open-latency runner | open probe required manual process orchestration | `scripts/probe-open-latency-run.sh` added, isolated and fail-closed like the page-switch runner | 640479be | `bash -n scripts/probe-open-latency-run.sh`; docs index updated |
+| RD-R0-4 full-gate summary defect | baseline gate detail reported `Executed 2 tests` and `skips=0` because it chose the last small-suite line | `scripts/parse-test-summary.py` chooses the maximum whole-suite row; baseline log now parses as 1,507 tests / 11 skips / 1 failure / 256.457 s | pending commit | fixture self-test plus `scripts/parse-test-summary.py build/gate-logs/latest/test-full.log` |
 
 ## Notes for the owner
 

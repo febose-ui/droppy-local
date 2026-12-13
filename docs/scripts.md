@@ -21,6 +21,7 @@ This index is the documentation reference for the executable/tooling files in `s
 - `scripts/probe-hangs-drop.sh`
 - `scripts/probe-hangs-helper.swift`
 - `scripts/probe-hangs-media.sh`
+- `scripts/parse-test-summary.py`
 - `scripts/probe-open-latency-post.c`
 - `scripts/probe-open-latency.py`
 - `scripts/probe-open-latency-run.sh`
