@@ -5,6 +5,7 @@ This index is the documentation reference for the executable/tooling files in `s
 - `scripts/bundle.sh`
 - `scripts/check-scripts.sh`
 - `scripts/compare-a11y-matrix.py`
+- `scripts/code-inventory.py`
 - `scripts/count-assertions.py`
 - `scripts/gate-quick-suites.txt`
 - `scripts/gate.sh`
@@ -34,4 +35,5 @@ This index is the documentation reference for the executable/tooling files in `s
 - `scripts/settings-literal-scan.py`
 - `scripts/settings-literal-scan.sh`
 - `scripts/settings-literal-scan.sh`
+- `scripts/strict-diagnostics.py`
 - `scripts/test-timings.py`

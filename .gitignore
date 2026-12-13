@@ -29,3 +29,6 @@ backups/
 
 # Personal local-only artwork downloaded for packaging; never commit it.
 local-assets/
+
+# Python bytecode produced by scripts/check-scripts.sh
+scripts/__pycache__/
