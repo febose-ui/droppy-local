@@ -81,6 +81,7 @@ final class MainThreadWatchdog: @unchecked Sendable {
 
     let threshold: TimeInterval
     let logURL: URL
+    private let eventProbe: (@Sendable (String) -> Void)?
     private let queue = DispatchQueue(label: "droppy.watchdog", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var pendingSince: Date?
@@ -88,9 +89,11 @@ final class MainThreadWatchdog: @unchecked Sendable {
 
     init(threshold: TimeInterval = 2,
          logURL: URL = AppRuntime.home
-             .appendingPathComponent("Library/Logs/DroppyLocal/hangs.log")) {
+             .appendingPathComponent("Library/Logs/DroppyLocal/hangs.log"),
+         eventProbe: (@Sendable (String) -> Void)? = nil) {
         self.threshold = threshold
         self.logURL = logURL
+        self.eventProbe = eventProbe
     }
 
     func start() {
@@ -102,6 +105,12 @@ final class MainThreadWatchdog: @unchecked Sendable {
             timer.resume()
             self.timer = timer
         }
+    }
+
+    /// Sends one probe cycle without starting the repeating timer. Tests use
+    /// this to place a ping exactly inside a deliberate main-thread block.
+    func pingNow() {
+        queue.sync { tick() }
     }
 
     /// Explicit owner-controlled teardown. Tests and shutdown use this rather
@@ -127,13 +136,16 @@ final class MainThreadWatchdog: @unchecked Sendable {
         let sent = Date()
         pendingSince = sent
         reported = false
+        eventProbe?("ping")
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             let answered = Date()
             self.queue.async { [self] in
                 let stall = answered.timeIntervalSince(sent)
+                self.eventProbe?("answered")
                 if stall >= self.threshold {
                     self.write("main thread stalled for \(String(format: "%.1f", stall))s")
+                    self.eventProbe?("wrote")
                 }
                 self.pendingSince = nil
             }
