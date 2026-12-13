@@ -2,6 +2,21 @@ import AppKit
 import CoreImage
 import SwiftUI
 
+/// Borderless snapshot windows are never real key windows. Refusing a non-nil
+/// first responder keeps native text fields in their unfocused, caretless
+/// layout; otherwise AppKit occasionally promotes one while SwiftUI settles,
+/// and its placeholder baseline shifts by a few pixels between matrix passes.
+private final class SnapshotRenderWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    @discardableResult
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        guard responder == nil else { return false }
+        return super.makeFirstResponder(responder)
+    }
+}
+
 extension SnapshotRenderer {
     /// Shared mutable fixture state for the screen-family render passes. The
     /// passes run in the same order as the old single function, so state that
@@ -189,7 +204,7 @@ extension SnapshotRenderer {
         .transaction { transaction in transaction.animation = nil })
         hosting.frame = NSRect(origin: .zero, size: size)
 
-        let window = NSWindow(
+        let window = SnapshotRenderWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless],
             backing: .buffered,
