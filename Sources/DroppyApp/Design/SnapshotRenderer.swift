@@ -55,6 +55,11 @@ enum SnapshotRenderer {
             renderPlayerScenes(scene: scene)
             return true
         }
+        if ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_NOTES_ONLY"] == "1" {
+            scene.island.isExpanded = true
+            renderNotesScenes(scene: scene)
+            return true
+        }
         renderOpeningScenes(scene: scene)
 
         // Agents and laps are fixtures from the first render on, so no PNG

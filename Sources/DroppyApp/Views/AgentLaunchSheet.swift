@@ -24,11 +24,34 @@ struct AgentLaunchSheet: View {
     let onCancel: () -> Void
     let onStart: (AgentLaunchRequest) -> Void
 
-    @State private var tool: AgentSession.Tool = .claude
+    @State private var tool: AgentSession.Tool
     @State private var folder: String?
-    @State private var task = ""
+    @State private var task: String
     @State private var ownWorktree = false
     @FocusState private var typing: Bool
+
+    init(title: String, context: String? = nil, initialTask: String = "", initialFolder: String? = nil,
+         excluding: AgentSession.Tool? = nil, recentFolders: [String], island: IslandState? = nil,
+         onCancel: @escaping () -> Void, onStart: @escaping (AgentLaunchRequest) -> Void) {
+        self.title = title
+        self.context = context
+        self.initialTask = initialTask
+        self.initialFolder = initialFolder
+        self.excluding = excluding
+        self.recentFolders = recentFolders
+        self.island = island
+        self.onCancel = onCancel
+        self.onStart = onStart
+
+        let choiceList = AgentTerminalLauncher.tools.filter { $0 != excluding }
+        let installedChoices = choiceList.filter { AgentTerminalLauncher.cliPath(for: $0) != nil }
+        let initialPath = initialFolder ?? recentFolders.first
+        _tool = State(initialValue: installedChoices.contains(.claude) ? .claude : (installedChoices.first ?? .claude))
+        _folder = State(initialValue: initialPath)
+        _task = State(initialValue: initialTask)
+        _resolvedInstalled = State(initialValue: installedChoices)
+        _isRepo = State(initialValue: initialPath.map { AgentWorktrees.isGitRepo(URL(fileURLWithPath: $0)) } ?? false)
+    }
 
     private var choices: [AgentSession.Tool] { AgentTerminalLauncher.tools.filter { $0 != excluding } }
     /// Resolved once on appear so typing doesn't stat PATH on every keystroke.
@@ -93,13 +116,10 @@ struct AgentLaunchSheet: View {
             isRepo = path.map { AgentWorktrees.isGitRepo(URL(fileURLWithPath: $0)) } ?? false
             if !isRepo { ownWorktree = false }
         }
-        .onAppear {
-            let found = choices.filter { AgentTerminalLauncher.cliPath(for: $0) != nil }
-            resolvedInstalled = found
-            task = initialTask
-            folder = initialFolder ?? recentFolders.first
-            if !found.contains(tool), let first = found.first { tool = first }
-        }
+        // Initial task, folder, repo state and installed tools are seeded in
+        // the initializer: seeding them here made the first layout depend on
+        // when onAppear happened to run, which moved the vertical TextField
+        // and everything below it between otherwise identical offscreen renders.
     }
 
     /// One equal-width chip per tool; the installed one is fully lit.

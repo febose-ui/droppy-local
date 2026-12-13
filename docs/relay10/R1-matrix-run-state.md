@@ -29,3 +29,15 @@ The first r2 final pair on `33710a95` completed both passes (`/tmp/relay10-dropp
 
 The renderer now uses a snapshot-only borderless window class that can never become key/main and refuses every non-nil first-responder handoff. A post-fix increase-contrast render (`/tmp/relay10-focusfix-increase`) was byte-identical to the canonical pass-B variant for all 119 scenes, including the previously unstable scene, while keeping the normal unfocused appearance. This failed pair is diagnostic evidence, not acceptance evidence; two fresh full passes on the fixed tree are still required.
 
+## r2 fixed-pass residual defects (2026-12-13)
+
+The first pair after the first-responder fix also completed both passes (`/tmp/relay10-droppy-r2fix-matrix-a` and `/tmp/relay10-droppy-r2fix-matrix-b`, 833 entries each), but it was still diagnostic rather than acceptance evidence: exactly one scene differed, `light/notch-agents-handoff.png` (`added=0 removed=0 changed=1`). The lower launch-sheet form was captured about ten pixels higher in pass B. Root cause: `AgentLaunchSheet` seeded its initial task, folder, git-repository state and installed-tool state in `onAppear`, so the vertical text field's first layout depended on when that callback landed. Those values are now seeded in the view initializer, before first layout.
+
+A focused repeated check then exposed the same class of capture race in `light/notch-notes-undo.png`: the surrounding composer surface was byte-identical while the native placeholder moved four pixels vertically. The anomaly matched a capture taken before the field's final font/layout pass on a loaded host, not a content difference. `SnapshotRenderer.render` therefore no longer trusts a fixed six-turn settle. After that initial wait it captures once per run-loop turn and stops only when two consecutive captures are byte-identical (bounded at fourteen turns so a genuinely animated fixture cannot hang the matrix). `DROPPY_SNAPSHOT_NOTES_ONLY=1` was added for focused validation.
+
+Focused post-fix evidence on the current tree:
+
+- three notes-only light renders `/tmp/relay10-notes-stable-r1` through `r3`: 10/10 scenes byte-identical in every pair, including `notch-notes-undo.png` hash `446f826b1163`;
+- three agents-only light renders `/tmp/relay10-agents-stable-r1` through `r3`: 14/14 scenes byte-identical in every pair, including `notch-agents-handoff.png` hash `f312f2c8e266f5`.
+
+These focused passes are not acceptance evidence either. R1 still requires two fresh complete 7×119 passes on the final tree, 833/833 byte-identical, followed by the full validation gate.

@@ -217,23 +217,44 @@ extension SnapshotRenderer {
         window.displayIfNeeded()
         window.makeFirstResponder(nil)
 
-        // Let SwiftUI settle (scroll layout, onAppear animations) before capture.
-        // Keep first responder clear as well: otherwise a text field's caret
-        // is a real timed cursor and two captures differ by which blink phase
-        // they happen to land in.
-        for _ in 0..<6 {
+        // Let SwiftUI settle (scroll layout, font application, onAppear
+        // animations) before capture. A fixed number of run-loop turns is not
+        // enough on a loaded host: a native text field can still be carrying
+        // its first, pre-font layout, which moves an empty field's baseline
+        // without moving the surrounding surface. Capture once per turn after
+        // the original six-turn wait and stop only when two consecutive
+        // captures are byte-identical. The cap keeps a genuinely animated
+        // fixture from hanging the matrix; every matrix scene is meant to be
+        // static, so reaching it is diagnostic rather than normal operation.
+        func capturePNG() -> Data? {
+            guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return nil }
+            hosting.cacheDisplay(in: hosting.bounds, to: rep)
+            return rep.representation(using: .png, properties: [:])
+        }
+
+        var settledData: Data?
+        var previousData: Data?
+        var turn = 0
+        while turn < 14 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.08))
             window.makeFirstResponder(nil)
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
+            turn += 1
+            guard turn >= 6, let data = capturePNG() else { continue }
+            if data == previousData {
+                settledData = data
+                break
+            }
+            previousData = data
+            settledData = data
         }
 
-        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+        guard let data = settledData else {
             print("snapshot failed: \(url.lastPathComponent)")
+            window.orderOut(nil)
             return
         }
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
-        guard let data = rep.representation(using: .png, properties: [:]) else { return }
         try? data.write(to: url)
         window.orderOut(nil)
         print("wrote \(url.lastPathComponent)")
