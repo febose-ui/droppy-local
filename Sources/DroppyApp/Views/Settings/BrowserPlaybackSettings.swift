@@ -29,15 +29,16 @@ final class BrowserPlaybackStatusCenter: ObservableObject {
         isChecking = true
         lastRefresh = Date()
         let probe = self.probe
-        Task.detached(priority: .utility) {
-            var found: [BrowserTarget: BrowserAutomationStatus] = [:]
-            for browser in browsers { found[browser] = probe(browser) }
-            let result = found
-            await MainActor.run {
-                self.statuses = result
-                self.inFlight = false
-                self.isChecking = false
+        Task { [weak self] in
+            let result = await StructuredOffMain.immediate(priority: .utility) {
+                var found: [BrowserTarget: BrowserAutomationStatus] = [:]
+                for browser in browsers { found[browser] = probe(browser) }
+                return found
             }
+            guard let self else { return }
+            self.statuses = result
+            self.inFlight = false
+            self.isChecking = false
         }
     }
 }

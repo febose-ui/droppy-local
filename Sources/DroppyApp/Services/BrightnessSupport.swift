@@ -17,7 +17,7 @@ enum NotchFocus {
 
 /// Shared display-brightness value for command tiles. Reading DisplayServices
 /// is a synchronous XPC, so views never perform it in `body`; the one cold
-/// read is detached and later changes arrive through the registered watcher.
+/// read is structured off-main and later changes arrive through the registered watcher.
 @MainActor
 final class BrightnessState: ObservableObject {
     static let shared = BrightnessState()
@@ -29,12 +29,11 @@ final class BrightnessState: ObservableObject {
         guard level == nil, !loadInFlight else { return }
         loadInFlight = true
         let display = BrightnessReader.displayID
-        Task.detached(priority: .utility) {
-            let level = BrightnessReader.level(display: display)
-            await MainActor.run {
-                if self.level == nil { self.level = level }
-                self.loadInFlight = false
-            }
+        Task { [weak self] in
+            let level = await StructuredOffMain.immediate(priority: .utility) { BrightnessReader.level(display: display) }
+            guard let self else { return }
+            if self.level == nil { self.level = level }
+            self.loadInFlight = false
         }
     }
 

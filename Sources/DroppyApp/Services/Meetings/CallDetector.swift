@@ -128,14 +128,24 @@ final class CallMonitor: ObservableObject {
 
     @Published private(set) var currentCall: CallSession?
 
+    typealias Sampler = @Sendable () async -> CallSession?
+
+    private let sampler: Sampler
     private var task: Task<Void, Never>?
+
+    init(sampler: @escaping Sampler = { await CallDetector.sample() }) {
+        self.sampler = sampler
+    }
 
     func start(interval: TimeInterval = 3) {
         guard task == nil, !AppRuntime.isIsolated else { return }
-        task = Task.detached(priority: .utility) {
+        let sampler = self.sampler
+        task = Task { [weak self] in
             while !Task.isCancelled {
-                let session = await CallDetector.sample()
-                onMain { CallMonitor.shared.publish(session) }
+                if self == nil { return }
+                let session = await sampler()
+                guard !Task.isCancelled else { return }
+                self?.publish(session)
                 try? await Task.sleep(for: .seconds(interval))
             }
         }

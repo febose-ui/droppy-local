@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import DroppyApp
 
@@ -73,6 +74,71 @@ final class MeetingsTests: XCTestCase {
             WindowEntry(number: 9, owner: "Google Chrome", title: "Documentation - Google Chrome"),
         ])
         XCTAssertNil(CallDetector.detect(evidence))
+    }
+
+
+    // MARK: Monitor ownership
+
+    /// Closing the monitor while its sampler is in flight must not publish a
+    /// call afterwards. The poll task is owned by the monitor, holds it only
+    /// weakly across suspension, and checks cancellation before publishing.
+    @MainActor
+    func testMonitorOwnerCloseCancelsInFlightSampleWithoutLatePublication() async {
+        let samplerStarted = OSAllocatedUnfairLock(initialState: false)
+        let published = OSAllocatedUnfairLock(initialState: 0)
+        let session = fixtureSession(.zoom)
+        let observer = NotificationCenter.default.addObserver(forName: CallEvents.statusChanged, object: nil, queue: .main) { _ in
+            published.withLock { $0 += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        var monitor: CallMonitor? = CallMonitor(sampler: {
+            samplerStarted.withLock { $0 = true }
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            return session
+        })
+        monitor?.start(interval: 60)
+
+        let deadline = Date().addingTimeInterval(1)
+        while !samplerStarted.withLock({ $0 }), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(samplerStarted.withLock { $0 }, "the injected sampler must be in flight")
+
+        monitor = nil
+        try? await Task.sleep(nanoseconds: 220_000_000)
+        XCTAssertEqual(published.withLock { $0 }, 0, "a sample finishing after owner close must not publish")
+    }
+
+    /// `stop()` is the explicit service close path: cancellation is checked
+    /// after the sampler returns, so even a cancellation-ignoring probe cannot
+    /// produce a late call card.
+    @MainActor
+    func testMonitorStopCancelsInFlightSampleWithoutLatePublication() async {
+        let samplerStarted = OSAllocatedUnfairLock(initialState: false)
+        let published = OSAllocatedUnfairLock(initialState: 0)
+        let session = fixtureSession(.zoom)
+        let observer = NotificationCenter.default.addObserver(forName: CallEvents.statusChanged, object: nil, queue: .main) { _ in
+            published.withLock { $0 += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let monitor = CallMonitor(sampler: {
+            samplerStarted.withLock { $0 = true }
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            return session
+        })
+        monitor.start(interval: 60)
+
+        let deadline = Date().addingTimeInterval(1)
+        while !samplerStarted.withLock({ $0 }), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(samplerStarted.withLock { $0 }, "the injected sampler must be in flight")
+
+        monitor.stop()
+        try? await Task.sleep(nanoseconds: 220_000_000)
+        XCTAssertEqual(published.withLock { $0 }, 0, "stop must suppress the in-flight sample")
     }
 
     // MARK: Capability maps
