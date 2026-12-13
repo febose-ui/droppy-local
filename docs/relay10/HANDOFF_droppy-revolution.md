@@ -37,7 +37,7 @@ The relay chain already established the foundations this revolution must preserv
 | R3 trustworthy hosted AX harness | done+verified | three full suites recorded; AX audits pass issues=0 when ready; full gate green |
 | R4 Swift 6 forecast | done+verified | measurement-only forecast committed; no production change |
 | R5 structured async and crash-proofing | done+verified | Task.detached 80→10 with every remaining site justified; owner-close inventory audited and ratcheted; owner-closing cancellation tests green; full gate green |
-| R6 no leaks, bounded everything | todo | pending |
+| R6 no leaks, bounded everything | in progress | lifecycle probe foundation and first bounded process caches committed; full phase acceptance pending |
 | R7 soak, corruption fuzz and hostile environments | todo | pending |
 | R8 every flow works | todo | pending |
 | R9 design revolution | todo | pending |
@@ -80,6 +80,8 @@ The relay chain already established the foundations this revolution must preserv
 | RD-R5-2f owner-close audit and remaining detachments | inventory rows initially said `needs triage`/`verify close path`; detached count after first conversions was 25 without uniform written justification | generated inventory now has an explicit owner-close verdict for all 259 scanned rows; `Task.detached` is 10 (87.5% below baseline 80) and each remaining site carries an in-source justification; scanner `--check` is wired into `scripts/check-scripts.sh` | 48f324f3 | `docs/relay10/async-inventory.md`; `/tmp/relay10-r5-checkscripts-final.log` — PASS |
 | RD-R5-2g structured-hop guard correction | the first R5 gate failed three assertions in `testCoreAudioHardwareWorkStaysOffTheMainActor` because the static guard still required the textual construct `Task.detached` even though production now used the safer structured off-main hop | guard now proves `StructuredOffMain.immediate` plus no direct synchronous `AudioObjectGetPropertyData` in main-actor callbacks; focused test passes | d4fa5867 | `/tmp/relay10-r5-liveaudio-static-test.log`; failed diagnostic gate `build/gate-logs/20261213-195358.74713/` |
 | RD-R5-4 full-gate phase close | pre-R5 baseline: 80 detached sites, no owner-close audit, regex `try!` sites; first R5 gate red only on the stale static CoreAudio expectation | full gate green at current tree: build warnings=0; tests 1,529/11/0 in 135.125 s; strict unique=0; bundle PASS; load start 6.23 38.97 61.02 and end 57.15 37.75 47.16 on this shared host | d4fa5867 | `build/gate-logs/20261213-200259.83401/`; console `/tmp/relay10-r5-gate-console2.log` |
+| RD-R6-1 lifecycle probe foundation | no reusable weak-release lifecycle probe existed | `LifecycleProbe` plus green release tests cover lazy panel content teardown, transform controller close and NotificationCenter owner invalidation; direct never-shown `SettingsWindow.close()` crashed in the xctest host and was therefore not used as a fixture | 14b2217d2 | `/tmp/relay10-r6-lifecycle-tests4.log` (3/3 green) |
+| RD-R6-3a process UI cache bounds | font, agent-icon, Settings banner and Now Playing source-icon dictionaries could grow for the process lifetime | shared insertion-order `BoundedCache` bounds them at 64/16/12/32 entries; eviction tests prove oldest removal and overwrite behavior | 954b1586f | `/tmp/relay10-r6-bounded-tests.log` (2/2 green); build warnings=0 |
 
 ## Notes for the owner
 
