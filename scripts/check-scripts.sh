@@ -40,6 +40,7 @@ scripts/compare-a11y-matrix.py --self-test >/dev/null || fail "compare-a11y-matr
 scripts/settings-literal-scan.py --self-test >/dev/null || fail "settings-literal-scan self-test"
 scripts/strict-diagnostics.py --self-test >/dev/null || fail "strict-diagnostics self-test"
 scripts/code-inventory.py --self-test >/dev/null || fail "code-inventory self-test"
+scripts/async-inventory.py --self-test >/dev/null || fail "async-inventory self-test"
 scripts/coverage-summary.py --self-test >/dev/null || fail "coverage-summary self-test"
 
 if [[ $failures -eq 0 ]]; then
