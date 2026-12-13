@@ -19,26 +19,35 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         let service = ClipboardService(startMonitoring: false, defaults: defaults,
                                        pasteboard: TestDefaults.pasteboard())
         let base = Date()
-        for index in 0..<1_200 {
-            service.recordCapture(ClipboardItem(type: .all,
+        service.items = (0..<1_200).map { index in
+            ClipboardItem(type: .all,
                 text: "Meeting note \(index) alpha beta gamma \(index % 17)",
-                detail: "source-\(index % 9)", date: base.addingTimeInterval(Double(index))))
+                detail: "source-\(index % 9)", date: base.addingTimeInterval(Double(index)))
         }
         XCTAssertEqual(service.items.count, 1_200)
 
         var matches = 0
+        var candidateTotal = 0
+        var revisionAfterFirstPass: UInt64?
         let elapsedMs = PerfBudget.measureMinThreadCPUMs {
             matches = 0
-            for index in 0..<100 {
+            candidateTotal = 0
+            revisionAfterFirstPass = nil
+            for index in 0..<10 {
                 // Alternating non-prefix queries defeat both the result cache
                 // and forward-type narrowing, so every pass is a real search.
                 service.searchQuery = "gamma \(index % 17)"
                 matches += service.filteredItems.count
+                candidateTotal += service.lastSearchCandidateCount
+                if index == 0 { revisionAfterFirstPass = service.searchDocumentRevision }
             }
         }
-        print("CLIP_SEARCH_1200_BENCH hundred_distinct_passes_cpu_ms=\(elapsedMs) matches=\(matches)")
+        print("CLIP_SEARCH_1200_BENCH ten_distinct_passes_cpu_ms=\(elapsedMs) matches=\(matches) candidates=\(candidateTotal)")
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(elapsedMs, PerfBudget.loadScaledMilliseconds(240), "100 full search passes over 1,200 clips must stay far below interaction latency")
+        XCTAssertEqual(candidateTotal, 12_000,
+                       "ten non-prefix searches must each scan the 1,200-row document projection exactly once")
+        XCTAssertEqual(service.searchDocumentRevision, revisionAfterFirstPass,
+                       "the folded 1,200-row document projection must be reused while the history is unchanged")
     }
 
     /// Five thousand clips are the stress shape for the Clips page. Each

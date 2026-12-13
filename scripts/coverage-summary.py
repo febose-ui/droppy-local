@@ -18,7 +18,7 @@ def rows_from_export(data: dict, root: Path) -> list[dict]:
     for datum in data.get("data", []):
         for file_row in datum.get("files", []):
             filename = file_row.get("filename", "")
-            if not filename.endswith(".swift"):
+            if not filename.endswith(".swift") or "/.build/" in filename:
                 continue
             try:
                 rel = str(Path(filename).resolve().relative_to(root.resolve()))
@@ -40,10 +40,29 @@ def rows_from_export(data: dict, root: Path) -> list[dict]:
 
 
 def markdown(rows: list[dict]) -> str:
+    modules: dict[str, dict] = {}
+    for row in rows:
+        parts = row["file"].split("/")
+        module = parts[1] if len(parts) > 1 and parts[0] == "Sources" else parts[0]
+        bucket = modules.setdefault(module, {"count": 0, "covered": 0})
+        bucket["count"] += row["count"]
+        bucket["covered"] += row["covered"]
     lines = [
         "# Line coverage",
         "",
         "Generated from `swift test --enable-code-coverage` plus `xcrun llvm-cov export` and `scripts/coverage-summary.py`.",
+        "",
+        "## Per-module summary",
+        "",
+        "| Module | Covered lines | Total lines | Coverage |",
+        "|---|---:|---:|---:|",
+    ]
+    for module, bucket in sorted(modules.items()):
+        percent = 100.0 * bucket["covered"] / bucket["count"] if bucket["count"] else 100.0
+        lines.append(f"| `{module}` | {bucket['covered']} | {bucket['count']} | {percent:.2f}% |")
+    lines += [
+        "",
+        "## Per-file table",
         "",
         "| File | Covered lines | Total lines | Coverage |",
         "|---|---:|---:|---:|",

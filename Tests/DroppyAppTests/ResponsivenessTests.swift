@@ -38,8 +38,9 @@ final class ResponsivenessTests: XCTestCase {
         watchdog.start()
         // Let it send its first ping, then hold the main thread past the threshold.
         RunLoop.main.run(until: Date().addingTimeInterval(1.2))
-        Thread.sleep(forTimeInterval: 1.5)
-        RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+        Thread.sleep(forTimeInterval: 0.6)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        watchdog.stop()
         let text = try String(contentsOf: log, encoding: .utf8)
         XCTAssertTrue(text.contains("main thread stalled"), text)
     }

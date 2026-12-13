@@ -104,6 +104,17 @@ final class MainThreadWatchdog: @unchecked Sendable {
         }
     }
 
+    /// Explicit owner-controlled teardown. Tests and shutdown use this rather
+    /// than relying on deinit timing while a dispatch timer still references
+    /// the watchdog's queue.
+    func stop() {
+        queue.sync {
+            timer?.cancel()
+            timer = nil
+            pendingSince = nil
+        }
+    }
+
     private func tick() {
         if let since = pendingSince {
             let waited = Date().timeIntervalSince(since)
