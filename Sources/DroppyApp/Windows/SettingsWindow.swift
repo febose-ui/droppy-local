@@ -14,32 +14,14 @@ final class SettingsWindow: NSWindow {
 /// The app's one ordinary window. The island stays the main surface.
 @MainActor
 final class SettingsWindowController {
-    typealias MainWork = @MainActor () -> Void
-    typealias MainScheduler = @MainActor (@escaping MainWork) -> Void
-
     let model = SettingsModel()
     private let store: DroppyStore
     private let onReplayIntro: () -> Void
-    private let enqueueOnMain: MainScheduler
     private var window: SettingsWindow?
-    private var closeObserver: NSObjectProtocol?
-
-    private func releaseWindow(_ closingWindow: SettingsWindow) {
-        guard window === closingWindow else { return }
-        if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
-        closeObserver = nil
-        window = nil
-        enqueueOnMain { [closingWindow] in
-            closingWindow.contentViewController = nil
-        }
-    }
-
     init(store: DroppyStore,
-         onReplayIntro: @escaping () -> Void = {},
-         enqueueOnMain: @escaping MainScheduler = { work in Task { @MainActor in work() } }) {
+         onReplayIntro: @escaping () -> Void = {}) {
         self.store = store
         self.onReplayIntro = onReplayIntro
-        self.enqueueOnMain = enqueueOnMain
     }
 
     private static var version: String {
@@ -76,14 +58,6 @@ final class SettingsWindowController {
         window.center()
         window.setFrameAutosaveName("DroppySettingsWindow")
         self.window = window
-        // Closed Settings let go of their window and every pane in it; the
-        // next open builds them again. The model (route, search) is kept.
-        closeObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification, object: window, queue: nil
-        ) { [weak self, weak window] _ in
-            guard let window else { return }
-            onMain { self?.releaseWindow(window) }
-        }
         return window
     }
 
