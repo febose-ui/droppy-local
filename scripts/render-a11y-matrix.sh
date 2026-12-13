@@ -7,7 +7,16 @@
 # sees them. Usage: scripts/render-a11y-matrix.sh [output-root]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ "${1:-}" == "--compare" ]]; then
+    if [[ $# -lt 3 ]]; then
+        echo "usage: $0 --compare <previous-folder> <current-folder> [--allow-changes]" >&2
+        exit 2
+    fi
+    exec scripts/compare-a11y-matrix.py --compare "$2" "$3" "${@:4}"
+fi
 ROOT="${1:-build/a11y-matrix}"
+export TZ=UTC
+export LC_ALL=en_US_POSIX
 swift build
 # Pin one build for the entire sweep, even if a test rebuilds the executable.
 mkdir -p "$ROOT"
@@ -48,4 +57,5 @@ run_variant xlarge-type DROPPY_SNAPSHOT_XLARGE_TYPE=1
 run_variant light DROPPY_SNAPSHOT_COLOR_SCHEME=light
 run_variant xlarge-light DROPPY_SNAPSHOT_COLOR_SCHEME=light DROPPY_SNAPSHOT_XLARGE_TYPE=1
 run_variant no-notch DROPPY_SNAPSHOT_NO_NOTCH=1
+scripts/compare-a11y-matrix.py --write "$ROOT"
 echo "matrix in $ROOT"

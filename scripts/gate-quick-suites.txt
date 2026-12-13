@@ -1,0 +1,5 @@
+# One suite or XCTest filter per line for scripts/gate.sh --quick.
+PerfBudgetTests
+ClipboardScaleBenchmarkTests
+LauncherTests.testFiveThousandIndexKeystrokeMediansStayUnderOneFrame
+LocalizationTests.testCatalogHasEnglishSourceAndCurrentVersion
