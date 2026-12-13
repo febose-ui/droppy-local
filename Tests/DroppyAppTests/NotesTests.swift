@@ -694,16 +694,22 @@ extension NotesTests {
                 checklist: [ChecklistItem(text: "Print the worksheet"), ChecklistItem(text: "Pack the clipboard")]
             )
         }
+        let index = NoteSearchIndex()
         var matches = 0
         let passes = 20
+        var firstCandidates = 0
         let elapsed = PerfBudget.measureThreadCPUMs {
-            for _ in 0..<passes {
-                matches += notes.filter { NoteText.matches($0, query: "geo fieldwork") }.count
+            for pass in 0..<passes {
+                matches += index.filter(notes, query: "geo fieldwork").count
+                if pass == 0 { firstCandidates = index.lastCandidateCount }
             }
         }
-        print(String(format: "NOTES_SEARCH_BENCH notes=%d passes=%d elapsed_cpu_ms=%.2f per_pass_cpu_ms=%.2f matches=%d",
-                     500, passes, elapsed, elapsed / Double(passes), matches))
-        XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(elapsed / Double(passes), PerfBudget.loadScaledMilliseconds(6), "one keystroke over 500 notes must stay well inside two frames")
+        print(String(format: "NOTES_SEARCH_BENCH notes=%d passes=%d elapsed_cpu_ms=%.2f per_pass_cpu_ms=%.2f matches=%d candidates=%d",
+                     500, passes, elapsed, elapsed / Double(passes), matches, firstCandidates))
+        XCTAssertEqual(matches, passes * 500)
+        XCTAssertEqual(firstCandidates, 500,
+                       "one cold keystroke scans the 500-note archive exactly once through the production index")
+        XCTAssertEqual(index.lastCandidateCount, 500,
+                       "the fixture matches every note, so repeated reads remain linear but reuse folded documents")
     }
 }

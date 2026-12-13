@@ -80,7 +80,7 @@ struct DropRecipeRecentSearchView: View {
             return searchSnapshot.search(query: query, filter: filter)
         }
         return DropRecipeRecentSearchResults(
-            groups: [], totalMatchCount: 0, shownMatchCount: 0,
+            scannedRowCount: 0, groups: [], totalMatchCount: 0, shownMatchCount: 0,
             hasLegacyOmissionsInMatches: false,
             hasLegacyOmissionsInSnapshot: scopedBatches.contains(where: DropRecipeRecentSearch.hasLegacyOmissions)
         )

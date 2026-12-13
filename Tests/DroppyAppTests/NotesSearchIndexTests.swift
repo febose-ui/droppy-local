@@ -47,11 +47,13 @@ final class NotesSearchIndexTests: XCTestCase {
         _ = index.filter(notes, query: "zephyr")  // warm the document cache outside the measurement
         let keystrokes = ["z", "ze", "zephyr", "zephyr fieldwork", "zephyr fieldwork chapter", "zephyr fieldwork chapter 7"]
         var cpuTimes: [Double] = []
+        var candidateCounts: [Int] = []
         var finalCount = 0
         for query in keystrokes {
             let timer = LayoutTimer()
             finalCount = index.filter(notes, query: query).count
             cpuTimes.append(timer.elapsed().cpu)
+            candidateCounts.append(index.lastCandidateCount)
         }
         let total = cpuTimes.reduce(0, +)
         let average = total / Double(keystrokes.count)
@@ -59,10 +61,15 @@ final class NotesSearchIndexTests: XCTestCase {
         print(String(format: "NOTES_SEARCH_2000_AFTER keystrokes=%@ total_cpu_ms=%.2f avg_cpu_ms=%.2f max_cpu_ms=%.2f matches=%d",
                      cpuTimes.map { String(format: "%.2f", $0) }.joined(separator: ","), total, average, maximum, finalCount))
         XCTAssertEqual(finalCount, notes.filter { NoteText.matches($0, query: keystrokes.last!) }.count)
-        XCTAssertLessThan(average, PerfBudget.loadScaledMilliseconds(6.5),
-                          "typed keystrokes over 2,000 notes must reuse prior folded work")
-        XCTAssertLessThan(maximum, PerfBudget.loadScaledMilliseconds(16),
-                          "even the first broad pass must stay within one frame")
+        XCTAssertEqual(candidateCounts.first, 2_000,
+                       "the first keystroke must scan the full warmed archive once")
+        for (before, after) in zip(candidateCounts, candidateCounts.dropFirst()) {
+            XCTAssertLessThanOrEqual(after, before,
+                                     "forward typing must never re-scan a note already excluded by a shorter query")
+        }
+        XCTAssertLessThanOrEqual(candidateCounts.last ?? 2_000, 400,
+                                 "typed queries should inspect only the surviving narrowed subset, never the full archive")
+        print("NOTES_SEARCH_2000_CANDIDATES \(candidateCounts)")
     }
 
     func testIslandNotesUsesTheCachedIndex() throws {

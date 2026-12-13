@@ -47,15 +47,16 @@ final class ClipAvailabilityScaleTests: XCTestCase {
         XCTAssertEqual(warmStore.cachedCount, 64, "a reconcile with unchanged history must not evict live entries")
 
         print(String(format: "CLIP_RECONCILE_5000_BENCH empty20_cpu_ms=%.3f warm20_cpu_ms=%.3f", emptyMs, warmMs))
-        XCTAssertLessThan(emptyMs, PerfBudget.loadScaledMilliseconds(0.005),
-                         "empty reconciliation must not scan and hash thousands of clips")
-        // Leave noise headroom around the linear membership scan. The old
-        // implementation cost roughly 15× even this relaxed budget by
-        // materializing URLs and hashing full keys for every clip, so the
-        // regression signal remains large while ordinary scheduler jitter
-        // cannot fail the guard by fractions of a millisecond.
-        XCTAssertLessThan(warmMs, PerfBudget.loadScaledMilliseconds(2),
-                         "warm reconciliation must scan cheaply without per-item URL/key construction")
+        XCTAssertEqual(emptyStore.lastReconcileInspectedCount, 0,
+                       "empty reconciliation is definitionally a no-op and must not inspect the history")
+        // The bounded warm cache holds the first 64 visible clips. Once those
+        // watched identities have been matched, reconcile exits instead of
+        // walking the remaining 4,936 rows; this operation count cannot flake
+        // under host contention the way a fractional-millisecond CPU guard can.
+        XCTAssertEqual(warmStore.lastReconcileInspectedCount, 64,
+                       "warm reconciliation must stop after the bounded watched rows, not scan all 5,000 clips")
+        XCTAssertEqual(warmStore.cachedCount, 64,
+                       "operation-count reconciliation must still preserve every live cache entry")
     }
 
     private static let instantProbe = ClipFileProbe(

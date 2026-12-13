@@ -18,6 +18,10 @@ final class NoteSearchIndex {
     private var lastFoldedQuery = ""
     private var lastMatchIDs: Set<UUID> = []
     private var hasQueryBase = false
+    /// Test-visible complexity signal: rows actually checked by the latest
+    /// query after prefix narrowing. Time remains diagnostic; this is the
+    /// flake-proof proof that folded work and candidates are reused.
+    private(set) var lastCandidateCount = 0
 
     func filter(_ notes: [IslandNote], query: String) -> [IslandNote] {
         let foldedQuery = query.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -25,6 +29,7 @@ final class NoteSearchIndex {
         guard !words.isEmpty else {
             lastFoldedQuery = ""
             lastMatchIDs = Set(notes.map(\.id))
+            lastCandidateCount = 0
             hasQueryBase = true
             return notes
         }
@@ -38,6 +43,7 @@ final class NoteSearchIndex {
         }
         let canNarrow = hasQueryBase && !hasUnknownID && foldedQuery.hasPrefix(lastFoldedQuery)
         let candidates = canNarrow ? notes.filter { lastMatchIDs.contains($0.id) } : notes
+        lastCandidateCount = candidates.count
 
         var matches: [IslandNote] = []
         matches.reserveCapacity(candidates.count)

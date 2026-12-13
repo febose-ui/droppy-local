@@ -107,8 +107,10 @@ extension DropRecipeRecentSearchTests {
         XCTAssertEqual(narrow.totalMatchCount, 1)
         XCTAssertEqual(broad.totalMatchCount, 7600)
         XCTAssertEqual(broad.shownMatchCount, DropRecipeRecentSearch.maximumDisplayedMatches)
-        XCTAssertLessThan(narrowMs, PerfBudget.loadScaledMilliseconds(5))
-        XCTAssertLessThan(broadMs, PerfBudget.loadScaledMilliseconds(4))
+        XCTAssertEqual(narrow.scannedRowCount, 7_600,
+                       "the exact narrow count scans the immutable row projection once, with no filesystem work")
+        XCTAssertEqual(broad.scannedRowCount, 7_600,
+                       "the exact broad count scans the immutable row projection once, with no filesystem work")
         print(String(format: "DROP_RECIPES_SEARCH_SCALE reports=7600 index_ms=%.2f narrow_ms=%.2f broad_ms=%.2f shown=%d omitted=%d io=0",
                      buildMs, narrowMs, broadMs, broad.shownMatchCount, broad.omittedMatchCount))
     }

@@ -139,6 +139,10 @@ final class ClipAvailabilityStore: ObservableObject {
 
     var cachedCount: Int { entries.count }
     var inFlightCount: Int { inFlight.count }
+    /// Test-visible complexity signal: how many history rows the latest
+    /// reconcile inspected before its early exit. It must stay proportional
+    /// to the bounded watched set, not to a multi-thousand history.
+    private(set) var lastReconcileInspectedCount = 0
 
     /// Schedules a passive off-main-actor check for `item` if needed and waits
     /// for it to finish (or cancels it if the caller's SwiftUI `.task` cancels
@@ -189,7 +193,10 @@ final class ClipAvailabilityStore: ObservableObject {
         // First presentation has nothing to prune. Building a full key set
         // here used to allocate file URLs and hash long paths for every clip
         // in a multi-thousand history even though the result could not change.
-        guard !inFlight.isEmpty || !entries.isEmpty else { return }
+        guard !inFlight.isEmpty || !entries.isEmpty else {
+            lastReconcileInspectedCount = 0
+            return
+        }
 
         // Entries are bounded (visible cards/rows), while the history may be
         // thousands of clips. Scan once for just the watched UUIDs, then build
@@ -198,12 +205,16 @@ final class ClipAvailabilityStore: ObservableObject {
         let watchedIDs = Set(entries.keys.map(\.id) + inFlight.keys.map(\.id))
         var activeKeys: [UUID: ClipAvailabilityKey] = [:]
         activeKeys.reserveCapacity(watchedIDs.count)
-        for item in items where watchedIDs.contains(item.id) && item.hasFileReference {
+        var inspected = 0
+        for item in items {
+            inspected += 1
+            guard watchedIDs.contains(item.id), item.hasFileReference else { continue }
             activeKeys[item.id] = ClipAvailabilityKey(item)
             // Visible rows are normally at the front. Once all watched
             // identities are accounted for the rest cannot affect eviction.
             if activeKeys.count == watchedIDs.count { break }
         }
+        lastReconcileInspectedCount = inspected
         func isActive(_ key: ClipAvailabilityKey) -> Bool {
             activeKeys[key.id] == key
         }

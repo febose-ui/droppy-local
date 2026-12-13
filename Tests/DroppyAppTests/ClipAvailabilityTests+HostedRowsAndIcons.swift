@@ -208,9 +208,9 @@ extension ClipAvailabilityTests {
         ))
 
         XCTAssertEqual(gated.counts().mainThread, 0, "hosted render/scroll/search never run identity reads on main thread")
-        XCTAssertLessThan(renderCPU, 250, "hosted card render stays fast with type-based icons")
-        XCTAssertLessThan(scrollCPU, 250, "hosted card scroll stays fast with type-based icons")
-        XCTAssertLessThan(searchCPU, 250, "hosted card search stays fast with type-based icons")
+        XCTAssertLessThan(renderCPU, PerfBudget.loadScaledMilliseconds(250), "hosted card render stays fast with type-based icons")
+        XCTAssertLessThan(scrollCPU, PerfBudget.loadScaledMilliseconds(250), "hosted card scroll stays fast with type-based icons")
+        XCTAssertLessThan(searchCPU, PerfBudget.loadScaledMilliseconds(250), "hosted card search stays fast with type-based icons")
 
         // Card layout and labels remain intact.
         XCTAssertGreaterThan(hosting.bounds.width, 0)

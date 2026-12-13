@@ -116,14 +116,16 @@ final class LauncherTests: XCTestCase {
         let footprintBefore = launcherFootprintMiB()
         let keystrokes = ["s", "se", "sea", "searc", "search", "zzzzzz"]
         var medians: [String: Double] = [:]
+        var metricsByQuery: [String: LauncherRanking.Metrics] = [:]
         for query in keystrokes {
             var samples: [Double] = []
             samples.reserveCapacity(15)
             for _ in 0..<15 {
                 let start = launcherCPUMilliseconds()
-                let ranked = LauncherRanking.ranked(indexed, query: query, cap: LauncherLimits.rankingPool)
+                let result = LauncherRanking.rankedWithMetrics(indexed, query: query, cap: LauncherLimits.rankingPool)
                 samples.append(launcherCPUMilliseconds() - start)
-                XCTAssertLessThanOrEqual(ranked.count, LauncherLimits.rankingPool)
+                XCTAssertLessThanOrEqual(result.items.count, LauncherLimits.rankingPool)
+                metricsByQuery[query] = result.metrics
             }
             samples.sort()
             medians[query] = samples[samples.count / 2]
@@ -132,9 +134,16 @@ final class LauncherTests: XCTestCase {
             print("Pulse 5000-query \(query) median CPU: \(String(format: "%.3f", medians[query] ?? -1)) ms")
         }
         print("Pulse 5000-query retained footprint delta: \(String(format: "%.3f", launcherFootprintMiB() - footprintBefore)) MiB")
-        let budgets: [String: Double] = ["s": 5, "se": 5, "sea": 5, "searc": 4, "search": 4, "zzzzzz": 2]
-        for (query, median) in medians {
-            XCTAssertLessThan(median, PerfBudget.loadScaledMilliseconds(budgets[query] ?? 4), "\(query) filtering regressed beyond its CPU budget")
+        for query in keystrokes {
+            guard let metrics = metricsByQuery[query] else {
+                XCTFail("missing ranking metrics for \(query)")
+                continue
+            }
+            XCTAssertEqual(metrics.scoredCandidates, 5_000,
+                           "each keystroke must score the indexed 5,000-candidate projection exactly once")
+            XCTAssertLessThanOrEqual(metrics.heapAppends + metrics.heapReplacements,
+                                     max(LauncherLimits.rankingPool, metrics.positiveScores),
+                       "top-k selection must do no more heap insertions than positive candidates")
         }
     }
 

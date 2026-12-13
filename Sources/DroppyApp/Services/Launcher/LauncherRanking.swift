@@ -3,6 +3,15 @@ import Foundation
 /// Deterministic, side-effect-free scoring. Nothing here touches the desktop,
 /// so it can be measured and asserted in a test with a fixed fixture list.
 enum LauncherRanking {
+    /// Operation counts for the pure ranking pass. Tests use these as a
+    /// contention-proof complexity guard; wall or CPU time remains diagnostic.
+    struct Metrics: Equatable, Sendable {
+        var scoredCandidates = 0
+        var positiveScores = 0
+        var heapAppends = 0
+        var heapReplacements = 0
+    }
+
     /// Case- and diacritic-insensitive comparison key.
     static func normalize(_ text: String) -> String {
         let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -158,24 +167,38 @@ enum LauncherRanking {
         query: String,
         cap: Int = LauncherLimits.maxResults
     ) -> [LauncherItem] {
+        rankedWithMetrics(candidates, query: query, cap: cap).items
+    }
+
+    static func rankedWithMetrics(
+        _ candidates: [LauncherCandidate],
+        query: String,
+        cap: Int = LauncherLimits.maxResults
+    ) -> (items: [LauncherItem], metrics: Metrics) {
         let limit = max(0, min(cap, LauncherLimits.rankingPool))
-        guard limit > 0 else { return [] }
+        guard limit > 0 else { return ([], Metrics()) }
         let folded = NormalizedQuery(query)
+        var metrics = Metrics()
         var best: [ScoredCandidate] = []
         best.reserveCapacity(limit)
         for (index, candidate) in candidates.enumerated() {
+            metrics.scoredCandidates += 1
             let value = score(query: folded, candidate: candidate)
             guard value > 0 else { continue }
+            metrics.positiveScores += 1
             let entry = ScoredCandidate(index: index, score: value)
             if best.count < limit {
+                metrics.heapAppends += 1
                 pushWorstFirst(entry, into: &best, in: candidates)
             } else if precedes(entry, best[0], in: candidates) {
+                metrics.heapReplacements += 1
                 replaceWorst(in: &best, with: entry, in: candidates)
             }
         }
-        return best.sorted(by: { precedes($0, $1, in: candidates) }).map {
+        let items = best.sorted(by: { precedes($0, $1, in: candidates) }).map {
             LauncherItem(candidates[$0.index], score: $0.score)
         }
+        return (items, metrics)
     }
 
     private static func hasWordPrefix(_ prefix: String, in text: String) -> Bool {

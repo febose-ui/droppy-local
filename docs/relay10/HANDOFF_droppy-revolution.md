@@ -30,7 +30,7 @@ The relay chain already established the foundations this revolution must preserv
 | Phase | Status | Acceptance/evidence |
 |---|---|---|
 | R0 truth, handoff and baseline | done+verified | `docs/relay10/baseline.md`; full gate, probes, strict diagnostics and static inventory recorded |
-| R1 test/tooling foundation | todo | pending |
+| R1 test/tooling foundation | in progress | three-run flake baseline recorded; contention-proof guard conversion started |
 | R2 strict concurrency to zero | todo | pending |
 | R3 trustworthy hosted AX harness | todo | pending |
 | R4 Swift 6 forecast | todo | pending |
@@ -52,7 +52,8 @@ The relay chain already established the foundations this revolution must preserv
 | RD-R0-2 reproducible inventory tooling | strict/static counts only in prose in prior relays | `scripts/strict-diagnostics.py` and `scripts/code-inventory.py` added with fixture self-tests wired into `check-scripts` | 98f39181 | `/tmp/relay10-droppy-r0/check-scripts-after-inventory.log` — `check-scripts: PASS` |
 | RD-R0-3 open-latency runner | open probe required manual process orchestration | `scripts/probe-open-latency-run.sh` added, isolated and fail-closed like the page-switch runner | 640479be | `bash -n scripts/probe-open-latency-run.sh`; docs index updated |
 | RD-R0-4 full-gate summary defect | baseline gate detail reported `Executed 2 tests` and `skips=0` because it chose the last small-suite line | `scripts/parse-test-summary.py` chooses the maximum whole-suite row; baseline log now parses as 1,507 tests / 11 skips / 1 failure / 256.457 s | acf55a7d | fixture self-test plus `scripts/parse-test-summary.py build/gate-logs/latest/test-full.log` |
-| RD-R0-5 truthful baseline | scattered relay9 numbers, no current-tree consolidated baseline | consolidated gate/startup/open/page/cycles/idle/scale/static/strict baseline with commands, load and artifact paths | pending commit | `docs/relay10/baseline.md`; artifacts under `docs/measurements/`; logs `/tmp/relay10-droppy-r0/` |
+| RD-R0-5 truthful baseline | scattered relay9 numbers, no current-tree consolidated baseline | consolidated gate/startup/open/page/cycles/idle/scale/static/strict baseline with commands, load and artifact paths | 3b7c728f | `docs/relay10/baseline.md`; artifacts under `docs/measurements/`; logs `/tmp/relay10-droppy-r0/` |
+| RD-R1-1 flake hunt and contention-proof guards | baseline runs: 594.175 s/6 failures, 287.071 s/0 failures, 381.513 s/5 failures; failures were load-sensitive CPU probes | Launcher, Notes, Drop Recipe search, Clipboard search/frame and Clip availability guards now use operation-count/complexity assertions or load-aware CPU budgets; focused 7/7 green in 1.364 s; assertion sites 8,298→8,305 | pending commit | logs `/tmp/relay10-droppy-r1/run{1,2,3}.log`, `/tmp/relay10-droppy-r1/opcount-focused.log` |
 
 ## Notes for the owner
 

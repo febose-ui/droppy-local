@@ -86,10 +86,10 @@ extension ClipAvailabilityTests {
 
         // Synchronous path at 50ms/read blocked >9000ms for render alone;
         // off-main-actor render and scroll stay a small fraction of a single batch.
-        XCTAssertLessThan(renderCPU, 400, "card render should not block on slow 50ms filesystem reads")
-        XCTAssertLessThan(scrollCPU, 400, "card scroll should not block on slow 50ms filesystem reads")
-        XCTAssertLessThan(rerenderCPU, 400, "card re-render should not block on slow 50ms filesystem reads")
-        XCTAssertLessThan(listCPU, 400, "list render+scroll should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(renderCPU, PerfBudget.loadScaledMilliseconds(400), "card render should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(scrollCPU, PerfBudget.loadScaledMilliseconds(400), "card scroll should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(rerenderCPU, PerfBudget.loadScaledMilliseconds(400), "card re-render should not block on slow 50ms filesystem reads")
+        XCTAssertLessThan(listCPU, PerfBudget.loadScaledMilliseconds(400), "list render+scroll should not block on slow 50ms filesystem reads")
 
         // Let every file clip complete off-main-actor via the store, then verify
         // zero duplicate scans on subsequent schedule attempts.

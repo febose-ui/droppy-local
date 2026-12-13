@@ -63,6 +63,9 @@ struct DropRecipeRecentSearchGroup: Identifiable, Equatable, Sendable {
 }
 
 struct DropRecipeRecentSearchResults: Equatable, Sendable {
+    /// Rows inspected to produce the exact count. Tests use this as the
+    /// contention-proof complexity guard for large archives.
+    let scannedRowCount: Int
     let groups: [DropRecipeRecentSearchGroup]
     let totalMatchCount: Int
     let shownMatchCount: Int
@@ -120,7 +123,7 @@ struct DropRecipeRecentSearchSnapshot: Sendable {
     ) -> DropRecipeRecentSearchResults {
         let needle = DropRecipeRecentSearch.normalize(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !needle.isEmpty else {
-            return DropRecipeRecentSearchResults(groups: [], totalMatchCount: 0, shownMatchCount: 0,
+            return DropRecipeRecentSearchResults(scannedRowCount: 0, groups: [], totalMatchCount: 0, shownMatchCount: 0,
                 hasLegacyOmissionsInMatches: false,
                 hasLegacyOmissionsInSnapshot: hasLegacyOmissionsInSnapshot)
         }
@@ -155,6 +158,7 @@ struct DropRecipeRecentSearchSnapshot: Sendable {
             } ?? (name.range(of: needle, options: .literal) != nil)
         }
 
+        var scanned = 0
         var total = 0
         var shown = 0
         var totalByBatch: [UUID: Int] = [:]
@@ -164,6 +168,7 @@ struct DropRecipeRecentSearchSnapshot: Sendable {
         for group in rowGroups {
             var batchMatchCount = 0
             for row in group.rows where row.outcome.matches(filter) {
+                scanned += 1
                 let matched: Bool
                 var matchedOutput = false
                 if needle != nil {
@@ -198,7 +203,7 @@ struct DropRecipeRecentSearchSnapshot: Sendable {
             return DropRecipeRecentSearchGroup(batch: group.batch, matches: matches,
                                                totalMatchCount: totalByBatch[id] ?? matches.count)
         }
-        return DropRecipeRecentSearchResults(groups: groups, totalMatchCount: total, shownMatchCount: shown,
+        return DropRecipeRecentSearchResults(scannedRowCount: scanned, groups: groups, totalMatchCount: total, shownMatchCount: shown,
             hasLegacyOmissionsInMatches: groups.contains { DropRecipeRecentSearch.hasLegacyOmissions($0.batch) },
             hasLegacyOmissionsInSnapshot: hasLegacyOmissionsInSnapshot)
     }
