@@ -27,6 +27,13 @@ final class DropletHotKeyCenter {
         let release: () -> Void
     }
 
+    /// Carbon accepts 7-bit key codes and non-negative modifier masks. This
+    /// validation stays pure so invalid caller input is testable without
+    /// registering a real global hot key.
+    nonisolated static func isValidCombination(keyCode: Int, modifiers: Int) -> Bool {
+        (0...127).contains(keyCode) && modifiers >= 0
+    }
+
     /// Registers a chord; returns its token, or nil when macOS refuses it
     /// (usually because another app already owns the chord).
     @discardableResult
@@ -36,7 +43,8 @@ final class DropletHotKeyCenter {
         onPress: @escaping () -> Void,
         onRelease: @escaping () -> Void = {}
     ) -> UInt32? {
-        guard (0...127).contains(keyCode), let code = UInt32(exactly: keyCode),
+        guard Self.isValidCombination(keyCode: keyCode, modifiers: modifiers),
+              let code = UInt32(exactly: keyCode),
               let flags = UInt32(exactly: modifiers) else { return nil }
         installHandlerIfNeeded()
         let id = nextID

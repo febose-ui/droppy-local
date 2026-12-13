@@ -12,10 +12,20 @@ final class MCPApprovalController {
     private var completion: ((Bool) -> Void)?
     private var pending: String?
 
-    func ask(_ description: String, completion: @escaping (Bool) -> Void) {
+    /// Test-visible ownership state: the text waiting for the owner's answer.
+    var pendingDescription: String? { pending }
+
+    /// Replaces any older pending request (denying it) and stores the new
+    /// completion. Kept separate from panel presentation so the ownership
+    /// rules are testable without ordering a window onto the real screen.
+    func prepare(_ description: String, completion: @escaping (Bool) -> Void) {
         finish(false)
         self.completion = completion
         self.pending = description
+    }
+
+    func ask(_ description: String, completion: @escaping (Bool) -> Void) {
+        prepare(description, completion: completion)
         panel.styleMask = [.borderless, .nonactivatingPanel]
         panel.isFloatingPanel = true
         panel.level = .floating
