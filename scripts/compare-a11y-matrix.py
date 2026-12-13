@@ -12,9 +12,18 @@ import sys
 import tempfile
 
 
+MATRIX_VARIANTS = {
+    'baseline', 'reduce-transparency', 'increase-contrast', 'xlarge-type',
+    'light', 'xlarge-light', 'no-notch',
+}
+
+
 def scan_matrix(root: Path) -> dict:
     entries = []
-    for variant_dir in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith('.')):
+    # Fixture support folders (for example `snapshot-support`) live beside the
+    # variants so renders can reference real images. They are inputs, not
+    # scenes, and must not inflate the 7 × 119 matrix.
+    for variant_dir in sorted(p for p in root.iterdir() if p.is_dir() and p.name in MATRIX_VARIANTS):
         for png in sorted(variant_dir.glob('*.png')):
             data = png.read_bytes()
             entries.append({
@@ -98,7 +107,10 @@ def self_test() -> int:
         (new / 'baseline' / 'same.png').write_bytes(b'same')
         (new / 'baseline' / 'changed.png').write_bytes(b'after')
         (new / 'baseline' / 'added.png').write_bytes(b'added')
+        (new / 'snapshot-support').mkdir()
+        (new / 'snapshot-support' / 'fixture.png').write_bytes(b'fixture')
         write_manifest(old); write_manifest(new)
+        assert len(load_manifest(new)['entries']) == 3
         if compare(old, new, allow_changes=False) == 0:
             print('self-test failed: differences did not exit non-zero')
             return 1

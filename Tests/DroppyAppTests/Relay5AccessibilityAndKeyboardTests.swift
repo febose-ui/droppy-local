@@ -501,11 +501,11 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         // not slowed.
         var result = AXAuditResult()
         var foundWindow = false
-        for _ in 0..<100 {
+        for _ in 0..<400 {
             pair.window.orderFrontRegardless()
             pair.hosting.layoutSubtreeIfNeeded()
             pair.window.displayIfNeeded()
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(25))
             var windowsRef: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
                   let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty else { continue }
@@ -588,30 +588,41 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         let pair = obtainHost(view: rootView, size: size)
         pair.window.autorecalculatesKeyViewLoop = true
         pair.hosting.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        pair.window.recalculateKeyViewLoop()
         defer { pair.window.orderOut(nil) }
 
-        var keyViews: [NSView] = []
-        collectKeyViews(in: pair.hosting, into: &keyViews)
-        guard keyViews.count >= 2 else { return nil }
+        func measure() -> String? {
+            pair.window.recalculateKeyViewLoop()
+            var keyViews: [NSView] = []
+            collectKeyViews(in: pair.hosting, into: &keyViews)
+            guard keyViews.count >= 2 else { return nil }
 
-        // Walk the forward key-view chain starting from the first key view and
-        // ensure there are no disconnected cycles before visiting all candidates.
-        let start = keyViews[0]
-        var seen: [ObjectIdentifier] = []
-        var cursor: NSView? = start
-        var steps = 0
-        while let current = cursor, steps < keyViews.count * 3 {
-            let id = ObjectIdentifier(current)
-            if seen.contains(id) { break }
-            seen.append(id)
-            cursor = current.nextValidKeyView
-            steps += 1
+            // Walk the forward key-view chain starting from the first key view and
+            // ensure there are no disconnected cycles before visiting all candidates.
+            let start = keyViews[0]
+            var seen: [ObjectIdentifier] = []
+            var cursor: NSView? = start
+            var steps = 0
+            while let current = cursor, steps < keyViews.count * 3 {
+                let id = ObjectIdentifier(current)
+                if seen.contains(id) { break }
+                seen.append(id)
+                cursor = current.nextValidKeyView
+                steps += 1
+            }
+
+            if steps >= keyViews.count * 3 {
+                return "[\(name)] key-view loop exceeded iteration bound (\(keyViews.count) key views)"
+            }
+            return nil
         }
 
-        if steps >= keyViews.count * 3 {
-            return "[\(name)] key-view loop exceeded iteration bound (\(keyViews.count) key views)"
+        if let failure = measure() {
+            // A first layout can leave AppKit's key-loop cache one run-loop
+            // turn behind. Retry once after settling; quiet passes pay no
+            // fixed delay, while the audit does not mistake a transient cache
+            // for a broken loop.
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            return measure()
         }
         return nil
     }

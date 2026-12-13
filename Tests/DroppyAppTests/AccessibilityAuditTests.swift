@@ -112,11 +112,11 @@ final class AccessibilityAuditTests: XCTestCase {
             let (window, hosting) = host(view, size: size)
             window.title = "AXAudit-\(name)"
             window.setAccessibilityIdentifier(window.title)
-            for poll in 0..<60 {
+            for poll in 0..<240 {
                 if poll.isMultiple(of: 10) { window.orderBack(nil) }
                 hosting.layoutSubtreeIfNeeded()
                 window.displayIfNeeded()
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(for: .milliseconds(25))
                 guard poll > 0 else { continue }
                 issues = controlIssues(in: hosting, surface: name)
                 if !issues.contains(where: { $0.contains("materialized") }) {

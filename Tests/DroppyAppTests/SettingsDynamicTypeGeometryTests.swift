@@ -82,11 +82,11 @@ final class SettingsDynamicTypeGeometryTests: XCTestCase {
             let (window, hosting) = host(view, size: size)
             window.title = "AXGeometry-\(name)"
             window.setAccessibilityIdentifier(window.title)
-            for poll in 0..<50 {
+            for poll in 0..<160 {
                 if poll.isMultiple(of: 10) { window.orderBack(nil) }
                 hosting.layoutSubtreeIfNeeded()
                 window.displayIfNeeded()
-                try? await Task.sleep(for: .milliseconds(80))
+                try? await Task.sleep(for: .milliseconds(25))
                 guard poll > 0 else { continue }
                 issues = geometryIssues(in: hosting, surface: name)
                 if !issues.contains(where: { $0.contains("materialized") }) {
