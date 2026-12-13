@@ -60,9 +60,9 @@ WINDOW_PAIRS=[
 
 def cycle_windows(root,events_path,poster,present_delay,dismiss_delay):
     for open_action,close_action in WINDOW_PAIRS:
-        send_action(root,events_path,poster,open_action)
+        rt.send_action(root,events_path,poster,open_action)
         if present_delay: time.sleep(present_delay)
-        send_action(root,events_path,poster,close_action)
+        rt.send_action(root,events_path,poster,close_action)
         if dismiss_delay: time.sleep(dismiss_delay)
 
 def events_at(path): return rt.read_events(path)
