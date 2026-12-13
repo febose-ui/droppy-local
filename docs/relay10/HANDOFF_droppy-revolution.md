@@ -1,0 +1,58 @@
+# Relay 10 handoff — Droppy revolution
+
+- Worktree: `/Users/ops/.t3/worktrees/droppy/relay10-droppy-revoluti-bf4c45c777dd0de6`
+- Branch: `relay10/droppy-revolution-dec13`
+- Base commit: `f2ce3c1a5` (`docs(board): release settings design lane claim`, tip of `relay9/droppy-settings-design-seq-dec12`)
+- Start time: 2026-12-13 09:46 machine local (`+0000`)
+- Host load at start: `6.07 5.86 4.83`; hardware `arm64`; macOS 26.6.1 (25G76)
+- Carry-over: none pending — `/Users/ops/.prompts/20261212/swarm/carry/droppy/` contained no patch or archive outside `applied/` at 2026-12-13 09:45.
+- Newer-chain check: `git for-each-ref` found no relay9/relay10 branch newer than the base with finished commits missing from HEAD; `relay10/droppy-revolution-dec13` and `relay9/droppy-settings-design-seq-dec12` both start at `f2ce3c1a5`, so no merge was needed.
+- Scope rule: local commits only; no push, no PR, no install, no launch of the real app, no input driving, no fast-forward run.
+
+Items are numbered `RD-<phase>-<n>` as evidence is added. Each completed item must record before, after, commit and log/artifact path.
+
+## Previously done (relay1 to relay9)
+
+The relay chain already established the foundations this revolution must preserve rather than redo:
+
+- Relay1–relay5 built the island/state/accessibility/token infrastructure: shared `EmptyState`/`QuietLoadingState`, `DroppyLog`/`SecretRedactor`, Dynamic-Type-aware font tokens, Reduce Motion/Transparency enforcement, page probes, hosted self-pid AX audits, key-view-loop audits and the display-variant matrix.
+- Relay8/relay8c/relay8d performed the major responsibility splits across Transform, Usage, Agents, Notes, Clips, Basket, Settings Usage and probe code; fixed data-loss and move-recovery defects; and brought the suite to three consecutive green full runs (then 1,440 tests, 11 skips, 0 failures).
+- Relay9 services hardened concurrency with lock-owned slots, immutable Sendable providers, cancellable tasks, clipboard-corruption quarantine, off-main recursive share sizing and safer SQLite ownership.
+- Relay9 perf-energy made pointer tracking event-driven, reduced ordinary open-page wakeups from about 24.7/s to 1.2/s, preserved collapsed idle at about 1.1/s, measured startup at 18.96 ms, open commit at 16.205 ms, page switch at 3.657 ms, and documented the deliberate 335.440 ms close boundary.
+- Relay9 transform-launcher fixed hostile-input Transform data-loss paths and made Launcher ranking index-cached/top-k bounded, reducing 5,000-record keystrokes from roughly 49–68 ms to a few milliseconds.
+- Relay9 island-pages added keyboard operation for Music volume, Clips rows/cards and Homework detail rows; fixed large-type clipping in Clips and Agents; indexed Notes search; split several island files; and further optimized Launcher negative/positive queries.
+- Relay9 tests-tooling is present but explicitly incomplete: it added timing/assertion tooling, CPU/load-aware `PerfBudget` guards, matrix comparison tooling, `scripts/gate.sh`, and script self-checks; suite-wide speedup, repeated flake hunt, coverage work, two-pass 833-image determinism and the final sweep remain open.
+- Relay9 settings-design moved Settings onto scalable tokens with a shrinking literal ratchet, enforced system accessibility behavior in Settings, added row-level Settings search and destructive confirmations, measured accessibility5 geometry, and finished green: 1,507 tests, 11 skips, 0 failures; 7×119 matrix rendered; bundle green.
+- The final relay9 integrator fixed awake-timer registration, pointer-deadline rechecks after editing, and locked-screen hosted-AX skipping. Its explicit follow-ups are the unlocked AX rerun, strict-concurrency diagnostics, unfinished tests-tooling/soak work, preserving the close boundary, and preserving the Transform filename reserve.
+
+## Phase status
+
+| Phase | Status | Acceptance/evidence |
+|---|---|---|
+| R0 truth, handoff and baseline | in progress | this file; baseline pending |
+| R1 test/tooling foundation | todo | pending |
+| R2 strict concurrency to zero | todo | pending |
+| R3 trustworthy hosted AX harness | todo | pending |
+| R4 Swift 6 forecast | todo | pending |
+| R5 structured async and crash-proofing | todo | pending |
+| R6 no leaks, bounded everything | todo | pending |
+| R7 soak, corruption fuzz and hostile environments | todo | pending |
+| R8 every flow works | todo | pending |
+| R9 design revolution | todo | pending |
+| R10 accessibility with no exceptions | todo | pending |
+| R11 performance and energy | todo | pending |
+| R12 readable code | todo | pending |
+| R13 final sweep, before/after book and handoff | todo | pending |
+
+## Running evidence log
+
+| Item | Before | After | Commit | Evidence |
+|---|---|---|---|---|
+| RD-R0-1 worktree/chain/carry disposition | dedicated worktree at base; no carry patch; no newer chain merge needed | recorded; board claim added | this commit | `git status`, `git for-each-ref`, carry directory listing |
+
+## Notes for the owner
+
+- The owner fast-forward command will be written here at the end and must not be run by the agent.
+- Cross-area risks and follow-ups will be recorded as they are found.
+
+STATUS: IN PROGRESS
