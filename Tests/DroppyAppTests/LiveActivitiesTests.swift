@@ -290,7 +290,7 @@ final class LiveActivitiesTests: XCTestCase {
                           "func volumeChanged(on device: AudioObjectID)",
                           "func micChanged(on device: AudioObjectID)"] {
             let body = try XCTUnwrap(body(of: signature, in: centerSource), "missing \(signature)")
-            XCTAssertTrue(body.contains("Task.detached"), "\(signature) must read Core Audio off the main actor")
+            XCTAssertTrue(body.contains("StructuredOffMain.immediate"), "\(signature) must move Core Audio IPC through the owned structured off-main hop")
             XCTAssertFalse(body.contains("AudioObjectGetPropertyData"), "\(signature) must not read hardware synchronously on the main actor")
         }
         XCTAssertFalse(musicSource.contains("AudioOutput.currentDeviceName()"),
