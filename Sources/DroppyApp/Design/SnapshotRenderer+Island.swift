@@ -13,7 +13,7 @@ extension SnapshotRenderer {
         scene.renderPill(scene.compactSize, "notch-compact.png")
 
         // Fixed fixtures, so the render never shows what's really running.
-        let agentsNow = Date()
+        let agentsNow = SnapshotRenderer.fixtureNow
         AgentMonitor.shared.seedForPreview([
             AgentSession(id: "a", tool: .t3, project: "droppy", task: "Make the notes page nicer",
                          activity: "Editing NotesView.swift", isWorking: true,

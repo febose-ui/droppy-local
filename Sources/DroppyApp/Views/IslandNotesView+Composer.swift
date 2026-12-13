@@ -41,7 +41,7 @@ extension IslandNotesView {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "calendar").font(.system(size: 9.5, weight: .semibold))
-                        Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime)).font(.system(size: 11, weight: .semibold))
+                        Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow)).font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(DroppyUI.amber)
                     .padding(.horizontal, 7)
@@ -50,9 +50,9 @@ extension IslandNotesView {
                     .fixedSize()
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel(IslandAccessibility.suggestedDue(label: NoteDue.label(due: match.dueAt, hasTime: match.hasTime)))
+                .accessibilityLabel(IslandAccessibility.suggestedDue(label: NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow)))
                 .accessibilityHint(L10n.s("Keeps the phrase as text instead of a due date"))
-                .help(L10n.f("Due %@ from \u{201C}%@\u{201D}. Backspace or click to keep it as text.", NoteDue.label(due: match.dueAt, hasTime: match.hasTime), match.phrase))
+                .help(L10n.f("Due %@ from \u{201C}%@\u{201D}. Backspace or click to keep it as text.", NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow), match.phrase))
                 .transition(.scale.combined(with: .opacity))
             }
 

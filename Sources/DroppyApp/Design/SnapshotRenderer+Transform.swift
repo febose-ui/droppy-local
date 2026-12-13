@@ -11,7 +11,7 @@ extension SnapshotRenderer {
         defer { defaults.removePersistentDomain(forName: domain) }
 
         let recipes = DropRecipeStore(defaults: defaults)
-        let missingFolder = scene.url.appendingPathComponent("missing-drop-recipe-destination", isDirectory: true).path
+        let missingFolder = "/tmp/droppy-snapshot-missing-drop-recipe-destination"
         _ = recipes.create(name: "Web Screenshots", destinationPath: missingFolder)
         let history = DropRecipeHistoryStore(fileURL: scene.url.appendingPathComponent("drop-recipes-history-fixture.json"))
         let session = DropRecipeSession(store: recipes, historyStore: history, revealOutputs: { _ in })

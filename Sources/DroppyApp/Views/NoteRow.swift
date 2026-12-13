@@ -14,6 +14,8 @@ struct NoteRow: View {
     let act: (Action) -> Void
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
+    private var clockNow: Date { snapshotNow ?? Date() }
 
     enum Action {
         case toggleDone, toggleStar, showInIsland, beginEdit, delete
@@ -103,7 +105,7 @@ struct NoteRow: View {
     /// "Done 2h ago" on a finished note.
     private var doneAgo: String? {
         guard note.isCompleted, let done = note.completedAt else { return nil }
-        return L10n.f("Done %@", NoteDue.ago(done))
+        return L10n.f("Done %@", NoteDue.ago(done, now: clockNow))
     }
 
     private var facts: some View {
@@ -141,7 +143,7 @@ struct NoteRow: View {
                     .fixedSize()
             }
             if let handoff, let tool = note.handoff?.tool { handoffChip(handoff, tool: tool) }
-            if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
+            if !note.isCompleted, let label = NoteDue.label(note, now: clockNow) { DueChip(label: label, urgency: NoteDue.urgency(note, now: clockNow)) }
             if !note.checklist.isEmpty {
                 let complete = note.checklistDone == note.checklist.count
                 Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
@@ -215,7 +217,7 @@ struct NoteRow: View {
             if !note.isCompleted {
                 Menu(L10n.s("Due")) {
                     Button(L10n.s("This evening")) { act(.setDue(Self.evening(), hasTime: true)) }
-                    Button(L10n.s("Tomorrow")) { act(.setDue(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())), hasTime: false)) }
+                    Button(L10n.s("Tomorrow")) { act(.setDue(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: clockNow)), hasTime: false)) }
                     Button(L10n.s("Next week")) { act(.setDue(NoteDateParser.parse("next week")?.dueAt, hasTime: false)) }
                     if note.dueAt != nil {
                         Divider()

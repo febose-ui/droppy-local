@@ -20,6 +20,7 @@ struct IslandFilesView: View {
     /// action: Quick Look and Share still hand the live path to their own UI).
     @StateObject var availability: ClipAvailabilityStore
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
 
     static let tint = DroppyUI.activity
     static let actionTargetSize: CGFloat = 28
@@ -95,7 +96,7 @@ struct IslandFilesView: View {
         return missing ? base + ", " + L10n.s("Missing") : base
     }
 
-    var files: [ClipboardItem] { Self.todaysFiles(from: clipboard.items) }
+    var files: [ClipboardItem] { Self.todaysFiles(from: clipboard.items, now: snapshotNow ?? Date()) }
     var selectedFiles: [ClipboardItem] {
         let byID = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
         return selectionOrder.compactMap { byID[$0] }

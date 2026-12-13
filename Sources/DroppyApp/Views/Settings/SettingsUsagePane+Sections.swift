@@ -118,7 +118,7 @@ extension SettingsUsagePane {
             } else {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     Text(L10n.f("Report updated %@ ago · local only",
-                                Self.compactAge(since: report.generatedAt, now: context.date)))
+                                Self.compactAge(since: report.generatedAt, now: snapshotNow ?? context.date)))
                         .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.tertiary)
                 }

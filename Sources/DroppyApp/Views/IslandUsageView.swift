@@ -32,6 +32,7 @@ struct IslandUsageView: View {
     @State var selectedProvider: String? = nil
     @State var report: UsageReport
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.snapshotNow) var snapshotNow
     let previewMode: Bool
 
     @MainActor
@@ -198,7 +199,7 @@ struct IslandUsageView: View {
             return L10n.s("Syncing")
         }
         if let snapshot = cliProxy.snapshot {
-            return Self.freshness(forAge: max(0, Date().timeIntervalSince(snapshot.fetchedAt))).label
+            return Self.freshness(forAge: max(0, (snapshotNow ?? Date()).timeIntervalSince(snapshot.fetchedAt))).label
         }
         return cliProxy.errorMessage ?? L10n.s("Ready to refresh")
     }
@@ -224,6 +225,7 @@ struct IslandUsageView: View {
     /// Keeping this around the control (not the page) leaves the quota and
     /// freshness countdowns untouched.
     struct CooldownClock<Content: View>: View {
+        @Environment(\.snapshotNow) private var snapshotNow
         let retryAfter: Date?
         let content: (Bool, TimeInterval) -> Content
 
@@ -233,11 +235,13 @@ struct IslandUsageView: View {
         }
 
         var body: some View {
-            if let retryAfter, retryAfter > Date() {
+            let initialNow = snapshotNow ?? Date()
+            if let retryAfter, retryAfter > initialNow {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let now = snapshotNow ?? context.date
                     content(
-                        context.date < retryAfter,
-                        max(0, retryAfter.timeIntervalSince(context.date))
+                        now < retryAfter,
+                        max(0, retryAfter.timeIntervalSince(now))
                     )
                 }
             } else {
@@ -302,9 +306,10 @@ struct IslandUsageView: View {
     func freshnessLine(snapshot: CLIProxySnapshot?) -> some View {
         HStack(spacing: 5) {
             if let snapshot {
-                let fresh = Self.freshness(forAge: max(0, Date().timeIntervalSince(snapshot.fetchedAt)))
+                let fresh = Self.freshness(forAge: max(0, (snapshotNow ?? Date()).timeIntervalSince(snapshot.fetchedAt)))
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    let current = Self.freshness(forAge: max(0, context.date.timeIntervalSince(snapshot.fetchedAt)))
+                    let now = snapshotNow ?? context.date
+                    let current = Self.freshness(forAge: max(0, now.timeIntervalSince(snapshot.fetchedAt)))
                     HStack(spacing: 5) {
                         Circle()
                             .fill(current.stale ? DroppyUI.amber : DroppyUI.mint.opacity(0.75))

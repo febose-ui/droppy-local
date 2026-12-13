@@ -41,6 +41,13 @@ final class BrightnessState: ObservableObject {
     func noteLevel(_ level: Float) {
         self.level = level
     }
+
+    /// Snapshot harness only: brightness is host hardware state and otherwise
+    /// changes between two nominally identical matrix passes.
+    func seedForPreview(level: Float?) {
+        self.level = level
+        loadInFlight = false
+    }
 }
 
 /// Reads the main built-in display's brightness (0…1) from the private

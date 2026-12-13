@@ -12,6 +12,7 @@ import SwiftUI
 struct SettingsUsagePane: View {
     @EnvironmentObject var model: SettingsModel
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.snapshotNow) var snapshotNow
     @ObservedObject var cliProxy: CLIProxyStore
     @State var window: UsageWindow
     @State var report: UsageReport
@@ -81,10 +82,10 @@ struct SettingsUsagePane: View {
                 // to the status card alone, so the account rows are not
                 // re-rendered every second; countdowns tick once a minute.
                 TimelineView(.periodic(from: .now, by: cliProxy.isQuotaRefreshCoolingDown ? 1 : 60)) { context in
-                    quotaStatusCard(now: context.date)
+                    quotaStatusCard(now: snapshotNow ?? context.date)
                 }
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    accountsContent(now: context.date)
+                    accountsContent(now: snapshotNow ?? context.date)
                 }
                 connectedFooter(cliProxy.snapshot)
             }

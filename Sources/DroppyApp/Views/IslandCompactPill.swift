@@ -37,6 +37,7 @@ struct IslandCompactPill: View {
     @State private var leftWidth: CGFloat = 0
     @State private var rightWidth: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
 
     /// Padding at the pill's outer ends, and the gap kept clear of the notch.
     static let outerPad: CGFloat = 10
@@ -305,9 +306,10 @@ struct IslandCompactPill: View {
                         .help(L10n.f("%@ · %@", timerPill.phaseLabel, timerPill.text))
                     } else {
                         TimelineView(.periodic(from: .now, by: 60)) { context in
+                            let now = snapshotNow ?? context.date
                             HStack(spacing: 6) {
                                 let dueThisWeek = HomeworkBoard.dueThisWeek(
-                                    store.pendingHomework(store.allHomework(calendar.homework)), now: context.date
+                                    store.pendingHomework(store.allHomework(calendar.homework)), now: now
                                 )
                                 if dueThisWeek > 0 {
                                     HStack(spacing: 2) {
@@ -324,7 +326,7 @@ struct IslandCompactPill: View {
                                     .fixedSize()
                                     .help(L10n.f("%lld homework due this week", dueThisWeek))
                                 }
-                                let schedule = calendar.pillSchedule(now: context.date)
+                                let schedule = calendar.pillSchedule(now: now)
                                 if let event = schedule.entry {
                                     // The countdown never truncates; the title gives way,
                                     // and drops out beside the homework badge.
@@ -522,6 +524,7 @@ struct LessonProgressDot: View {
     /// 0…1 through the current lesson; nil when the entry is still to come.
     let progress: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
 
     var body: some View {
         ZStack {

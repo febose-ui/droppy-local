@@ -92,7 +92,7 @@ extension IslandNotesView {
     /// Upcoming / Anytime. A short list of undated notes keeps its plain "To do".
     @ViewBuilder
     func pendingSections(_ pending: [IslandNote]) -> some View {
-        let groups = NoteDue.groups(pending)
+        let groups = NoteDue.groups(pending, now: clockNow)
         if groups.count > 1 {
             ForEach(groups, id: \.group) { entry in
                 section(Self.title(for: entry.group), entry.notes, tint: Self.tint(for: entry.group))

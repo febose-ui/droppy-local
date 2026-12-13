@@ -7,7 +7,7 @@ extension SnapshotRenderer {
         let island = scene.island
         let screenModel = scene.screenModel
         let url = scene.url
-        let today = Date()
+        let today = SnapshotRenderer.fixtureNow
 
         // Revision for the next test, with StudyEnhanced deck progress seeded so
         // the card renders the same on any machine. Seven filler assignments

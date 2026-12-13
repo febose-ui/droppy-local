@@ -24,7 +24,7 @@ extension IslandUsageView {
         let ordered = Self.orderedWindows(account.windows)
         let worst = ordered.first
         let rest = Array(ordered.dropFirst())
-        let labelNow = Date()
+        let labelNow = snapshotNow ?? Date()
         let needsClock = account.windows.contains { $0.resetAt != nil || $0.remainingSeconds != nil }
 
         if needsClock {
@@ -34,7 +34,7 @@ extension IslandUsageView {
                     rest: rest,
                     account: account,
                     referenceDate: referenceDate,
-                    now: context.date,
+                    now: snapshotNow ?? context.date,
                     labelNow: labelNow
                 )
             }

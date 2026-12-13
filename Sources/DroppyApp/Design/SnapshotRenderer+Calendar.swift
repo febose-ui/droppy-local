@@ -9,7 +9,7 @@ extension SnapshotRenderer {
         let url = scene.url
 
         let previewCalendar = CalendarService()
-        let today = Date()
+        let today = SnapshotRenderer.fixtureNow
         let samples: [(String, Int, Int, String, String)] = [
             ("Computer Science", 8, 30, "Z2.09 · Miss Gjorgjev", "#0A84FF"),
             ("Global Perspectives", 10, 0, "Z2.08 · Miss Lourenço", "#FF9F0A"),

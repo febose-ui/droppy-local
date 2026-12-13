@@ -30,6 +30,8 @@ struct IslandNotesView: View {
     /// The Done list shows its latest few until asked for the rest.
     @State var doneExpanded = false
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.snapshotNow) var snapshotNow
+    var clockNow: Date { snapshotNow ?? Date() }
     static let searchThreshold = 8
     var showsSearch: Bool { store.notes.count >= Self.searchThreshold || searchShown || tagFilter != nil || !query.isEmpty }
     static let noteDragType = UTType(exportedAs: "local.febose.droppy.note")
@@ -102,7 +104,7 @@ struct IslandNotesView: View {
     }
 
     var draftMatch: NoteDateParser.Match? {
-        guard !trimmedDraft.isEmpty, let match = NoteDateParser.parse(trimmedDraft),
+        guard !trimmedDraft.isEmpty, let match = NoteDateParser.parse(trimmedDraft, now: clockNow),
               match.phrase != dismissedPhrase, !match.title.isEmpty else { return nil }
         return match
     }
@@ -120,7 +122,7 @@ struct IslandNotesView: View {
             subtitle: "",
             card: { notesCard }
         )
-        .tag(NoteDue.headerTag(store.notes),
+        .tag(NoteDue.headerTag(store.notes, now: clockNow),
              tint: pendingCount == 0 ? DroppyUI.success : DroppyUI.amber)
         .onChange(of: editing) { _, new in
             island.isEditingText = Self.keepsIslandOpen(field: new, noteExpanded: expandedID != nil)

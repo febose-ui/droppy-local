@@ -50,7 +50,7 @@ extension IslandNotesView {
     /// The live state of the session a note was handed to.
     func handoffStatus(_ note: IslandNote) -> NoteHandoffs.Status? {
         guard let handoff = note.handoff, !note.isCompleted else { return nil }
-        return NoteHandoffs.status(handoff, session: NoteHandoffs.session(for: handoff, in: agents.sessions), now: Date())
+        return NoteHandoffs.status(handoff, session: NoteHandoffs.session(for: handoff, in: agents.sessions), now: clockNow)
     }
 
     /// Folders of earlier hand-offs, then where agents have worked lately, newest first.
@@ -83,7 +83,7 @@ extension IslandNotesView {
 
     /// Remembers when a handed-off agent finished, so the note still says so once its session is gone.
     func recordFinishedHandoffs(_ sessions: [AgentSession]) {
-        let now = Date()
+        let now = clockNow
         for note in store.notes where !note.isCompleted {
             guard let handoff = note.handoff, handoff.finishedAt == nil,
                   NoteHandoffs.status(handoff, session: NoteHandoffs.session(for: handoff, in: sessions), now: now) == .finished else { continue }

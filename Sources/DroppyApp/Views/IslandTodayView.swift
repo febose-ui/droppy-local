@@ -92,21 +92,24 @@ struct IslandTodayView: View {
     /// Which way the last step went, so the day slides in from that side.
     @State private var forward = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
 
     /// `initialDay` lets snapshots open on another day; the island always starts on today.
     private let previewNow: Date?
+    private let initialDay: Date?
 
     init(store: DroppyStore, calendar: CalendarService, open: @escaping (NotchHUDView.Tab) -> Void, initialDay: Date? = nil, previewNow: Date? = nil) {
         self.store = store
         self.calendar = calendar
         self.open = open
         self.previewNow = previewNow
+        self.initialDay = initialDay
         _selected = State(initialValue: initialDay ?? previewNow ?? Date())
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            let now = previewNow ?? context.date
+            let now = snapshotNow ?? previewNow ?? context.date
             let isToday = Calendar.current.isDate(selected, inSameDayAs: now)
             let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
@@ -155,6 +158,9 @@ struct IslandTodayView: View {
         }
         .task(id: CalendarService.islandWeekStart(containing: selected)) {
             await calendar.refresh(weekContaining: selected)
+        }
+        .onAppear {
+            if initialDay == nil, let snapshotNow { selected = snapshotNow }
         }
         .onChange(of: calendar.accessGranted) { _, granted in
             guard granted else { return }

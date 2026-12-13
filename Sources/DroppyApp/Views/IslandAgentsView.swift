@@ -20,6 +20,7 @@ struct IslandAgentsView: View {
     @State var handOffRowID: String?
     @ObservedObject var handoffs = AgentHandoffs.shared
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
 
     init(island: IslandState? = nil, showsLaunch: Bool = false, detailRowID: String? = nil) {
         self.island = island
@@ -72,7 +73,8 @@ struct IslandAgentsView: View {
             || hub.sessions.values.contains(where: { $0.state == .running || $0.state == .waitingApproval })
         let cadence: TimeInterval = hasActiveWork ? 5 : 30
         return TimelineView(.periodic(from: .now, by: cadence)) { context in
-            let rows = AgentBoard.rows(sessions: monitor.sessions, hook: hub.sessions, pending: hub.pending, now: context.date)
+            let now = snapshotNow ?? context.date
+            let rows = AgentBoard.rows(sessions: monitor.sessions, hook: hub.sessions, pending: hub.pending, now: now)
             let tag = Self.headerTag(rows: rows, pending: hub.pending.count)
             IslandPageTemplate(
                 icon: AgentsSymbol.name,
@@ -88,11 +90,11 @@ struct IslandAgentsView: View {
                 card: {
                     let covered = showsLaunch || detailRowID != nil || handOffRowID != nil
                     ZStack {
-                        list(rows, now: context.date, covered: covered)
+                        list(rows, now: now, covered: covered)
                             .opacity(covered ? 0.25 : 1)
                             .allowsHitTesting(!covered)
                         if let row = rows.first(where: { $0.id == detailRowID }) {
-                            sheet(for: row, rows: rows, now: context.date)
+                            sheet(for: row, rows: rows, now: now)
                                 .transition(sheetTransition)
                         }
                         if let row = rows.first(where: { $0.id == handOffRowID }) {

@@ -28,7 +28,7 @@ extension SnapshotRenderer {
             copiesFolder: folder.appendingPathComponent("Copies", isDirectory: true),
             key: "basket.slot0.v1"
         )
-        let now = Date()
+        let now = SnapshotRenderer.fixtureNow
         store.items = [
             ShelfTrayStore.Item(path: fixture("brief.pdf"), added: now.addingTimeInterval(-240)),
             ShelfTrayStore.Item(path: fixture("roteiro-estudo.txt"), added: now.addingTimeInterval(-120)),

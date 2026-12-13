@@ -21,6 +21,7 @@ struct MenuBarPopupView: View {
     @ObservedObject var presentation: CommandCenterPresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.snapshotNow) private var snapshotNow
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
@@ -179,7 +180,7 @@ struct MenuBarPopupView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .font(DroppyUI.bodyFont(.medium))
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(context.date.formatted(date: .omitted, time: .shortened))
+                        Text((snapshotNow ?? context.date).formatted(date: .omitted, time: .shortened))
                             .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                             .foregroundStyle(DroppyUI.textSecondary)
                     }

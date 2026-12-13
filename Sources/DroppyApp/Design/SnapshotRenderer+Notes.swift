@@ -20,7 +20,7 @@ extension SnapshotRenderer {
             store.undoNoteRemoval()
         }
 
-        let trip = store.addNote(text: "Plan the Lisbon trip", dueAt: Calendar.current.date(byAdding: .day, value: 3, to: Calendar.current.startOfDay(for: Date())),
+        let trip = store.addNote(text: "Plan the Lisbon trip", dueAt: Calendar.current.date(byAdding: .day, value: 3, to: Calendar.current.startOfDay(for: SnapshotRenderer.fixtureNow)),
                                  dueHasTime: false, body: "Flights are cheapest on Tuesdays.\nAsk Sam about the flat.")
         store.updateNote(id: trip.id) {
             $0.checklist = [ChecklistItem(text: "Book flights", done: true), ChecklistItem(text: "Renew passport", done: true),
@@ -51,12 +51,12 @@ extension SnapshotRenderer {
         let shop = FileManager.default.temporaryDirectory.appendingPathComponent("shop")
         try? FileManager.default.createDirectory(at: shop, withIntermediateDirectories: true)
         let handoffList = store.notes
-        let launched = Date().addingTimeInterval(-240)
+        let launched = SnapshotRenderer.fixtureNow.addingTimeInterval(-240)
         AgentMonitor.shared.seedForPreview([
             AgentSession(id: "codex-h", tool: .codex, project: "shop", task: "Fix the flaky checkout test", activity: "Running swift test",
                          isWorking: true, startedAt: launched.addingTimeInterval(3), statusSince: launched.addingTimeInterval(3), repoPath: shop.path),
             AgentSession(id: "claude-h", tool: .claude, project: "shop", task: "Write the release notes", activity: nil,
-                         isWorking: false, startedAt: launched.addingTimeInterval(2), statusSince: Date().addingTimeInterval(-30),
+                         isWorking: false, startedAt: launched.addingTimeInterval(2), statusSince: SnapshotRenderer.fixtureNow.addingTimeInterval(-30),
                          nativeSessionID: "preview-session", repoPath: shop.path),
         ])
         var flaky = IslandNote(text: "Fix the flaky checkout test", body: "Fails about 1 in 5 runs on CI.", sortIndex: 0)
@@ -104,7 +104,7 @@ extension SnapshotRenderer {
         let doneList = store.notes
         func finished(_ text: String, _ ago: TimeInterval) -> IslandNote {
             var note = IslandNote(text: text, isCompleted: true)
-            note.completedAt = Date().addingTimeInterval(-ago)
+            note.completedAt = SnapshotRenderer.fixtureNow.addingTimeInterval(-ago)
             return note
         }
         store.notes = doneList.filter { $0.text.hasPrefix("Bring") } + [

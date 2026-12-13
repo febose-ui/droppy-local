@@ -14,7 +14,7 @@ extension SnapshotRenderer {
         let screenModel = IslandScreenModel(screen: NotchDetector.currentScreen())
         let geometry = NotchDetector.geometry()
         let compactSize: CGSize
-        var agentsNow = Date()
+        var agentsNow = SnapshotRenderer.fixtureNow
 
         init(url: URL, store: DroppyStore) {
             self.url = url
@@ -61,7 +61,7 @@ extension SnapshotRenderer {
     /// A link, a real file, a file that is gone (Missing), code, a pinned line and a fresh copy.
     static func addClipFixtures(to clipboard: ClipboardService) {
         // Oldest first: each one added lands in front of the last.
-        let now = Date()
+        let now = SnapshotRenderer.fixtureNow
         func ago(_ minutes: Double) -> Date { now.addingTimeInterval(-minutes * 60) }
         clipboard.addItem(ClipboardItem(type: .images, text: "/Users/example/Desktop/Screenshot 09.41.png", detail: "Copied file", date: ago(190)))
         clipboard.addItem(ClipboardItem(type: .files, text: "/etc/hosts", detail: "Added file", date: ago(64)))
@@ -83,7 +83,7 @@ extension SnapshotRenderer {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("DroppyFilesSnapshot-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let now = Date()
+        let now = SnapshotRenderer.fixtureNow
         let startOfToday = Calendar.current.startOfDay(for: now)
         // Never slip into yesterday near midnight: the populated render must be
         // populated at whatever hour the snapshot is taken.
@@ -184,7 +184,9 @@ extension SnapshotRenderer {
         .environment(\.colorScheme, colorScheme)
         .environment(\.dynamicTypeSize, dynamicTypeSize)
         .environment(\.snapshotReduceTransparency, reduceTransparency)
-        .environment(\.snapshotIncreaseContrast, increaseContrast))
+        .environment(\.snapshotIncreaseContrast, increaseContrast)
+        .environment(\.snapshotNow, SnapshotRenderer.fixtureNow)
+        .transaction { transaction in transaction.animation = nil })
         hosting.frame = NSRect(origin: .zero, size: size)
 
         let window = NSWindow(
@@ -198,10 +200,15 @@ extension SnapshotRenderer {
         window.orderFrontRegardless()
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
+        window.makeFirstResponder(nil)
 
         // Let SwiftUI settle (scroll layout, onAppear animations) before capture.
+        // Keep first responder clear as well: otherwise a text field's caret
+        // is a real timed cursor and two captures differ by which blink phase
+        // they happen to land in.
         for _ in 0..<6 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+            window.makeFirstResponder(nil)
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
         }

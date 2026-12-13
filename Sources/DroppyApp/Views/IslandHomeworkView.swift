@@ -19,6 +19,7 @@ struct IslandHomeworkView: View {
     @State var expandedBrief: String?
     @FocusState private var composing: Bool
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
     private let fixedNow: Date?
 
     init(store: DroppyStore, calendar: CalendarService, island: IslandState, revision: RevisionService? = nil,
@@ -34,7 +35,7 @@ struct IslandHomeworkView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let now = fixedNow ?? context.date
+            let now = fixedNow ?? snapshotNow ?? context.date
             let all = store.allHomework(calendar.homework)
             let pending = all.filter { !store.isDone($0) }
             let done = all.filter { store.isDone($0) }

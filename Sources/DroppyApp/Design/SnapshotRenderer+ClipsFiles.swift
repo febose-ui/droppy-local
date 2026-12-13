@@ -89,7 +89,7 @@ extension SnapshotRenderer {
             size: notchSize(),
             to: url.appendingPathComponent("notch-files-populated.png")
         )
-        IslandFilesView.previewSelectedID = IslandFilesView.todaysFiles(from: populatedFiles.items).first?.id
+        IslandFilesView.previewSelectedID = IslandFilesView.todaysFiles(from: populatedFiles.items, now: SnapshotRenderer.fixtureNow).first?.id
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: populatedFiles),
             size: notchSize(),
@@ -105,7 +105,7 @@ extension SnapshotRenderer {
         let selectionRecipes = DropRecipeStore(defaults: recipeDefaults)
         _ = selectionRecipes.create(name: "Web Screenshots",
                                     destinationPath: scene.url.appendingPathComponent("files-selection-destination", isDirectory: true).path)
-        if let firstID = IslandFilesView.todaysFiles(from: populatedFiles.items).first?.id {
+        if let firstID = IslandFilesView.todaysFiles(from: populatedFiles.items, now: SnapshotRenderer.fixtureNow).first?.id {
             render(
                 IslandFilesView(clipboard: populatedFiles, island: IslandState(),
                                 recipeStore: selectionRecipes, initialSelectionOrder: [firstID])

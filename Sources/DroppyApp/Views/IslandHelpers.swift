@@ -112,9 +112,11 @@ enum PillSchedule: Equatable {
 // MARK: - Small clock and date for the wings
 
 struct IslandClock: View {
+    @Environment(\.snapshotNow) private var snapshotNow
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 20)) { context in
-            Text(context.date.formatted(date: .omitted, time: .shortened))
+            Text((snapshotNow ?? context.date).formatted(date: .omitted, time: .shortened))
                 .font(DroppyUI.captionFont(.medium))
                 .monospacedDigit()
                 .foregroundStyle(DroppyUI.whiteForeground(0.78))

@@ -35,7 +35,7 @@ extension SnapshotRenderer {
     }
 
     static func renderUsageStates(to url: URL) {
-        let now = Date()
+        let now = SnapshotRenderer.fixtureNow
         for state in UsageScene.allCases {
             let proxy = state.store(now: now)
             let size = CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)

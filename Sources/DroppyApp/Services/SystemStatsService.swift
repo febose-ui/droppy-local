@@ -245,6 +245,33 @@ final class SystemStatsService: ObservableObject {
         teardownPowerSourceMonitoring()
     }
 
+    /// Snapshot harness only: freeze every host-dependent meter before
+    /// offscreen renders. Production starts with the real readers and never
+    /// calls this; tests that need host stats inject their own readers.
+    func seedForPreview(
+        battery: BatterySnapshot = BatterySnapshot(hasBattery: true, level: 52, isCharging: true, isPluggedIn: true, timeRemainingMinutes: 38),
+        cpu: Double = 0.12,
+        memory: MemorySnapshot = MemorySnapshot(usedBytes: 23_700_000_000, totalBytes: 68_719_476_736),
+        networkName: String = "Wi-Fi",
+        diskFreeGB: Double = 412.4,
+        diskTotalGB: Double = 500.0
+    ) {
+        stop()
+        self.battery = battery
+        lastWasPluggedIn = battery.isPluggedIn
+        cpuUsageFraction = cpu
+        self.memory = memory
+        self.networkName = networkName
+        self.diskFreeGB = diskFreeGB
+        self.diskTotalGB = diskTotalGB
+        currentDownloadKBps = 0
+        currentUploadKBps = 0
+        cpuHistory = Array(repeating: cpu, count: Self.historyLength)
+        memoryHistory = Array(repeating: memory.fraction, count: Self.historyLength)
+        networkDownloadHistory = Array(repeating: 0, count: Self.historyLength)
+        networkUploadHistory = Array(repeating: 0, count: Self.historyLength)
+    }
+
     /// Called when an island opens or closes, to switch cadence.
     func islandOpenChanged(_ isOpen: Bool) {
         ticker?.setInterval(isOpen ? Self.pollInterval : Self.idlePollInterval)
