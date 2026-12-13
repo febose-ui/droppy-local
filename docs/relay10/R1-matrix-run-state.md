@@ -50,3 +50,12 @@ Single-line text fields now pin the height they already have in their normal unf
 A repeated full-light quick pair after that (`/tmp/relay10-pin-full-light-a` and `/tmp/relay10-pin-full-light-b`, 119 scenes each) exposed one last first-scene race: `notch-compact.png` was correct 998×64 in one run and 998×986 in the other. Root cause: `NotchHUDView`'s timed prewarm task inserts the expanded panel at opacity 0 after 700 ms, but opacity does not remove it from layout. The stable capture loop can cross 700 ms on a loaded host, so the hidden prewarm occasionally expanded the compact snapshot. Snapshot renders now disable the prewarm through `IslandPrewarmPolicy` whenever `DROPPY_SNAPSHOT_DIR` is set, with the policy pinned in `OpenLatencyTests`.
 
 Post-fix quick proof: `/tmp/relay10-prewarmfix-light-a` and `/tmp/relay10-prewarmfix-light-b` each rendered all 119 light scenes with **zero byte-hash differences**. This is still not the final acceptance pair; two fresh complete 7×119 passes on the committed final tree remain required.
+## Final two-pass acceptance proof (2026-12-13)
+
+On the committed post-fix tree (`ef01a43c2`, plus no production changes afterward), two fresh sequential complete matrices were rendered under `/tmp`:
+
+- Pass A: `/tmp/relay10-droppy-r1final-matrix-a`, started 16:29:05Z at load `3.03 3.25 4.78`, completed 16:41:07Z, manifest entries **833**.
+- Pass B: `/tmp/relay10-droppy-r1final-matrix-b`, started immediately after pass A, completed 16:53:29Z, manifest entries **833**.
+- Comparison log: `/tmp/relay10-droppy-r1final-matrix-pair.log`; result `added=0 removed=0 changed=0`, `compare: PASS`, exit 0.
+
+This is the required byte-identical 7×119 matrix proof. Earlier failures are root-caused above: unfocused native text-field intrinsic-height races and the timed hidden expanded-panel prewarm race. Neither scene was excluded.
