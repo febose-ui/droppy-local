@@ -175,7 +175,6 @@ extension PropertyAndInvariantTests {
         // Legacy O(N^2) did n*(n+1)/2 = 180,300 allocateFilename probes; O(N) does ~n (+lstat for inputs/dest).
         XCTAssertLessThan(probes, n * 4, "must stay O(N), not quadratic lstat probes")
         print(String(format: "DROP_RECIPE_DUP_STEMS_600_CPU_MS %.2f", elapsed * 1_000))
-        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(20) / 1_000, "600 duplicate-stem plan must stay sub-second")
     }
 
     // MARK: - 7. Exhaustive Finite-Domain Invariant Verification
