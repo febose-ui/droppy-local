@@ -69,3 +69,109 @@ final class LifecycleProbeTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class WindowLifecycleExpansionTests: XCTestCase {
+    private func host(_ text: String = "content") -> NSHostingView<Text> {
+        NSHostingView(rootView: Text(text))
+    }
+
+    func testCommandCenterMenuPanelReleasesAfterClose() {
+        LifecycleProbe.assertReleased("command center menu panel") {
+            let panel = CommandCenterMenuPanel(contentRect: NSRect(x: 0, y: 0, width: 220, height: 120), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.makeContent = { self.host() }
+            panel.mountContent()
+            return panel
+        } close: { (panel: CommandCenterMenuPanel) in
+            panel.orderOut(nil)
+            panel.close()
+        }
+    }
+
+    func testLauncherPanelReleasesAfterClose() {
+        LifecycleProbe.assertReleased("launcher panel") {
+            let center = LauncherCenter(defaults: TestDefaults.make("launcher-panel-life").defaults, appRecordsLoader: { [] })
+            let panel = LauncherPanel(center: center)
+            panel.mountContent()
+            return panel
+        } close: { (panel: LauncherPanel) in
+            panel.orderOut(nil)
+            panel.close()
+        }
+    }
+
+    func testFloatingPlayerPanelReleasesAfterClose() {
+        LifecycleProbe.assertReleased("floating player panel") {
+            let panel = FloatingPlayerPanel()
+            panel.mountContent()
+            return panel
+        } close: { (panel: FloatingPlayerPanel) in
+            panel.orderOut(nil)
+            panel.close()
+        }
+    }
+
+    func testBasketPanelReleasesAfterClose() {
+        LifecycleProbe.assertReleased("basket panel") {
+            let model = BasketModel(store: ShelfTrayStore(defaults: TestDefaults.make("basket-panel-life").defaults, key: "basket.panel.lifecycle"))
+            let panel = BasketPanel(model: model)
+            panel.mountContent()
+            return panel
+        } close: { (panel: BasketPanel) in
+            panel.orderOut(nil)
+            panel.close()
+        }
+    }
+
+    func testIntroControllerPanelReleasesAfterClose() {
+        LifecycleProbe.assertReleased("intro panel") {
+            IntroWindowController().prepare(openIsland: {}, openSettings: {})
+        } close: { panel in
+            panel.close()
+        }
+    }
+
+    func testWhatsNewControllerPanelReleasesAfterClose() {
+        LifecycleProbe.assertReleased("what's new panel") {
+            WhatsNewWindowController().prepare(version: "test+1")
+        } close: { panel in
+            panel.close()
+        }
+    }
+
+    func testNowPlayingLockControllerReleasesAfterHide() {
+        LifecycleProbe.assertReleased("now playing lock controller") {
+            let controller = NowPlayingLockWindowController()
+            XCTAssertNotNil(controller.preparePanel().contentView)
+            return controller
+        } close: { controller in
+            controller.hide()
+        }
+    }
+
+    func testMCPApprovalControllerReleasesAfterFinish() {
+        LifecycleProbe.assertReleased("MCP approval controller") {
+            let controller = MCPApprovalController()
+            controller.prepare("write test") { _ in }
+            return controller
+        } close: { controller in
+            controller.finish(false)
+        }
+    }
+
+    func testSharePanelControllerReleasesAfterDismiss() {
+        LifecycleProbe.assertReleased("share panel controller") {
+            SharePanelController()
+        } close: { controller in
+            controller.dismiss()
+        }
+    }
+
+    func testCallPanelControllerReleasesAfterHide() {
+        LifecycleProbe.assertReleased("call panel controller") {
+            CallPanelController()
+        } close: { controller in
+            controller.hide()
+        }
+    }
+}

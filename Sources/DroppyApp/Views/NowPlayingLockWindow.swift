@@ -13,24 +13,39 @@ final class NowPlayingLockWindowController {
         if panel?.isVisible == true { hide() } else { show() }
     }
 
+    /// Builds the full-screen panel without ordering it. This lets lifecycle
+    /// tests close the real hosting tree without putting a screen-sized window
+    /// in front of a shared desktop.
+    @discardableResult
+    func preparePanel() -> NSPanel {
+        if let panel { return panel }
+        let panel = NSPanel(contentRect: NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1200, height: 800),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.backgroundColor = .black
+        panel.isOpaque = true
+        panel.hasShadow = false
+        panel.contentView = NSHostingView(rootView: NowPlayingLockView(close: { [weak self] in self?.hide() }))
+        self.panel = panel
+        return panel
+    }
+
     func show() {
-        if panel == nil {
-            let panel = NSPanel(contentRect: NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1200, height: 800),
-                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            panel.backgroundColor = .black
-            panel.isOpaque = true
-            panel.hasShadow = false
-            panel.contentView = NSHostingView(rootView: NowPlayingLockView(close: { [weak self] in self?.hide() }))
-            self.panel = panel
-        }
-        guard let panel, let screen = NotchDetector.screen(containing: NSEvent.mouseLocation) ?? NSScreen.main else { return }
+        let panel = preparePanel()
+        guard let screen = NotchDetector.screen(containing: NSEvent.mouseLocation) ?? NSScreen.main else { return }
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
     }
 
-    func hide() { panel?.orderOut(nil) }
+    func hide() {
+        panel?.orderOut(nil)
+        // This full-screen surface owns a large artwork/lyrics tree. Unlike a
+        // lightweight always-on notch panel it is transient, so hiding it must
+        // release the tree rather than retain it for the process lifetime.
+        panel?.contentView = nil
+        panel = nil
+    }
 }
 
 struct NowPlayingLockView: View {

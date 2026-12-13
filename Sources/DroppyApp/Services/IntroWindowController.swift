@@ -122,11 +122,15 @@ struct IntroView: View {
 }
 
 @MainActor
-final class IntroWindowController {
+final class IntroWindowController: NSObject, NSWindowDelegate {
     static let shared = IntroWindowController()
     private var panel: NSPanel?
 
-    func show(openIsland: @escaping () -> Void, openSettings: @escaping () -> Void) {
+    /// Builds the panel without ordering it onto the screen. Tests use this
+    /// seam to close the real object graph without materialising a visible
+    /// first-run window on a shared host.
+    @discardableResult
+    func prepare(openIsland: @escaping () -> Void, openSettings: @escaping () -> Void) -> NSPanel {
         let content = IntroView(
             openIsland: { [weak self] in
                 self?.panel?.close()
@@ -140,19 +144,37 @@ final class IntroWindowController {
                 self?.panel?.close()
             }
         )
-        if panel == nil {
-            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 460),
-                                styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let panel: NSPanel
+        if let existing = self.panel {
+            panel = existing
+        } else {
+            panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 460),
+                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = L10n.s("Welcome")
             panel.isFloatingPanel = true
             panel.isReleasedWhenClosed = false
+            panel.delegate = self
             self.panel = panel
         }
         let hosting = NSHostingView(rootView: content)
-        panel?.contentView = hosting
+        panel.contentView = hosting
         hosting.layoutSubtreeIfNeeded()
-        panel?.setContentSize(NSSize(width: 500, height: max(460, ceil(hosting.fittingSize.height))))
-        panel?.center()
-        panel?.makeKeyAndOrderFront(nil)
+        panel.setContentSize(NSSize(width: 500, height: max(460, ceil(hosting.fittingSize.height))))
+        return panel
+    }
+
+    func show(openIsland: @escaping () -> Void, openSettings: @escaping () -> Void) {
+        let panel = prepare(openIsland: openIsland, openSettings: openSettings)
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSPanel === panel else { return }
+        // The introduction is a transient owner, not a process-lifetime
+        // surface. Dropping the hosting tree lets the window, SwiftUI state
+        // and closures leave memory instead of surviving every close.
+        panel?.contentView = nil
+        panel = nil
     }
 }

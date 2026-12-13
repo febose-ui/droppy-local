@@ -19,7 +19,7 @@ enum WhatsNewCenter {
 }
 
 @MainActor
-final class WhatsNewWindowController {
+final class WhatsNewWindowController: NSObject, NSWindowDelegate {
     static let shared = WhatsNewWindowController()
     private var panel: NSPanel?
 
@@ -40,25 +40,43 @@ final class WhatsNewWindowController {
         )
     }
 
-    func show(version: String) {
-        if panel == nil {
-            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300),
-                                styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    /// Builds the panel without ordering it onscreen; the close path is then
+    /// testable as a real window-owner lifecycle rather than a visible flash.
+    @discardableResult
+    func prepare(version: String) -> NSPanel {
+        let panel: NSPanel
+        if let existing = self.panel {
+            panel = existing
+        } else {
+            panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300),
+                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = L10n.s("What’s New")
             panel.isFloatingPanel = true
-            let hosting = NSHostingView(rootView: WhatsNewView(version: version, close: { [weak self] in
-                WhatsNewCenter.markSeen(version)
-                self?.panel?.close()
-            }))
-            panel.contentView = hosting
-            // The view grows with Dynamic Type (fixed fonts used to make that
-            // impossible); a fixed 300pt window would clip scaled content, so
-            // the panel takes the size the content actually needs.
-            panel.setContentSize(hosting.fittingSize)
+            panel.delegate = self
             self.panel = panel
         }
-        panel?.center()
-        panel?.makeKeyAndOrderFront(nil)
+        let hosting = NSHostingView(rootView: WhatsNewView(version: version, close: { [weak self] in
+            WhatsNewCenter.markSeen(version)
+            self?.panel?.close()
+        }))
+        panel.contentView = hosting
+        // The view grows with Dynamic Type (fixed fonts used to make that
+        // impossible); a fixed 300pt window would clip scaled content, so
+        // the panel takes the size the content actually needs.
+        panel.setContentSize(hosting.fittingSize)
+        return panel
+    }
+
+    func show(version: String) {
+        let panel = prepare(version: version)
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSPanel === panel else { return }
+        panel?.contentView = nil
+        panel = nil
     }
 }
 
