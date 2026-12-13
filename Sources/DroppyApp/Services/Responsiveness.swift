@@ -158,15 +158,7 @@ final class MainThreadWatchdog: @unchecked Sendable {
     /// Appends one timestamped line; the folder is created on first use.
     func write(_ message: String) {
         let line = "\(Date().ISO8601Format()) \(message)\n"
-        let folder = logURL.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let handle = try? FileHandle(forWritingTo: logURL) {
-            handle.seekToEndOfFile()
-            handle.write(Data(line.utf8))
-            try? handle.close()
-        } else {
-            try? Data(line.utf8).write(to: logURL)
-        }
+        BoundedLogWriter.append(line, to: logURL)
     }
 }
 
