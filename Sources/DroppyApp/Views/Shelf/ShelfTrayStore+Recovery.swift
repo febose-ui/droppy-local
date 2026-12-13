@@ -242,6 +242,7 @@ extension ShelfTrayStore {
         let prepared = items.compactMap { $0.preparedCopy?.directory }
         let inUse = Set(managed + prepared)
         let launchedAt = Date()
+        // Startup janitorial sweep is stored in `startupSweep`, test-awaitable, and deliberately independent of view lifetime so orphaned protected copies cannot accumulate.
         startupSweep = Task.detached(priority: .background) {
             // Names, not URLs: contentsOfDirectory may hand back entries that
             // resolve through symlinks, so each sweep target is rebuilt under

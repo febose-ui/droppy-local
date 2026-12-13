@@ -1,6 +1,7 @@
 import AppKit
 
 if CommandLine.arguments.contains("--agent-report") {
+    // CLI process-lifetime worker: dispatchMain is the owner and the process exits when this reporting task finishes.
     Task.detached {
         let sessions = await AgentActivityReader().sessions(now: Date())
         let rows: [[String: Any]] = sessions.map { ["id": $0.id, "tool": $0.tool.rawValue, "project": $0.project, "task": $0.task, "activity": $0.activity ?? "", "working": $0.isWorking] }
@@ -24,6 +25,7 @@ if CommandLine.arguments.contains("--hook-status") {
 
 if CommandLine.arguments.contains("--lap-report") {
     // Today's laps read from Claude/Codex logs and T3's hosted-run store, as cards. Read-only.
+    // CLI process-lifetime worker: dispatchMain is the owner and the process exits when this reporting task finishes.
     Task.detached {
         let since = Calendar.current.startOfDay(for: Date())
         async let logged = SessionLapReader().laps(since: since, hidden: LapPrivacy.hiddenFolders())

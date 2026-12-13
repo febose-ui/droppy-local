@@ -9,6 +9,7 @@ extension LiveActivityCenter {
     }
 
     func watchAudio() {
+        // App-lifetime Core Audio registration: the center is a singleton, callbacks capture it weakly, and detached registration keeps startup IPC off the main actor.
         Task.detached(priority: .utility) { [weak self] in
             let queue = DispatchQueue.main
             var output = AudioObjectPropertyAddress(

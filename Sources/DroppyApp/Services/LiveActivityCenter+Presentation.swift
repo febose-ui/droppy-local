@@ -43,6 +43,7 @@ extension LiveActivityCenter {
         }
         queue.removeAll { $0.ejectVolume == volume || $0.action == .eject(volume) }
         current = queue.first
+        // Deliberately detached user action: ejecting the volume must finish even if the activity card expires; it publishes nothing back.
         Task.detached(priority: .userInitiated) {
             try? NSWorkspace.shared.unmountAndEjectDevice(at: volume)
         }

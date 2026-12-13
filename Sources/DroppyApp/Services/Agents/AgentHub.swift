@@ -132,6 +132,7 @@ final class AgentHub: ObservableObject {
     /// while "Checkpoint before approved commands" is on; tests leave it nil.
     var checkpointer: ((String, String) async -> AgentCheckpoint?)?
     var discardCheckpoint: (AgentCheckpoint) -> Void = { checkpoint in
+        // Deliberately detached janitorial work: checkpoint cleanup must finish even if the approving task is cancelled; it has no owner publication.
         Task.detached(priority: .utility) { AgentCheckpoints.discard(checkpoint) }
     }
     var waitingCheckpoints: [String: AgentCheckpoint] = [:]

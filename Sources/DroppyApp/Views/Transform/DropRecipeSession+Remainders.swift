@@ -171,6 +171,7 @@ extension DropRecipeSession {
         let generation = nextStagingGeneration()
         isReviewingPart = true
         let task = Task { [weak self] in
+            // Child worker is explicitly cancelled from the parent cancellation handler; detachment keeps planning off the main actor.
             let worker = Task.detached(priority: .userInitiated) {
                 DropRecipePlanner.plan(recipe: recipe, inputs: inputs, expectedDestinationIdentity: expected, partLimit: limit, classifyInputStates: classifyInputStates)
             }

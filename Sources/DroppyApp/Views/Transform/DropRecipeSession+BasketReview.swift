@@ -47,6 +47,7 @@ extension DropRecipeSession {
         let generation = nextStagingGeneration()
         basketReviewWasCancelled = false
         isPreparingBasketReview = true
+        // Stored in `basketReviewTask` and cancelled by close/replacement; detachment keeps synchronous staging/planning off the main actor.
         let work = Task.detached(priority: .userInitiated) { () -> (inputs: [DropRecipeInput], plan: DropRecipePlan)? in
             var inputs: [DropRecipeInput] = []
             inputs.reserveCapacity(expectedItems.count)

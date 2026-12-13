@@ -14,6 +14,7 @@ extension AVAssetExportSession {
             return
         }
         let box = UncheckedSendableBox(self)
+        // Local progress poller is bounded by the awaited export and cancelled immediately after it; detachment keeps AVFoundation property reads off the caller actor.
         let poller = Task.detached(priority: .utility) {
             var last = Float(-1)
             while !Task.isCancelled {

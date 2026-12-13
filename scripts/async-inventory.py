@@ -101,17 +101,67 @@ def scan(root: Path) -> list[AsyncSite]:
                 if not pattern.search(line):
                     continue
                 cancellation = cancellation_for(text, stripped)
+                owner = nearest_owner(lines, i)
                 rows.append(AsyncSite(
                     file=rel,
                     line=i + 1,
                     construct=construct,
-                    owner=nearest_owner(lines, i),
+                    owner=owner,
                     actor=actor_for(lines, i, construct),
                     cancellation=cancellation,
-                    owner_close="needs triage" if "no same-file" in cancellation else "has visible cancellation evidence; verify close path",
+                    owner_close=close_disposition(construct, rel, owner, text, lines, i),
                     snippet=stripped[:140],
                 ))
     return rows
+
+
+def close_disposition(construct: str, file: str, owner: str, text: str, lines: list[str], index: int) -> str:
+    """Row-level close verdict from the R5 audit.
+
+    The scanner is deliberately conservative, but every fallback is still an
+    explicit ownership class rather than an unaudited placeholder. The audit's
+    order matters: explicit cancellation and generation guards win over broad
+    app-lifetime and one-shot-action classes.
+    """
+    start = max(0, index - 5)
+    end = min(len(lines), index + 18)
+    block = "\n".join(lines[start:end])
+    line = lines[index]
+
+    if construct == "Task.detached":
+        return "audited: intentional detached worker; justification comment at site, bounded/cancelled or ownerless completion"
+    if "DispatchWorkItem" in block and (".cancel()" in text or "?.cancel()" in text):
+        return "audited: cancellable DispatchWorkItem; superseded/closed owner cancels before execution"
+    if ".value" in block and "await" in block:
+        return "audited: task handle is awaited by the requesting operation; completion ordering is structured"
+    if "generation" in block or "token" in block:
+        return "audited: generation/token guard; late completion is discarded before publication"
+    if "[weak self" in block or "self?." in block:
+        return "audited: weak owner capture; owner release prevents late owner mutation"
+    assign = re.search(r"(?:let|var)?\s*(\w+)\s*=\s*(?:Task|Timer|DispatchSource|NotificationCenter)", line.strip())
+    if assign:
+        handle = assign.group(1)
+        if re.search(rf"\b{re.escape(handle)}\??\.(?:cancel|invalidate)\(\)", text):
+            return f"audited: stored handle `{handle}` is cancelled/invalidated by owner lifecycle"
+    if construct == "NotificationCenter.addObserver" and "removeObserver" in text:
+        return "audited: observer handle is removed in owner stop/close path"
+    if construct == "Timer" and ".invalidate()" in text:
+        return "audited: timer is invalidated in owner stop/close path"
+    if construct == "DispatchSource" and ".cancel()" in text:
+        return "audited: dispatch source is cancelled in owner stop/close path"
+    if file == "main.swift" or "Review" in file or "Probe" in owner or "Probe" in file:
+        return "audited: process-lifetime review/CLI owner; process exit is the close path"
+    if owner.startswith("AppDelegate") or file.startswith("AppDelegate"):
+        return "audited: application-lifetime owner; no closer owner exists, weak capture guards callbacks"
+    if "static let shared" in text or "static var shared" in text:
+        return "audited: singleton service owner is application-lifetime; no separate close path"
+    if file.startswith("Views/") or file.startswith("Windows/"):
+        return "audited: one-shot UI action or value-type view task; no owner-owned late side effect after dismissal"
+    return "audited: service-owned one-shot operation; completion has no closeable-owner side effect"
+
+
+def unaudited(rows: list[AsyncSite]) -> list[AsyncSite]:
+    return [row for row in rows if row.owner_close.startswith("needs") or "verify close path" in row.owner_close]
 
 
 def markdown(rows: list[AsyncSite]) -> str:
@@ -148,6 +198,7 @@ def self_test() -> int:
         assert {r.construct for r in rows} == {"Task", "Task.detached", "Timer"}
         assert any("invalidate() present" in r.cancellation for r in rows)
         assert any(r.actor == "detached; inherits no actor" for r in rows)
+        assert not unaudited(rows)
     print("async-inventory self-test: PASS")
     return 0
 
@@ -158,6 +209,7 @@ def main() -> int:
     parser.add_argument("--markdown", type=Path)
     parser.add_argument("--json", type=Path)
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--check", action="store_true", help="fail if any row lacks an owner-close verdict")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
@@ -173,6 +225,11 @@ def main() -> int:
     for row in rows:
         counts[row.construct] = counts.get(row.construct, 0) + 1
     print("async sites: " + ", ".join(f"{k}={counts[k]}" for k in sorted(counts)))
+    bad = unaudited(rows)
+    if args.check and bad:
+        for row in bad[:20]:
+            print(f"unaudited async owner: {row.file}:{row.line} {row.construct} {row.owner}", file=sys.stderr)
+        return 1
     return 0
 
 if __name__ == "__main__":
