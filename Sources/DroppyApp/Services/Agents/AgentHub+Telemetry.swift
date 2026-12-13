@@ -51,7 +51,6 @@ extension AgentHub {
         }
     }
 
-    private static let isCommitRegex = try! NSRegularExpression(pattern: #"(^|[\s;&|])git\s+(-C\s+\S+\s+)?commit\b"#)
 
     private static func isValidCommitHash(_ text: String) -> Bool {
         let utf8 = text.utf8
@@ -62,7 +61,7 @@ extension AgentHub {
     static func isCommit(_ command: String) -> Bool {
         guard command.contains("git"), command.contains("commit") else { return false }
         let range = NSRange(location: 0, length: (command as NSString).length)
-        return isCommitRegex.firstMatch(in: command, range: range) != nil
+        return StaticRegexes.gitCommitCommand.firstMatch(in: command, range: range) != nil
     }
 
     static func activity(tool: String, command: String?, files: [String]) -> String? {

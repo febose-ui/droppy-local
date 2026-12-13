@@ -106,14 +106,13 @@ extension CalendarEntry {
         }
     }
 
-    private static let classCodeSuffixRegex = try! NSRegularExpression(pattern: #"\s*\(\d{1,2}[A-Za-z]*/[^)]*\)\s*$"#)
 
     /// The title without the class code Canvas appends, "(11R/Geog-A/S)".
     var homeworkDisplayTitle: String {
         let title = homeworkParts.title
         guard title.contains("(") else { return title.trimmingCharacters(in: .whitespaces) }
         let nsRange = NSRange(location: 0, length: (title as NSString).length)
-        return Self.classCodeSuffixRegex
+        return StaticRegexes.classCodeSuffix
             .stringByReplacingMatches(in: title, range: nsRange, withTemplate: "")
             .trimmingCharacters(in: .whitespaces)
     }

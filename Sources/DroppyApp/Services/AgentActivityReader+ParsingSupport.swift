@@ -10,11 +10,6 @@ extension AgentActivityReader {
     }
 
     /// Collapses markdown clutter and whitespace into one readable, redacted reply line.
-    private static let codeFenceRegex = try! NSRegularExpression(pattern: #"```[\s\S]*?```"#)
-    private static let markdownNoiseRegex = try! NSRegularExpression(pattern: #"[`*_#>]"#)
-    private static let whitespaceRegex = try! NSRegularExpression(pattern: #"\s+"#)
-    private static let xmlTagRegex = try! NSRegularExpression(pattern: #"<([A-Za-z_][\w-]*)[^>]*>[\s\S]*?</\1>"#)
-    private static let imageAttachmentRegex = try! NSRegularExpression(pattern: #"\[(Attached image|Image)[^\]]*\]"#)
 
     private static func replacing(_ regex: NSRegularExpression, in text: String, with replacement: String) -> String {
         let nsRange = NSRange(location: 0, length: (text as NSString).length)
@@ -22,12 +17,12 @@ extension AgentActivityReader {
     }
 
     static func cleanReply(_ raw: String, limit: Int = 180) -> String? {
-        let noFences = raw.contains("```") ? replacing(codeFenceRegex, in: raw, with: " ") : raw
+        let noFences = raw.contains("```") ? replacing(StaticRegexes.codeFence, in: raw, with: " ") : raw
         let stripped = cleanPrompt(noFences) ?? ""
         let noMarkdown = stripped.contains(where: { $0 == "`" || $0 == "*" || $0 == "_" || $0 == "#" || $0 == ">" })
-            ? replacing(markdownNoiseRegex, in: stripped, with: "")
+            ? replacing(StaticRegexes.markdownNoise, in: stripped, with: "")
             : stripped
-        let trimmed = replacing(whitespaceRegex, in: noMarkdown, with: " ")
+        let trimmed = replacing(StaticRegexes.repeatedWhitespace, in: noMarkdown, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let redacted = SecretRedactor.redact(trimmed)
@@ -105,9 +100,9 @@ extension AgentActivityReader {
 
     /// Drops the tags and attachment notes tools add around what the person typed.
     static func cleanPrompt(_ raw: String) -> String? {
-        let noTags = raw.contains("<") ? replacing(xmlTagRegex, in: raw, with: " ") : raw
-        let noImages = noTags.contains("[") ? replacing(imageAttachmentRegex, in: noTags, with: " ") : noTags
-        let cleaned = replacing(whitespaceRegex, in: noImages, with: " ")
+        let noTags = raw.contains("<") ? replacing(StaticRegexes.xmlTag, in: raw, with: " ") : raw
+        let noImages = noTags.contains("[") ? replacing(StaticRegexes.imageAttachment, in: noTags, with: " ") : noTags
+        let cleaned = replacing(StaticRegexes.repeatedWhitespace, in: noImages, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
     }

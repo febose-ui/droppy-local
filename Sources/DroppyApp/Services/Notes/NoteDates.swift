@@ -39,15 +39,6 @@ enum NoteDateParser {
     /// (2096 to 2104); every other Gregorian month/day recurs yearly.
     private static let yearlessMonthDayLookaheadYears = 8
     private static let weekdayAlt = weekdays.flatMap(\.names).joined(separator: "|")
-    private static let inDurationRegex = try! NSRegularExpression(pattern: #"\bin\s+(\d{1,3}|an?)\s*(m|mins?|minutes?|h|hrs?|hours?|d|days?|w|wks?|weeks?)\b"#, options: [.caseInsensitive])
-    private static let relativeWordRegex = try! NSRegularExpression(pattern: #"\b(today|tonight|tomorrow|tmrw|tmr|next\s+week)\b"#, options: [.caseInsensitive])
-    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<!\bthe\s)\b(?:on\s+)?(next\s+|this\s+)?("# + weekdayAlt + #")\b"#, options: [.caseInsensitive])
-    private static let dayMonthRegex = try! NSRegularExpression(pattern: #"\b(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b"#, options: [.caseInsensitive])
-    private static let monthDayRegex = try! NSRegularExpression(pattern: #"\b(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b"#, options: [.caseInsensitive])
-    private static let ampmTimeRegex = try! NSRegularExpression(pattern: #"\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b"#, options: [.caseInsensitive])
-    private static let militaryTimeRegex = try! NSRegularExpression(pattern: #"\b(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*(?:am|pm))"#, options: [.caseInsensitive])
-    private static let atHourRegex = try! NSRegularExpression(pattern: #"\bat\s+(\d{1,2})\b(?!\s*(?::|am|pm|\d|%|st|nd|rd|th))"#, options: [.caseInsensitive])
-    private static let noonMidnightRegex = try! NSRegularExpression(pattern: #"\b(?:at\s+)?(noon|midday|midnight)\b"#, options: [.caseInsensitive])
 
     static func parse(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> Match? {
         let ns = text as NSString
@@ -61,7 +52,7 @@ enum NoteDateParser {
         var times: [Piece] = []
 
         // "in 2h", "in 30 min", "in 3 days", "in a week"
-        for m in inDurationRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteInDuration.matches(in: text, range: full) {
             let amount = Int(group(m, 1) ?? "") ?? 1
             let unit = group(m, 2) ?? ""
             if unit.hasPrefix("m") {
@@ -74,7 +65,7 @@ enum NoteDateParser {
             }
         }
         // today / tonight / tomorrow / next week
-        for m in relativeWordRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteRelativeWord.matches(in: text, range: full) {
             let word = group(m, 1) ?? ""
             if word == "tonight" {
                 days.append(Piece(range: m.range, day: today, hour: 20))
@@ -88,7 +79,7 @@ enum NoteDateParser {
         }
         // (next) weekday, with an optional "on"; the short forms that are also
         // ordinary words ("sat", "sun", "wed") need not follow "the".
-        for m in weekdayRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteWeekday.matches(in: text, range: full) {
             guard let name = group(m, 2), let weekday = weekdays.first(where: { $0.names.contains(name) })?.weekday else { continue }
             let matched = ns.substring(with: m.range).lowercased()
             if ["sat", "sun", "wed"].contains(name), group(m, 1) == nil, !matched.hasPrefix("on") {
@@ -106,7 +97,7 @@ enum NoteDateParser {
             days.append(Piece(range: m.range, day: calendar.date(byAdding: .day, value: ahead, to: today), rollsWeekly: ahead == 0))
         }
         // "20 nov", "nov 20", "20th of november"
-        for m in dayMonthRegex.matches(in: text, range: full) + monthDayRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteDayMonth.matches(in: text, range: full) + StaticRegexes.noteMonthDay.matches(in: text, range: full) {
             let first = group(m, 1) ?? "", second = group(m, 2) ?? ""
             let (dayText, monthText) = Int(first) != nil ? (first, second) : (second, first)
             guard let dayNumber = Int(dayText), let month = months.firstIndex(where: { monthText.hasPrefix($0) }) else { continue }
@@ -114,7 +105,7 @@ enum NoteDateParser {
             days.append(Piece(range: m.range, day: date, monthDay: (day: dayNumber, month: month + 1)))
         }
         // "5pm", "5:30 pm", "17:00", "at 9", "noon", "midnight"
-        for m in ampmTimeRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteAMPMTime.matches(in: text, range: full) {
             guard var hour = Int(group(m, 1) ?? ""), hour >= 1, hour <= 12 else { continue }
             let minute = Int(group(m, 2) ?? "") ?? 0
             guard minute < 60 else { continue }
@@ -122,16 +113,16 @@ enum NoteDateParser {
             if group(m, 3) == "am", hour == 12 { hour = 0 }
             times.append(Piece(range: m.range, hour: hour, minute: minute))
         }
-        for m in militaryTimeRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteMilitaryTime.matches(in: text, range: full) {
             times.append(Piece(range: m.range, hour: Int(group(m, 1) ?? "") ?? 0, minute: Int(group(m, 2) ?? "") ?? 0, bareHour: true))
         }
-        for m in atHourRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteAtHour.matches(in: text, range: full) {
             guard var hour = Int(group(m, 1) ?? ""), hour <= 23 else { continue }
             // "at 5" means the afternoon; nobody plans for 5 in the morning by default.
             if hour >= 1, hour <= 7 { hour += 12 }
             times.append(Piece(range: m.range, hour: hour, bareHour: true))
         }
-        for m in noonMidnightRegex.matches(in: text, range: full) {
+        for m in StaticRegexes.noteNoonMidnight.matches(in: text, range: full) {
             times.append(Piece(range: m.range, hour: group(m, 1) == "midnight" ? 0 : 12))
         }
 

@@ -15,7 +15,7 @@ enum CLIProxyPrivacy {
     static func redactedText(_ value: String?) -> String? {
         guard let value, !value.isEmpty else { return value }
         var result = value
-        for pattern in [emailPattern, jwtPattern, secretPrefixPattern] {
+        for pattern in [StaticRegexes.emailAddress, StaticRegexes.jsonWebToken, StaticRegexes.secretPrefix] {
             result = pattern.stringByReplacingMatches(
                 in: result,
                 range: NSRange(result.startIndex..<result.endIndex, in: result),
@@ -52,15 +52,4 @@ enum CLIProxyPrivacy {
         return suffix.isEmpty ? "••••" : "••••" + suffix
     }
 
-    private static let emailPattern = try! NSRegularExpression(
-        pattern: #"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#,
-        options: [.caseInsensitive]
-    )
-    private static let jwtPattern = try! NSRegularExpression(
-        pattern: #"\b[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b"#
-    )
-    private static let secretPrefixPattern = try! NSRegularExpression(
-        pattern: #"\b(?:sk|pk|xox[a-z]?|ghp|apikey|api_key)[-_][A-Za-z0-9_-]{6,}\b"#,
-        options: [.caseInsensitive]
-    )
 }

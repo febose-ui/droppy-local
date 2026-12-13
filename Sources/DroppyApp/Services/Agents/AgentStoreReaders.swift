@@ -312,9 +312,6 @@ struct T3Step: Equatable {
         kind == "command" ? "needs your approval" : "has a question for you"
     }
 
-    private static let shellPrefixRegex = try! NSRegularExpression(pattern: #"^(/bin/)?(ba|z)?sh\s+-l?c\s+"#)
-    private static let subcommandRegex = try! NSRegularExpression(pattern: #"^[a-z][a-z0-9:_-]*$"#)
-    private static let shortPathRegex = try! NSRegularExpression(pattern: #"(?:/[^/\s]+)+/([^/\s]+)"#)
     private static let shellSeparators = CharacterSet(charactersIn: "|;&\n")
     private static let shellQuotes = CharacterSet(charactersIn: "\"' ")
     private static let toolVerbs: [String: String] = [
@@ -331,7 +328,7 @@ struct T3Step: Equatable {
     static func commandWords(_ raw: String) -> String? {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let nsRange = NSRange(location: 0, length: (text as NSString).length)
-        if let match = shellPrefixRegex.firstMatch(in: text, range: nsRange),
+        if let match = StaticRegexes.shellPrefix.firstMatch(in: text, range: nsRange),
            let range = Range(match.range, in: text) {
             text = String(text[range.upperBound...]).trimmingCharacters(in: shellQuotes)
         }
@@ -357,7 +354,7 @@ struct T3Step: Equatable {
         var words = [name]
         if let next = second, next.count <= 16 {
             let nextRange = NSRange(location: 0, length: (next as NSString).length)
-            if subcommandRegex.firstMatch(in: next, range: nextRange) != nil {
+            if StaticRegexes.agentSubcommand.firstMatch(in: next, range: nextRange) != nil {
                 words.append(next)
             }
         }
@@ -380,7 +377,7 @@ struct T3Step: Equatable {
         let shortened: String
         if title.contains("/") {
             let nsRange = NSRange(location: 0, length: (title as NSString).length)
-            shortened = shortPathRegex.stringByReplacingMatches(in: title, range: nsRange, withTemplate: "$1")
+            shortened = StaticRegexes.trailingPathComponent.stringByReplacingMatches(in: title, range: nsRange, withTemplate: "$1")
         } else {
             shortened = title
         }

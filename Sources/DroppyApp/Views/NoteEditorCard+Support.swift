@@ -17,11 +17,10 @@ extension NoteText {
         return (lines.joined(separator: "\n"), items)
     }
 
-    private static let checklistRegex = try! NSRegularExpression(pattern: #"^\s*(?:[-*]\s*)?\[( |x|X)\]\s*(.+?)\s*$"#)
 
     static func checklistItem(_ line: String) -> ChecklistItem? {
         guard line.contains("["), line.contains("]"),
-              let match = checklistRegex.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)),
+              let match = StaticRegexes.checklistLine.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)),
               let mark = Range(match.range(at: 1), in: line), let text = Range(match.range(at: 2), in: line) else { return nil }
         return ChecklistItem(text: String(line[text]), done: line[mark] != " ")
     }

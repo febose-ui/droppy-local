@@ -254,20 +254,18 @@ enum LapBuilder {
         )
     }
 
-    private static let isCommitRegex = try! NSRegularExpression(pattern: #"(^|[;&|\s])git(\s+-C\s+\S+)?\s+commit\b"#)
-    private static let commitHashRegex = try! NSRegularExpression(pattern: #"\[[^\]\s]+(?: \([^)]*\))? ([0-9a-f]{7,40})\]"#)
 
     static func isCommit(_ command: String) -> Bool {
         guard command.contains("git"), command.contains("commit") else { return false }
         let range = NSRange(location: 0, length: (command as NSString).length)
-        return isCommitRegex.firstMatch(in: command, range: range) != nil
+        return StaticRegexes.gitCommitCommand.firstMatch(in: command, range: range) != nil
     }
 
     /// "[main 1a2b3c4] Fix checkout" → "1a2b3c4".
     static func commitHash(_ output: String) -> String? {
         guard output.contains("["), output.contains("]") else { return nil }
         let range = NSRange(location: 0, length: (output as NSString).length)
-        guard let match = commitHashRegex.firstMatch(in: output, range: range),
+        guard let match = StaticRegexes.gitCommitHash.firstMatch(in: output, range: range),
               let hashRange = Range(match.range(at: 1), in: output) else { return nil }
         return String(output[hashRange])
     }
