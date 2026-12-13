@@ -100,7 +100,10 @@ final class KeyboardFocusAuditTests: XCTestCase {
             if view is NSScroller || typeName.contains("Scroller") { return false }
             return control.acceptsFirstResponder && !typeName.hasPrefix("_NSCore") && !typeName.contains("FieldEditor")
         }
-        XCTAssertGreaterThan(participants.count, 0, "\(surface): no key-view participants", file: file, line: line)
+        guard participants.count > 0 else {
+            XCTFail("\(surface): no key-view participants", file: file, line: line)
+            return
+        }
 
         // Following `nextKeyView` from any participant must encounter every
         // participant before returning to the start. A nil link, disconnected

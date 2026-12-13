@@ -180,7 +180,13 @@ final class SettingsModel: ObservableObject {
     func matches(_ row: SettingsRoute) -> Bool {
         let query = Self.folded(search.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !query.isEmpty else { return true }
-        return Self.folded(row.title).contains(query)
+        let indexedRow = SettingsSearchIndex.entries.contains { entry in
+            guard entry.route == row || entry.route.sidebarRow == row else { return false }
+            return Self.folded(entry.label).contains(query)
+                || entry.terms.contains { Self.folded($0).contains(query) }
+        }
+        return indexedRow
+            || Self.folded(row.title).contains(query)
             || Self.folded(row.localizedTitle).contains(query)
             || Self.folded(row.keywords).contains(query)
             || Self.folded(row.localizedKeywords).contains(query)
