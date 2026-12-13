@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import ImageIO
+import os
 import UniformTypeIdentifiers
 
 /// A saved, repeatable image-drop workflow: resize copies down to `maxEdge`
@@ -148,21 +149,15 @@ enum DropRecipeFS {
         return FileIdentity.matches(expected, url) == true
     }
 
-    private final class ProbeBox: @unchecked Sendable {
-        private let lock = NSLock()
-        private var handler: (@Sendable (String) -> Void)?
+    private final class ProbeBox: Sendable {
+        private let handler = OSAllocatedUnfairLock<(@Sendable (String) -> Void)?>(initialState: nil)
 
         func set(_ newHandler: (@Sendable (String) -> Void)?) {
-            lock.lock()
-            handler = newHandler
-            lock.unlock()
+            handler.withLock { $0 = newHandler }
         }
 
         func record(_ path: String) {
-            lock.lock()
-            let current = handler
-            lock.unlock()
-            current?(path)
+            handler.withLock { $0 }?(path)
         }
     }
 

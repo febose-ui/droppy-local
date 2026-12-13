@@ -323,31 +323,28 @@ enum DropletArtwork {
         "live": "live-activities-132",
     ]
 
-    /// NSCache is thread-safe; this wrapper states that invariant once and
-    /// bounds the cache to the small shipped-artwork set rather than letting
+    /// NSCache is thread-safe; the shared box states that invariant once and
+    /// the cache is bounded to the small shipped-artwork set rather than letting
     /// every future caller grow it without a decision.
-    private final class ArtworkCache: @unchecked Sendable {
-        private let cache = NSCache<NSString, NSImage>()
-        init() { cache.countLimit = 16 }
-        func object(forKey key: NSString) -> NSImage? { cache.object(forKey: key) }
-        func setObject(_ image: NSImage, forKey key: NSString) { cache.setObject(image, forKey: key) }
-    }
-
-    private static let cache = ArtworkCache()
+    private static let cache: UncheckedSendableBox<NSCache<NSString, NSImage>> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 16
+        return UncheckedSendableBox(cache)
+    }()
 
     static func image(for id: String) -> NSImage? {
-        if let cached = cache.object(forKey: id as NSString) { return cached }
+        if let cached = cache.value.object(forKey: id as NSString) { return cached }
         guard let file = map[id], let url = resourceURL(named: file, extension: "png") else { return nil }
         guard let image = NSImage(contentsOf: url) else { return nil }
-        cache.setObject(image, forKey: id as NSString)
+        cache.value.setObject(image, forKey: id as NSString)
         return image
     }
 
     static var appIcon: NSImage? {
-        if let cached = cache.object(forKey: "droppy" as NSString) { return cached }
+        if let cached = cache.value.object(forKey: "droppy" as NSString) { return cached }
         guard let url = resourceURL(named: "droppy-512", extension: "png"),
               let image = NSImage(contentsOf: url) else { return nil }
-        cache.setObject(image, forKey: "droppy" as NSString)
+        cache.value.setObject(image, forKey: "droppy" as NSString)
         return image
     }
 

@@ -103,6 +103,27 @@ else
     add_step tests FAIL "not run: build failed" "$tmpdir/none.log"; failed=1
 fi
 
+
+# STRICT CONCURRENCY RATCHET
+strict_log="$tmpdir/strict-concurrency.log"
+strict_json="$tmpdir/strict-concurrency.json"
+strict_started=$(date +%s)
+swift build -Xswiftc -strict-concurrency=complete --scratch-path build/strict-scratch >"$strict_log" 2>&1
+strict_ec=$?
+scripts/strict-diagnostics.py "$strict_log" --json "$strict_json" >/dev/null 2>&1 || true
+strict_unique=$(python3 - "$strict_json" <<'PYSTRICT'
+import json, sys
+try: print(json.load(open(sys.argv[1]))["uniqueDiagnostics"])
+except Exception: print(999999)
+PYSTRICT
+)
+strict_elapsed=$(( $(date +%s) - strict_started ))
+if [[ $strict_ec -eq 0 && "$strict_unique" -eq 0 ]]; then
+    add_step strict PASS "${strict_elapsed}s unique=0" "$strict_log"
+else
+    add_step strict FAIL "${strict_elapsed}s exit=$strict_ec unique=$strict_unique" "$strict_log"; failed=1
+fi
+
 # BUNDLE (full gate only)
 if [[ $QUICK -eq 0 ]]; then
     bundle_log="$tmpdir/bundle.log"
@@ -145,7 +166,7 @@ echo
 echo 'STEP      STATUS  DETAIL                                    LOG'
 printf '%s\n'   '----      ------  ------                                    ---'
 # Shell arrays above are parallel; names are fixed in invocation order.
-names=(build tests bundle matrix)
+names=(build tests strict bundle matrix)
 for i in "${!names[@]}"; do
     printf '%-9s %-6s %-41s %s\n' "${names[$i]}" "${step_status[$i]:-FAIL}" "${step_detail[$i]:-missing}" "${step_log[$i]:-}"
 done

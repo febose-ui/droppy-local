@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import os
 import SwiftUI
 
 /// Strictly isolated two-process full-restart verification driver invoked only
@@ -75,13 +76,7 @@ enum DropRecipeRelaunchProbe {
         recipeStore: DropRecipeStore,
         session: DropRecipeSession
     ) -> Int {
-        final class Box: @unchecked Sendable {
-            private let lock = NSLock()
-            var count = 0
-            func inc() { lock.lock(); count += 1; lock.unlock() }
-            func value() -> Int { lock.lock(); defer { lock.unlock() }; return count }
-        }
-        let box = Box()
+        let box = LockedCounter()
         DropRecipeFS.setAccessProbe { _ in box.inc() }
         defer { DropRecipeFS.setAccessProbe(nil) }
 
@@ -189,19 +184,8 @@ enum DropRecipeRelaunchProbe {
     }
 }
 
-final class FSProbeCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-
-    func increment() {
-        lock.lock()
-        count += 1
-        lock.unlock()
-    }
-
-    var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return count
-    }
+final class FSProbeCounter: Sendable {
+    private let count = OSAllocatedUnfairLock(initialState: 0)
+    func increment() { count.withLock { $0 += 1 } }
+    var value: Int { count.withLock { $0 } }
 }

@@ -7,10 +7,6 @@ enum CloudArt {
     /// Rows write disjoint pixels, so sharing the buffer across
     /// `concurrentPerform` workers is safe; the type erases the compiler's
     /// conservative pointer non-Sendable diagnostic without changing ownership.
-    private struct PixelBuffer: @unchecked Sendable {
-        let base: UnsafeMutablePointer<UInt8>
-    }
-
     @MainActor private static var cache: [String: NSImage] = [:]
 
     @MainActor
@@ -55,9 +51,9 @@ enum CloudArt {
         // Rows are independent deterministic pixels. Generating them
         // concurrently keeps the artwork bit-for-bit identical while taking
         // the first Settings paint off the single-core critical path.
-        let pixels = PixelBuffer(base: data)
+        let pixels = UncheckedSendableBox(data)
         DispatchQueue.concurrentPerform(iterations: height) { y in
-            let data = pixels.base
+            let data = pixels.value
             for x in 0..<width {
                 let u = Double(x) / w
                 let v = Double(y) / h

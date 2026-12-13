@@ -1,17 +1,20 @@
 import Darwin
 import Foundation
+import os
 
 /// A tiny loopback-only JSON-lines listener. It binds 127.0.0.1 on an ephemeral
 /// port, never another interface, and requires the per-launch token inside every
 /// request. The handler forwards to the transport-independent `MCPEngine`.
-final class MCPLoopbackListener: @unchecked Sendable {
+final class MCPLoopbackListener: Sendable {
+    private struct State: Sendable {
+        var listenFD: Int32 = -1
+        var source: DispatchSourceRead?
+        var bound: UInt16?
+        var clients = 0
+    }
     private let handler: @Sendable (Data) async -> Data
     private let queue = DispatchQueue(label: "droppy.mcp.loopback", qos: .utility)
-    private let lock = NSLock()
-    private var listenFD: Int32 = -1
-    private var source: DispatchSourceRead?
-    private var bound: UInt16?
-    private var clients = 0
+    private let state = OSAllocatedUnfairLock(initialState: State())
     private let maxClients = 8
 
     init(handler: @escaping @Sendable (Data) async -> Data) {
@@ -20,9 +23,8 @@ final class MCPLoopbackListener: @unchecked Sendable {
 
     @discardableResult
     func start() -> UInt16? {
-        lock.lock()
-        defer { lock.unlock() }
-        if let bound { return bound }
+        state.withLock { state in
+        if let bound = state.bound { return bound }
 
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
@@ -61,45 +63,43 @@ final class MCPLoopbackListener: @unchecked Sendable {
         reader.setCancelHandler { Darwin.close(fd) }
         reader.resume()
 
-        listenFD = fd
-        source = reader
-        bound = port
+        state.listenFD = fd
+        state.source = reader
+        state.bound = port
         return port
+        }
     }
 
     func port() -> UInt16? {
-        lock.lock()
-        defer { lock.unlock() }
-        return bound
+        state.withLock { $0.bound }
     }
 
     func stop() {
-        lock.lock()
-        source?.cancel()
-        source = nil
-        listenFD = -1
-        bound = nil
-        lock.unlock()
+        state.withLock { state in
+            state.source?.cancel()
+            state.source = nil
+            state.listenFD = -1
+            state.bound = nil
+        }
     }
 
     private func decrementClients() {
-        lock.lock()
-        clients -= 1
-        lock.unlock()
+        state.withLock { $0.clients -= 1 }
     }
 
     private func acceptClients(_ fd: Int32) {
         while true {
             let client = accept(fd, nil, nil)
             if client < 0 { return }
-            lock.lock()
-            if clients >= maxClients {
-                lock.unlock()
+            let accepted = state.withLock { state -> Bool in
+                guard state.clients < maxClients else { return false }
+                state.clients += 1
+                return true
+            }
+            guard accepted else {
                 Darwin.close(client)
                 continue
             }
-            clients += 1
-            lock.unlock()
             Task.detached(priority: .utility) { [self, handler] in
                 await serve(client, using: handler)
                 decrementClients()

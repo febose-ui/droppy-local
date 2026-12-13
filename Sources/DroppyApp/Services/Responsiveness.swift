@@ -1,45 +1,48 @@
 import AppKit
 import Foundation
+import os
 
 /// A repeating timer that fires on a background queue, so sampling (pasteboard
 /// change counts, key flags, system stats) never wakes the main thread unless
 /// something actually changed.
-final class BackgroundTicker: @unchecked Sendable {
+final class BackgroundTicker: Sendable {
+    private struct State: Sendable {
+        var interval: TimeInterval
+        var isCancelled = false
+        var perfToken: UUID?
+    }
     private let timer: DispatchSourceTimer
-    private let lock = NSLock()
-    private var interval: TimeInterval
-    private var isCancelled = false
-    private var perfToken: UUID?
+    private let state: OSAllocatedUnfairLock<State>
 
     init(label: String, interval: TimeInterval, leeway: TimeInterval? = nil, qos: DispatchQoS = .utility,
          handler: @escaping @Sendable () -> Void) {
-        self.interval = interval
+        state = OSAllocatedUnfairLock(initialState: State(interval: interval))
         timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: label, qos: qos))
         timer.setEventHandler(handler: handler)
         timer.schedule(deadline: .now() + interval, repeating: interval,
                        leeway: .milliseconds(Int((leeway ?? interval * 0.25) * 1000)))
         timer.resume()
-        perfToken = RuntimeTimerRegistry.shared.trackBackground(label: label)
+        state.withLock { $0.perfToken = RuntimeTimerRegistry.shared.trackBackground(label: label) }
     }
 
     /// Changes the cadence; the next tick comes one new interval from now.
     func setInterval(_ newValue: TimeInterval, leeway: TimeInterval? = nil) {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !isCancelled, abs(newValue - interval) > 0.0001 else { return }
-        interval = newValue
-        timer.schedule(deadline: .now() + newValue, repeating: newValue,
-                       leeway: .milliseconds(Int((leeway ?? newValue * 0.25) * 1000)))
+        state.withLock { state in
+            guard !state.isCancelled, abs(newValue - state.interval) > 0.0001 else { return }
+            state.interval = newValue
+            timer.schedule(deadline: .now() + newValue, repeating: newValue,
+                           leeway: .milliseconds(Int((leeway ?? newValue * 0.25) * 1000)))
+        }
     }
 
     func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !isCancelled else { return }
-        isCancelled = true
-        timer.cancel()
-        RuntimeTimerRegistry.shared.untrackBackground(perfToken)
-        perfToken = nil
+        state.withLock { state in
+            guard !state.isCancelled else { return }
+            state.isCancelled = true
+            timer.cancel()
+            RuntimeTimerRegistry.shared.untrackBackground(state.perfToken)
+            state.perfToken = nil
+        }
     }
 
     deinit { cancel() }
@@ -167,10 +170,15 @@ final class MainThreadWatchdog: @unchecked Sendable {
     }
 }
 
-/// The last value a `BackgroundTicker` saw. Only its own serial queue touches it.
-final class TickerMemory<Value>: @unchecked Sendable {
-    var value: Value
-    init(_ value: Value) { self.value = value }
+/// The last value a `BackgroundTicker` saw. The lock makes ownership explicit
+/// instead of relying on the ticker queue as an unverifiable convention.
+final class TickerMemory<Value: Sendable>: Sendable {
+    private let storage: OSAllocatedUnfairLock<Value>
+    init(_ value: Value) { storage = OSAllocatedUnfairLock(initialState: value) }
+    var value: Value {
+        get { storage.withLock { $0 } }
+        set { storage.withLock { $0 = newValue } }
+    }
 }
 
 /// Runs `work` on the main actor from a callback whose thread is not
@@ -182,15 +190,11 @@ func onMain(_ work: @escaping @MainActor () -> Void) {
     if Thread.isMainThread {
         MainActor.assumeIsolated(work)
     } else {
-        let box = UncheckedWork(work)
-        Task { @MainActor in box.work() }
+        let box = UncheckedSendableBox(work)
+        Task { @MainActor in box.value() }
     }
 }
 
-private struct UncheckedWork: @unchecked Sendable {
-    let work: @MainActor () -> Void
-    init(_ work: @escaping @MainActor () -> Void) { self.work = work }
-}
 
 /// Runs a synchronous system call (Core Audio enumeration, `CGWindowList`, a
 /// SQLite read) on a utility task instead of on the main actor. A view can be
@@ -201,20 +205,19 @@ private struct UncheckedWork: @unchecked Sendable {
 /// The work and the current-ticket check are injected; the tests drive a
 /// suspended loader to prove the caller's actor stays free and that a late
 /// result is discarded.
-final class OffMainValueLoader<Value: Sendable>: @unchecked Sendable {
+final class OffMainValueLoader<Value: Sendable>: Sendable {
     private let load: @Sendable () -> Value
-    private let lock = NSLock()
-    private var generation: UInt64 = 0
+    private let generation = OSAllocatedUnfairLock(initialState: UInt64(0))
 
     init(load: @escaping @Sendable () -> Value) { self.load = load }
 
     /// Starts a load and returns its ticket. Call `resolved(_:)` with it.
     @discardableResult
     func loadFresh() -> UInt64 {
-        lock.lock()
-        defer { lock.unlock() }
-        generation &+= 1
-        return generation
+        generation.withLock { generation in
+            generation &+= 1
+            return generation
+        }
     }
 
     /// Waits for the value requested by `ticket` and returns it. Returns nil
@@ -223,7 +226,7 @@ final class OffMainValueLoader<Value: Sendable>: @unchecked Sendable {
     func resolved(_ ticket: UInt64) async -> Value? {
         let work = load
         let value = await Task.detached(priority: .utility) { work() }.value
-        let current = lock.withLock { generation == ticket }
+        let current = generation.withLock { $0 == ticket }
         return current ? value : nil
     }
 

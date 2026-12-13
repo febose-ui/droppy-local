@@ -274,8 +274,8 @@ public final class CaptureService: ObservableObject {
             return false
         }
         permission = .authorized
-        catalog = sources.catalog
-        nativeContent = sources.native
+        catalog = sources.value.catalog
+        nativeContent = sources.value.native
         return true
     }
 
@@ -293,10 +293,11 @@ public final class CaptureService: ObservableObject {
 
     /// The native content is an immutable snapshot handed back by ScreenCaptureKit
     /// and only read again on this main-actor service.
-    private struct LoadedSources: @unchecked Sendable {
+    private struct LoadedSourcesPayload {
         let catalog: CaptureSourceCatalog
         let native: SCShareableContent
     }
+    private typealias LoadedSources = UncheckedSendableBox<LoadedSourcesPayload>
 
     nonisolated private static func loadSources() async -> LoadedSources? {
         await withCheckedContinuation { (continuation: CheckedContinuation<LoadedSources?, Never>) in
@@ -321,10 +322,10 @@ public final class CaptureService: ObservableObject {
                         ownerPID: $0.owningApplication?.processID ?? 0
                     )
                 }
-                continuation.resume(returning: LoadedSources(
+                continuation.resume(returning: LoadedSources(LoadedSourcesPayload(
                     catalog: CaptureSourceCatalog(displays: displays, windows: windows),
                     native: content
-                ))
+                )))
             }
         }
     }

@@ -45,12 +45,7 @@ extension DropRecipeRelaunchProbe {
         win.displayIfNeeded()
 
         await historyStore.ensureLoaded()
-        final class FSBox: @unchecked Sendable {
-            private let lock = NSLock(); private var count = 0
-            func inc() { lock.lock(); count += 1; lock.unlock() }
-            func value() -> Int { lock.lock(); defer { lock.unlock() }; return count }
-        }
-        let fsBox = FSBox()
+        let fsBox = LockedCounter()
         DropRecipeFS.setAccessProbe { _ in fsBox.inc() }
         let unicodeResults = DropRecipeRecentSearch.search(batches: historyStore.batches, query: "café")
         let outputResults = DropRecipeRecentSearch.search(batches: historyStore.batches, query: "shared-web", filter: .completed)
@@ -161,11 +156,6 @@ extension DropRecipeRelaunchProbe {
             DropRecipeItemReport(id: UUID(), sourceURL: source, sourceName: name,
                                  sourceIdentity: sourceIdentity, outputIdentity: outputIdentity, status: status)
         }
-        final class ReceiptFSBox: @unchecked Sendable {
-            private let lock = NSLock(); private var count = 0
-            func inc() { lock.lock(); count += 1; lock.unlock() }
-            func value() -> Int { lock.lock(); defer { lock.unlock() }; return count }
-        }
 
         if phase == "receipt-seed" {
             await historyStore.ensureLoaded()
@@ -269,7 +259,7 @@ extension DropRecipeRelaunchProbe {
             guard let archived = historyStore.batches.first else {
                 return writeReceiptReport(["outcome": "seedFailed", "error": "archive empty"])
             }
-            let fsBox = ReceiptFSBox()
+            let fsBox = LockedCounter()
             DropRecipeFS.setAccessProbe { _ in fsBox.inc() }
             let textContent = DropRecipeBatchReceipt(batch: archived, recordSource: "archive")
                 .content(format: .text)
@@ -315,7 +305,7 @@ extension DropRecipeRelaunchProbe {
         let request = DropRecipeReceiptRequest.archive(batch, revision: historyStore.archiveRevision)
         let currentBefore = request.isCurrent(in: historyStore)
 
-        let renderBox = ReceiptFSBox()
+        let renderBox = LockedCounter()
         DropRecipeFS.setAccessProbe { _ in renderBox.inc() }
         let uncheckedReceipt = DropRecipeBatchReceipt(batch: batch, recordSource: request.recordSource)
         let textContent = uncheckedReceipt.content(format: .text)
@@ -325,7 +315,7 @@ extension DropRecipeRelaunchProbe {
         let textHash = sha256Hex(Data(textContent.utf8))
         let csvHash = sha256Hex(Data(csvContent.utf8))
 
-        let inspectBox = ReceiptFSBox()
+        let inspectBox = LockedCounter()
         DropRecipeFS.setAccessProbe { _ in inspectBox.inc() }
         let snapshot = DropRecipeHistoryVerification.inspectBatch(batch)
         DropRecipeFS.setAccessProbe(nil)

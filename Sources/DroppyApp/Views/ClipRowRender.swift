@@ -1,21 +1,21 @@
 import SwiftUI
+import os
 
 /// Measurement-only probe. SwiftUI can evaluate rows on more than one
 /// worker while a test reads the totals, so every mutation and read takes
 /// the same lock; the unchecked conformance is that lock invariant.
-final class ClipRowBuildProbe: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: [UUID: Int] = [:]
+final class ClipRowBuildProbe: Sendable {
+    private let storage = OSAllocatedUnfairLock(initialState: [UUID: Int]())
 
-    var counts: [UUID: Int] { lock.withLock { storage } }
+    var counts: [UUID: Int] { storage.withLock { $0 } }
 
     func record(_ id: UUID) {
-        lock.withLock { storage[id, default: 0] += 1 }
+        storage.withLock { $0[id, default: 0] += 1 }
     }
 
-    var total: Int { lock.withLock { storage.values.reduce(0, +) } }
-    func count(for id: UUID) -> Int { lock.withLock { storage[id] ?? 0 } }
-    func reset() { lock.withLock { storage.removeAll() } }
+    var total: Int { storage.withLock { $0.values.reduce(0, +) } }
+    func count(for id: UUID) -> Int { storage.withLock { $0[id] ?? 0 } }
+    func reset() { storage.withLock { $0.removeAll() } }
 }
 
 private struct ClipRowBuildProbeKey: EnvironmentKey {

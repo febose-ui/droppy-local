@@ -93,7 +93,7 @@ private extension String {
 /// Lock-protected inventory shared by timer owners and the energy probe.
 /// The unchecked conformance states exactly that `state` is the only mutable
 /// ownership boundary and every access goes through it.
-final class RuntimeTimerRegistry: @unchecked Sendable {
+final class RuntimeTimerRegistry: Sendable {
     struct Snapshot: Equatable {
         var total: Int
         var labels: [String: Int]

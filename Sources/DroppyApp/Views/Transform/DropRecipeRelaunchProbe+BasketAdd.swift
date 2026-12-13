@@ -70,13 +70,7 @@ extension DropRecipeRelaunchProbe {
                 batch: found.0, report: found.1, archiveRevision: historyStore.archiveRevision
             ))
         }
-
-        final class FSBox: @unchecked Sendable {
-            private let lock = NSLock(); private var count = 0
-            func inc() { lock.lock(); count += 1; lock.unlock() }
-            func value() -> Int { lock.lock(); defer { lock.unlock() }; return count }
-        }
-        let fsBox = FSBox()
+        let fsBox = LockedCounter()
         DropRecipeFS.setAccessProbe { _ in fsBox.inc() }
         let typeResults = DropRecipeRecentSearch.search(batches: historyStore.batches, query: "shared")
         DropRecipeFS.setAccessProbe(nil)

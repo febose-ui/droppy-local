@@ -13,11 +13,11 @@ extension AVAssetExportSession {
             await export()
             return
         }
-        let box = ExportSessionBox(session: self)
+        let box = UncheckedSendableBox(self)
         let poller = Task.detached(priority: .utility) {
             var last = Float(-1)
             while !Task.isCancelled {
-                let fraction = min(1, max(0, box.session.progress))
+                let fraction = min(1, max(0, box.value.progress))
                 if fraction != last {
                     last = fraction
                     report(TransformProgress(fraction: Double(fraction)))
@@ -33,6 +33,3 @@ extension AVAssetExportSession {
 
 /// Carries the session into the polling task; reading `.progress` on a live
 /// session from another task is the documented way to drive progress UI.
-private struct ExportSessionBox: @unchecked Sendable {
-    let session: AVAssetExportSession
-}

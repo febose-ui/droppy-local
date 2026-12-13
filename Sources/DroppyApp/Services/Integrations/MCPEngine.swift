@@ -1,35 +1,37 @@
 import Foundation
+import os
 
 /// A one-shot bridge between the notch's approval card and an async write.
 /// The first answer wins; an unanswered card resolves `false` at the timeout.
-private final class OneShotApproval: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Bool, Never>?
-    private var resolved: Bool?
+private final class OneShotApproval: Sendable {
+    private struct State: Sendable {
+        var continuation: CheckedContinuation<Bool, Never>?
+        var resolved: Bool?
+    }
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     func wait() async -> Bool {
         let value = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            lock.lock()
-            if let resolved {
-                lock.unlock()
-                continuation.resume(returning: resolved)
-                return
+            let prior = state.withLock { state -> Bool? in
+                if let resolved = state.resolved { return resolved }
+                state.continuation = continuation
+                return nil
             }
-            self.continuation = continuation
-            lock.unlock()
+            if let prior { continuation.resume(returning: prior) }
         }
         return value
     }
 
     func resolve(_ approved: Bool) {
-        lock.lock()
-        guard resolved == nil else { lock.unlock(); return }
-        resolved = approved
-        // A callback may answer before wait() installs its continuation.
-        // Remember the answer either way so an early "yes" is not lost.
-        let pending = continuation
-        continuation = nil
-        lock.unlock()
+        let pending = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+            guard state.resolved == nil else { return nil }
+            state.resolved = approved
+            // A callback may answer before wait() installs its continuation.
+            // Remember the answer either way so an early "yes" is not lost.
+            let pending = state.continuation
+            state.continuation = nil
+            return pending
+        }
         pending?.resume(returning: approved)
     }
 
