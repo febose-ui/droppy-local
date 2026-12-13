@@ -17,6 +17,73 @@ Items are numbered SW05-1, SW05-2, … with evidence.
 - **SW05-1: baseline measurement tooling and assertion-count baseline committed.** `scripts/test-timings.py` parses XCTest console logs into per-test and per-suite CSVs; its embedded fixture self-test passes (`test-timings self-test: PASS`). `scripts/count-assertions.py` lexically blanks comments/strings before counting `XCTAssert*`/`XCTFail`/bare `expect` call sites; its embedded fixture self-test passes (`count-assertions self-test: PASS`). The pre-speed-pass assertion baseline is `docs/swarm-dec12/assert-count-before.txt`: **8,250 assertion call sites across 205 Swift test files**. This count is a stability oracle, not a claim that lexical sites are runtime assertions.
 
 
+- **SW05-2: three-run baseline recorded and parsed.** `swift build` first finished green in 45.97 s with `build_exit=0` (load after build `24.58 12.24 6.48`; log `/tmp/swarm-tests-tooling-build-baseline.log`). Three unfiltered `swift test --no-parallel` runs all passed: **1,491 tests, 11 skipped, 0 failures** in each run. Shell/XCTest wall times and loads:
+
+  | Run | Shell wall | `/usr/bin/time` real | XCTest wall | Load before | Load after |
+  |---|---:|---:|---:|---|---|
+  | 1 | 211 s | 211.31 s | 192.750 s | 24.58 12.24 6.48 | 6.38 9.40 6.57 |
+  | 2 | 192 s | 191.26 s | 190.174 s | 6.38 9.40 6.57 | 6.14 7.66 6.38 |
+  | 3 | 197 s | 196.84 s | 195.711 s | 6.14 7.66 6.38 | 6.87 7.44 6.56 |
+
+  Medians: shell wall **196.84 s** (using `/usr/bin/time` real), XCTest wall **192.750 s**. Logs are `/tmp/swarm-tests-tooling-run{1,2,3}.log` with uptime metadata in `/tmp/swarm-tests-tooling-run{1,2,3}.meta`. Committed CSVs: `docs/swarm-dec12/baseline-test-timings.csv` (4,473 rows = 3 × 1,491; 33 skips, 0 failures) and `docs/swarm-dec12/baseline-suite-timings.csv`. Parser validation against run 1 produced exactly 1,491 test rows, 11 skips and 0 failures.
+
+  Slowest 30 tests, median seconds across the three runs:
+
+  | Median s | Test | Values |
+  |---:|---|---|
+  | 17.826 | `Relay5AccessibilityAndKeyboardTests.testRemainingIslandPagesAndSettingsPanesHaveValidKeyViewLoops` | 18.141,17.826,17.754 |
+  | 14.540 | `Relay5AccessibilityAndKeyboardTests.testPopulatedIslandPagesAndModalsExposeAccessibilityLabels` | 14.540,13.948,14.592 |
+  | 13.439 | `Relay5AccessibilityAndKeyboardTests.testSettingsPanesExposeAccessibilityLabels` | 13.275,13.681,13.439 |
+  | 11.847 | `PerfImageMemoryTests.testFiveHundredLargeImageThumbnailsStayBounded` | 11.544,12.093,11.847 |
+  | 9.092 | `AccessibilityAuditTests.testEverySurfaceExposesLabelsForEveryControl` | 9.092,8.690,9.430 |
+  | 6.082 | `LocalizationTests.testCatalogHasNoUnusedKeys` | 6.017,6.082,6.161 |
+  | 5.958 | `TransformAwkwardInputTests.testZipTwoGBSparseFileRoundTripsWithoutTouchingTheOriginal` | 5.958,5.685,6.240 |
+  | 4.203 | `ResponsivenessTests.testWatchdogLogsAStall` | 4.202,4.205,4.203 |
+  | 3.879 | `ShelfIntakeVisualPassTests.testSyntheticLegacyAndEvidenceRowsRenderAcrossWidthsAndAppearances` | 3.879,4.076,3.874 |
+  | 3.856 | `SettingsRedrawTests.testSettingsPaneSwitchLatency` | 4.256,3.785,3.856 |
+  | 3.820 | `DropRecipeSavedSelectorTests.testSavedSelectorOffscreenMatrixAndLayoutMeasurements` | 3.782,3.820,4.140 |
+  | 3.525 | `ClipboardScaleBenchmarkTests.testSearchOverTwelveHundredClipsStaysInsideFrameBudget` | 3.525,3.453,3.606 |
+  | 3.349 | `BasketFeatureTests.testPhysicalBasketRecipeRoundTrip501ResumeAndExportBack` | 3.995,3.349,3.152 |
+  | 3.263 | `DropRecipeSavedSelectorTests.testRenameFlowValidationEnterToSaveCancelAndCallbacks` | 3.231,3.263,3.553 |
+  | 2.992 | `DropRecipeWorkflowVisualPassTests.testSyntheticSetupAndMixedResultsSurfacesRenderForVisualPass` | 2.992,2.962,3.008 |
+  | 2.819 | `DropRecipeVisualPassTests.testSyntheticRecentAndReceiptSurfacesRenderForVisualPass` | 2.806,2.819,2.962 |
+  | 2.565 | `AgentGitTests.testCheckpointLeavesTheUsersWorkAloneAndUndoBringsItBack` | 2.565,2.535,3.158 |
+  | 2.391 | `Relay5AccessibilityAndKeyboardTests.testModalsAndSheetsSupportEscapeCancelDismissal` | 2.418,2.317,2.391 |
+  | 2.163 | `PropertyAndInvariantTests.testClipboardOrderedPruneAndSizeCapMatchNaiveOracle` | 2.185,2.150,2.163 |
+  | 2.009 | `BasketFeatureTests.testPhysicalProcessBasketReviewCancellationDiscardsPreview` | 2.009,1.997,2.088 |
+  | 1.916 | `ScreenshotHUDLayoutTests.testRendersFixtureStatesWithoutInvokingActions` | 1.892,1.953,1.916 |
+  | 1.724 | `AgentGitTests.testCheckpointKeepsLeadingWhitespaceInFileNames` | 1.724,1.702,2.025 |
+  | 1.684 | `DropRecipeReceiptTests.testHistoryRemovalGateThroughRecentWindowOffscreen` | 1.718,1.684,1.621 |
+  | 1.637 | `TimerDropletViewTests.testEnglishAndPortugueseRenderAtCompactAndDefaultWidths` | 1.627,1.837,1.637 |
+  | 1.509 | `DropRecipeFileTrayScaleTests.testFileTrayFiveHundredPlanningSaveRecentBasketAndCancellationMetrics` | 1.485,1.509,1.591 |
+  | 1.368 | `PerfImageMemoryTests.testFiveHundredShelfAndBasketImageFilesShareOneBoundedTypeIcon` | 1.368,1.400,1.362 |
+  | 1.340 | `SettingsPaneCostTests.testLiveActivitiesAndClipboardSectionCost` | 1.340,1.222,1.362 |
+  | 1.265 | `DropRecipeFileTrayScaleTests.testFileTrayRowInitialRenderMetricsAcrossSizes` | 1.265,1.215,1.271 |
+  | 1.209 | `AgentGitTests.testDiscardRemovesTheRefAndOutsideARepoThereIsNoCheckpoint` | 1.209,1.194,1.494 |
+  | 1.121 | `DropRecipeFileTrayScaleTests.testFileTrayFiveHundredRowInitialRenderMetrics` | 1.121,1.113,1.288 |
+
+  Slowest 15 suites, median wall seconds across the three runs:
+
+  | Median s | Suite | Tests | Values |
+  |---:|---|---:|---|
+  | 49.510 | `Relay5AccessibilityAndKeyboardTests` | 6 | 49.722,49.070,49.510 |
+  | 13.209 | `PerfImageMemoryTests` | 2 | 12.912,13.493,13.209 |
+  | 9.092 | `AccessibilityAuditTests` | 1 | 9.092,8.690,9.430 |
+  | 7.829 | `DropRecipeSavedSelectorTests` | 4 | 7.753,7.829,8.485 |
+  | 7.281 | `TransformAwkwardInputTests` | 9 | 7.448,6.824,7.281 |
+  | 7.022 | `BasketFeatureTests` | 27 | 7.760,7.022,6.881 |
+  | 6.513 | `LocalizationTests` | 16 | 6.445,6.513,6.600 |
+  | 6.197 | `AgentGitTests` | 4 | 6.197,6.120,7.543 |
+  | 5.568 | `DropRecipeInterruptedTests` | 15 | 5.461,5.568,5.636 |
+  | 4.626 | `ClipboardScaleBenchmarkTests` | 7 | 4.626,4.563,4.745 |
+  | 4.596 | `SettingsRedrawTests` | 2 | 5.006,4.524,4.596 |
+  | 4.258 | `ResponsivenessTests` | 5 | 4.256,4.260,4.258 |
+  | 4.120 | `DropRecipeReceiptTests` | 35 | 4.120,4.060,4.249 |
+  | 3.879 | `ShelfIntakeVisualPassTests` | 1 | 3.879,4.076,3.874 |
+  | 3.871 | `DropRecipeFileTrayScaleTests` | 3 | 3.871,3.838,4.150 |
+
+  Baseline probe values across runs: Clipboard 5,000 thirty distinct searches **159.31–164.75 ms**; repeated reads **5.61–5.79 ms**; warm 5,000-clip first frame **26.9–28.3 ms**; Launcher 5,000 medians **s 2.366–2.708, se 2.365–2.658, sea 2.352–2.568, searc 1.707–1.921, search 1.717–1.920, zzzzzz 1.011–1.246 ms CPU**; Notes 2,000 typed search average **3.36–3.50 ms CPU**. The prompt's older 540 ms Clipboard failure is therefore not reproduced in the quiet baseline, but the guard remains wall-clock and is a P1 conversion target.
+
 ## Notes for the integrator
 
 - Lane in progress.
