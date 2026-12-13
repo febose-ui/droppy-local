@@ -14,6 +14,7 @@ Generated for the current tree. "Bound" is the hard process-lifetime or on-disk 
 | Notes search index | live-note keyed; full passes evict deleted IDs and narrow passes cap stale entries at max(64, 2× live notes) | `NotesSearchIndexTests` mutation/deletion semantics and candidate-count guards |
 | Font lookup | 64 distinct typeface/size/weight keys, insertion-order eviction | `BoundedCacheTests` |
 | Agent icons | 16 icon keys, insertion-order eviction | `BoundedCacheTests` |
+| Shipped droplet artwork/`NSCache` | countLimit 16, system-evicted under pressure; key space itself is the small shipped-artwork table | source invariant in `DroppyDesign.swift`; bounded-cache coverage |
 | Settings cloud artwork | 12 size/seed keys, insertion-order eviction | `BoundedCacheTests`, deterministic art tests |
 | Now Playing source icons | 32 source keys, insertion-order eviction | `BoundedCacheTests` |
 | Now Playing queue artwork | 8 queue positions; positions no longer queued are evicted | queue artwork tests in media suites |
