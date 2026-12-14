@@ -10,6 +10,7 @@ struct AboutPane: View {
     let onReplayIntro: () -> Void
     @EnvironmentObject private var model: SettingsModel
     @State private var confirmReset = false
+    @State private var confirmPanelReset = false
 
     var body: some View {
         SPage {
@@ -27,12 +28,12 @@ struct AboutPane: View {
                             }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(AppIdentity.displayName)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(DroppyUI.emphasisFont(.semibold))
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                     .help(AppIdentity.displayName)
                                 Text(L10n.f("Version %@", version))
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -40,7 +41,7 @@ struct AboutPane: View {
                             }
                             Spacer()
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 50)
                         .accessibilityElement(children: .combine)
                     }
@@ -62,10 +63,7 @@ struct AboutPane: View {
                             SSetUp(label: L10n.s("Import…"), chevron: false, action: importSettings)
                         }
                     }
-                    SButtonRow(title: L10n.s("Reset panel size"), help: L10n.s("Return the island to its default size."), button: L10n.s("Reset")) {
-                        UserDefaults.droppy.removeObject(forKey: "settings.shelf.size")
-                        model.show(L10n.s("Panel size reset"))
-                    }
+                    SButtonRow(title: L10n.s("Reset panel size"), help: L10n.s("Return the island to its default size."), button: L10n.s("Reset…")) { confirmPanelReset = true }
                     SButtonRow(title: L10n.s("Hard reset"), help: L10n.s("Put the preferences in this window back to their defaults. Accent, surface and menu icon are kept."), button: L10n.s("Reset…")) { confirmReset = true }
                 }
             }
@@ -73,6 +71,15 @@ struct AboutPane: View {
                 SButtonRow(title: L10n.s("Introduction"), help: L10n.s("Play the opening of the island again."), button: L10n.s("Replay"), action: onReplayIntro)
             }
             .padding(.bottom, 12)
+        }
+
+        .confirmationDialog(L10n.s("Reset the island panel size?"), isPresented: $confirmPanelReset) {
+            Button(L10n.s("Reset"), role: .destructive) {
+                UserDefaults.droppy.removeObject(forKey: SettingsKey.shelfSize)
+                model.show(L10n.s("Panel size reset"))
+            }
+        } message: {
+            Text(L10n.s("This forgets the custom island width and height and returns the panel to its default size. Other settings are not affected."))
         }
         .confirmationDialog(L10n.s("Reset the preferences in this window?"), isPresented: $confirmReset) {
             Button(L10n.s("Reset"), role: .destructive) {
@@ -87,7 +94,7 @@ struct AboutPane: View {
     private func value(_ title: String, _ detail: String, help: String) -> some View {
         SRow(title: L10n.s(title), help: help) {
             Text(L10n.s(detail))
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)

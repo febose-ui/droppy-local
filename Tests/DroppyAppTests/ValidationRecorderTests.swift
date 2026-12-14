@@ -15,4 +15,10 @@ final class ValidationRecorderTests: XCTestCase {
         let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
         XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
     }
+    func testIslandCloseEventsUseTheSameDisplayFieldAsOpenEvents() {
+        XCTAssertEqual(ValidationRecorder.islandOpenFields(display: 42), ["display": "42"])
+        XCTAssertEqual(ValidationRecorder.islandCloseStartedEvent, "island-close-started")
+        XCTAssertEqual(ValidationRecorder.islandCloseCommittedEvent, "island-close-committed")
+    }
+
 }

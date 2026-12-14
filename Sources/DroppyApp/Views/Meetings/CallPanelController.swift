@@ -41,10 +41,10 @@ private struct CallPanelView: View {
                 VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                     CapsText(L10n.s("MEETINGS"), tint: DroppyUI.textTertiary, size: 9.5)
                     Text(L10n.s("No call detected"))
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(L10n.s("A Zoom, Teams or browser Meet call shows here with the controls that can be driven."))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

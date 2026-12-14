@@ -681,3 +681,35 @@ final class NoteDateTests: XCTestCase {
         XCTAssertEqual(NoteDue.ago(now.addingTimeInterval(-3 * 86_400), now: now), "3d ago")
     }
 }
+
+extension NotesTests {
+    /// The Notes search folds each note's title, body, checklist, tags and
+    /// attachments per keystroke. Five hundred notes must still narrow inside
+    /// a frame budget.
+    func testNotesSearchOverFiveHundredNotesStaysInsideAFrameBudget() {
+        let notes = (0..<500).map { index in
+            IslandNote(
+                text: "Note \(index) about #geo fieldwork and the coastal study",
+                body: "Bring the case study notes for chapter \(index % 12), plus the map extract and the data table for the river survey. #school",
+                checklist: [ChecklistItem(text: "Print the worksheet"), ChecklistItem(text: "Pack the clipboard")]
+            )
+        }
+        let index = NoteSearchIndex()
+        var matches = 0
+        let passes = 20
+        var firstCandidates = 0
+        let elapsed = PerfBudget.measureThreadCPUMs {
+            for pass in 0..<passes {
+                matches += index.filter(notes, query: "geo fieldwork").count
+                if pass == 0 { firstCandidates = index.lastCandidateCount }
+            }
+        }
+        print(String(format: "NOTES_SEARCH_BENCH notes=%d passes=%d elapsed_cpu_ms=%.2f per_pass_cpu_ms=%.2f matches=%d candidates=%d",
+                     500, passes, elapsed, elapsed / Double(passes), matches, firstCandidates))
+        XCTAssertEqual(matches, passes * 500)
+        XCTAssertEqual(firstCandidates, 500,
+                       "one cold keystroke scans the 500-note archive exactly once through the production index")
+        XCTAssertEqual(index.lastCandidateCount, 500,
+                       "the fixture matches every note, so repeated reads remain linear but reuse folded documents")
+    }
+}

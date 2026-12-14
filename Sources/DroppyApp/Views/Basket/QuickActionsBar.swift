@@ -98,7 +98,7 @@ enum QuickActionTileMetrics {
 /// drop on one to act on the files instead of keeping them.
 struct QuickActionsBar: View {
     @ObservedObject private var drag = FileDragState.shared
-    @AppStorage("settings.general.quickActions", store: .droppy) private var isEnabled = true
+    @AppStorage(SettingsKey.quickActions, store: .droppy) private var isEnabled = true
     @AppStorage(QuickAction.storageKey, store: .droppy) private var stored = QuickAction.serialize(QuickAction.defaultTiles)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -114,6 +114,8 @@ struct QuickActionsBar: View {
 }
 
 struct QuickActionsBarPresentation: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     let tiles: [QuickAction]
     let syntheticFeedback: [QuickAction: QuickActionDropFeedback]?
     let reduceMotionOverride: Bool?
@@ -143,7 +145,7 @@ struct QuickActionsBarPresentation: View {
                 }
             }
             Text(captionText)
-                .font(DroppyUI.font(9, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(captionColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -154,10 +156,10 @@ struct QuickActionsBarPresentation: View {
         }
         .padding(QuickActionTileMetrics.chromePadding)
         .frame(width: QuickActionTileMetrics.width(tileCount: tiles.count))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .background(chromeFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background((reduceTransparency || snapshotReduceTransparency) ? AnyShapeStyle(DroppyUI.panel) : AnyShapeStyle(.ultraThinMaterial), in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
+        .background(chromeFill, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
                 .strokeBorder(chromeStroke, lineWidth: 1)
         }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -422,7 +424,7 @@ struct QuickTilesEditor: View {
                 .accessibilityLabel(L10n.s("Add a tile"))
             }
         }
-        .padding(.horizontal, 2)
+        .padding(.horizontal, DroppyUI.Space.xxs)
         .background(.white.opacity(0.14), in: Capsule())
         .overlay { Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 1) }
         .clipShape(Capsule())
@@ -430,8 +432,8 @@ struct QuickTilesEditor: View {
 
     private func icon(_ symbol: String, opacity: Double) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(.white.opacity(opacity))
+            .font(DroppyUI.font(17, .semibold))
+            .foregroundStyle(DroppyUI.whiteForeground(opacity))
             .frame(width: 60, height: 50)
             .contentShape(Rectangle())
     }

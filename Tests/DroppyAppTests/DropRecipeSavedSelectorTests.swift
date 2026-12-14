@@ -8,7 +8,7 @@ import XCTest
 /// created, no real paths are pointed at, and hosting must not mutate recipe state.
 @MainActor
 final class DropRecipeSavedSelectorTests: XCTestCase {
-    private var windows: [NSWindow] = []
+    var windows: [NSWindow] = []
 
     override func tearDown() {
         L10n.applyOverride(nil)
@@ -100,167 +100,6 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
 
     // MARK: - Identity, immutable display, and staged-batch safety
 
-    func testDuplicateNamesKeepExactUUIDIdentityAndDisplayDoesNotMutateRecipesOrStagedJob() async throws {
-        L10n.applyOverride("en")
-        let defaults = TestDefaults.make().defaults
-        seedEmptyRecipeEnvelope(in: defaults)
-        let store = DropRecipeStore(defaults: defaults)
-        let first = store.create(name: "Shared Name", maxEdge: 900, outputFormat: .png)
-        let second = store.create(name: "Shared Name", maxEdge: 1800, outputFormat: .jpeg)
-        let session = DropRecipeSession(store: store, revealOutputs: { _ in })
-        session.selectRecipe(second.id)
-
-        let recipesBefore = store.recipes
-        let selectedBefore = store.selectedID
-        let persistedBefore = defaults.data(forKey: DropRecipeStore.storageKey)
-
-        let (window, hosting) = hostSelector(store: store, session: session, width: 770, height: 220)
-        try await settle(hosting, in: window)
-
-        XCTAssertEqual(store.recipes, recipesBefore, "rendering the selector must not rewrite recipes")
-        XCTAssertEqual(store.selectedID, selectedBefore, "rendering the selector must not rewrite selection")
-        XCTAssertEqual(defaults.data(forKey: DropRecipeStore.storageKey), persistedBefore,
-                       "rendering the selector must not write the isolated recipe store")
-        XCTAssertEqual(store.selectedRecipe?.id, second.id)
-
-        let popupMeasurement = measureSelectorControls(
-            in: hosting,
-            widthName: "identity",
-            width: 770,
-            locale: "en",
-            state: "duplicates"
-        ).popup
-        let popup = try XCTUnwrap(findPopup(in: hosting))
-        XCTAssertEqual(popup.numberOfItems, 2)
-        XCTAssertEqual(popup.itemTitle(at: 0), "Shared Name")
-        XCTAssertEqual(popup.itemTitle(at: 1), "Shared Name")
-        XCTAssertEqual(popup.indexOfSelectedItem, 1,
-                       "the second visually identical recipe must stay selected by exact UUID, not collapse to the first match")
-        XCTAssertNotNil(popupMeasurement)
-
-        // Stage against the first recipe using only a never-created synthetic URL.
-        // The path is deliberately absent; nothing is written or chmodded.
-        session.selectRecipe(first.id)
-        let syntheticInput = URL(fileURLWithPath: "/tmp/DroppySavedSelectorTests-never-created-\(UUID().uuidString).png")
-        session.stageFiles([syntheticInput], for: first)
-        let stagedBefore = try XCTUnwrap(session.stagedBatch)
-        XCTAssertEqual(stagedBefore.approvedRecipe.id, first.id)
-
-        session.selectRecipe(second.id)
-        XCTAssertEqual(session.stagedBatch, stagedBefore,
-                       "selecting another saved recipe must not replace the already staged job")
-        guard case .selectionChanged(let selected) = session.stagedDrift else {
-            return XCTFail("expected explicit selection drift after switching recipes, got \(String(describing: session.stagedDrift))")
-        }
-        XCTAssertEqual(selected.id, second.id)
-        XCTAssertEqual(session.stagedBatch?.approvedRecipe.id, first.id)
-        XCTAssertEqual(session.selectedRecipe?.shortSummary, "≤1800 px · JPEG · -web")
-
-        // Switching via the popup menu between identical names must resolve by exact UUID
-        // and update the selected preset's summary without replacing the staged batch.
-        popup.menu?.performActionForItem(at: 0)
-        try await settle(hosting, in: window)
-        XCTAssertEqual(store.selectedRecipe?.id, first.id)
-        XCTAssertEqual(session.selectedRecipe?.shortSummary, "≤900 px · PNG · -web")
-        XCTAssertEqual(session.stagedBatch, stagedBefore)
-    }
-
-    func testRenameFlowValidationEnterToSaveCancelAndCallbacks() async throws {
-        L10n.applyOverride("en")
-        let defaults = TestDefaults.make().defaults
-        seedEmptyRecipeEnvelope(in: defaults)
-        let store = DropRecipeStore(defaults: defaults)
-        let first = store.create(name: "Shared Name", maxEdge: 1280, outputFormat: .png, suffix: "-one")
-        let second = store.create(name: "Shared Name", maxEdge: 2048, outputFormat: .heic, suffix: "-two")
-        let session = DropRecipeSession(store: store, revealOutputs: { _ in })
-        session.selectRecipe(second.id)
-
-        // Stage a synthetic batch on `first` so rename/new/delete/cancel never replace it.
-        let syntheticInput = URL(fileURLWithPath: "/tmp/DroppySavedSelectorRenameTest-\(UUID().uuidString).png")
-        session.stageFiles([syntheticInput], for: first)
-        let stagedBefore = try XCTUnwrap(session.stagedBatch)
-
-        let (window, hosting) = hostSelector(store: store, session: session, width: 770, height: 260)
-        try await settle(hosting, in: window)
-
-        // 1. Click Rename -> inline text field appears prefilled with selected recipe's name.
-        let renameProxy = try XCTUnwrap(selectorProxy(titled: "Rename", in: hosting, state: "long"))
-        clickView(renameProxy, in: window, hosting: hosting)
-        try await settle(hosting, in: window)
-
-        let field = try XCTUnwrap(findTextField(placeholder: L10n.s("Recipe name"), in: hosting))
-        XCTAssertEqual(field.stringValue, "Shared Name")
-
-        // 2. Whitespace-only input disables Save and refuses both Save-click and Enter-to-save.
-        setTextFieldValue("   \t  ", on: field)
-        try await settle(hosting, in: window)
-        if let saveProxy = selectorProxy(titled: L10n.s("Save"), in: hosting, state: "rename") {
-            clickView(saveProxy, in: window, hosting: hosting)
-            try await settle(hosting, in: window)
-        }
-        submitTextField(field)
-        try await settle(hosting, in: window)
-        XCTAssertNotNil(findTextField(placeholder: L10n.s("Recipe name"), in: hosting),
-                        "whitespace Save/Enter must keep rename open rather than committing empty")
-        XCTAssertEqual(store.recipes.first(where: { $0.id == second.id })?.name, "Shared Name")
-
-        // 3. Valid trimmed name enables Save and Enter-to-save renames ONLY the exact selected UUID.
-        setTextFieldValue("  Print Masters  ", on: field)
-        try await settle(hosting, in: window)
-        submitTextField(field)
-        try await settle(hosting, in: window)
-
-        XCTAssertNil(findTextField(placeholder: L10n.s("Recipe name"), in: hosting),
-                     "Enter-to-save must close the rename row")
-        XCTAssertEqual(store.recipes.first(where: { $0.id == second.id })?.name, "Print Masters")
-        XCTAssertEqual(store.recipes.first(where: { $0.id == first.id })?.name, "Shared Name",
-                       "duplicate-named sibling must remain unchanged")
-        XCTAssertEqual(session.stagedBatch, stagedBefore)
-
-        // 4. Open Rename again, edit draft, click Cancel -> discards draft cleanly.
-        let renameProxyAgain = try XCTUnwrap(selectorProxy(titled: "Rename", in: hosting, state: "long"))
-        clickView(renameProxyAgain, in: window, hosting: hosting)
-        try await settle(hosting, in: window)
-        let fieldAgain = try XCTUnwrap(findTextField(placeholder: L10n.s("Recipe name"), in: hosting))
-        setTextFieldValue("Discarded Draft", on: fieldAgain)
-        try await settle(hosting, in: window)
-        let cancelProxy = try XCTUnwrap(selectorProxy(titled: "Cancel", in: hosting, state: "rename"))
-        clickView(cancelProxy, in: window, hosting: hosting)
-        try await settle(hosting, in: window)
-        XCTAssertNil(findTextField(placeholder: L10n.s("Recipe name"), in: hosting))
-        XCTAssertEqual(store.recipes.first(where: { $0.id == second.id })?.name, "Print Masters")
-
-        // 5. Open Rename again and click Save button with a new valid name.
-        let renameProxyThird = try XCTUnwrap(selectorProxy(titled: "Rename", in: hosting, state: "long"))
-        clickView(renameProxyThird, in: window, hosting: hosting)
-        try await settle(hosting, in: window)
-        let fieldThird = try XCTUnwrap(findTextField(placeholder: L10n.s("Recipe name"), in: hosting))
-        setTextFieldValue("Catalog Final", on: fieldThird)
-        try await settle(hosting, in: window)
-        let saveProxyThird = try XCTUnwrap(selectorProxy(titled: "Save", in: hosting, state: "rename"))
-        clickView(saveProxyThird, in: window, hosting: hosting)
-        try await settle(hosting, in: window)
-        XCTAssertNil(findTextField(placeholder: L10n.s("Recipe name"), in: hosting))
-        XCTAssertEqual(store.recipes.first(where: { $0.id == second.id })?.name, "Catalog Final")
-        XCTAssertEqual(store.recipes.first(where: { $0.id == first.id })?.name, "Shared Name")
-
-        // 6. New and Delete callbacks preserve expected store transitions without touching stagedBatch.
-        let newProxy = try XCTUnwrap(selectorProxy(titled: "New", in: hosting, state: "long"))
-        clickView(newProxy, in: window, hosting: hosting)
-        try await settle(hosting, in: window)
-        XCTAssertEqual(store.recipes.count, 3)
-        let createdID = try XCTUnwrap(store.selectedID)
-        XCTAssertNotEqual(createdID, first.id)
-        XCTAssertNotEqual(createdID, second.id)
-
-        let deleteButton = try XCTUnwrap(findSelectorDeleteButton(in: hosting))
-        deleteButton.performClick(nil)
-        try await settle(hosting, in: window)
-        XCTAssertEqual(store.recipes.count, 2)
-        XCTAssertFalse(store.recipes.contains(where: { $0.id == createdID }))
-        XCTAssertEqual(session.stagedBatch, stagedBefore)
-    }
-
     func testExtremeLongRecipeNameClampsInsideSelectorCard() async throws {
         L10n.applyOverride("en")
         let defaults = TestDefaults.make().defaults
@@ -293,14 +132,14 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
 
     // MARK: - Fixture construction
 
-    private enum SelectorFixtureState: String {
+    enum SelectorFixtureState: String {
         case longName = "long"
         case empty
         case rename
         case warning
     }
 
-    private func makeFixture(state: SelectorFixtureState) -> (store: DropRecipeStore, session: DropRecipeSession) {
+    func makeFixture(state: SelectorFixtureState) -> (store: DropRecipeStore, session: DropRecipeSession) {
         let defaults = TestDefaults.make().defaults
         switch state {
         case .warning:
@@ -334,11 +173,11 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return (store, DropRecipeSession(store: store, revealOutputs: { _ in }))
     }
 
-    private func seedEmptyRecipeEnvelope(in defaults: UserDefaults) {
+    func seedEmptyRecipeEnvelope(in defaults: UserDefaults) {
         defaults.set(Data(#"{"schemaVersion":1,"recipes":[]}"#.utf8), forKey: DropRecipeStore.storageKey)
     }
 
-    private func hostSelector(store: DropRecipeStore, session: DropRecipeSession,
+    func hostSelector(store: DropRecipeStore, session: DropRecipeSession,
                               width: CGFloat, height: CGFloat,
                               initialRenameDraft: String? = nil) -> (NSWindow, NSHostingView<some View>) {
         let root = ZStack {
@@ -374,7 +213,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
 
     // MARK: - Native measurement and evidence
 
-    private struct ControlMeasurement: Codable {
+    struct ControlMeasurement: Codable {
         let kind: String
         let title: String
         let x: Double
@@ -390,7 +229,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         var midY: Double { y + height / 2 }
     }
 
-    private struct LayoutEvidence: Codable {
+    struct LayoutEvidence: Codable {
         let widthName: String
         let width: Double
         let locale: String
@@ -413,7 +252,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         }
     }
 
-    private func measureSelectorControls(in hosting: NSView, widthName: String, width: CGFloat,
+    func measureSelectorControls(in hosting: NSView, widthName: String, width: CGFloat,
                                          locale: String, state: String) -> LayoutEvidence {
         var controls: [ControlMeasurement] = []
         var popupIndex: Int?
@@ -511,7 +350,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         )
     }
 
-    private func selectorProxy(titled title: String, in hosting: NSView, state: String) -> NSView? {
+    func selectorProxy(titled title: String, in hosting: NSView, state: String) -> NSView? {
         var stepperMinY = Double.greatestFiniteMagnitude
         walkViews(in: hosting) { view in
             if String(describing: type(of: view)) == "EditTrackingStepper" {
@@ -550,7 +389,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         }
     }
 
-    private func findSelectorDeleteButton(in hosting: NSView) -> NSButton? {
+    func findSelectorDeleteButton(in hosting: NSView) -> NSButton? {
         var stepperMinY = Double.greatestFiniteMagnitude
         walkViews(in: hosting) { view in
             if String(describing: type(of: view)) == "EditTrackingStepper" {
@@ -567,7 +406,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return found
     }
 
-    private func findTextField(placeholder: String, in hosting: NSView) -> NSTextField? {
+    func findTextField(placeholder: String, in hosting: NSView) -> NSTextField? {
         var found: NSTextField?
         walkViews(in: hosting) { view in
             guard found == nil, let field = view as? NSTextField, field.placeholderString == placeholder else { return }
@@ -576,7 +415,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return found
     }
 
-    private func setTextFieldValue(_ value: String, on field: NSTextField) {
+    func setTextFieldValue(_ value: String, on field: NSTextField) {
         field.stringValue = value
         NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
         if let delegate = field.delegate {
@@ -584,7 +423,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         }
     }
 
-    private func submitTextField(_ field: NSTextField) {
+    func submitTextField(_ field: NSTextField) {
         if let action = field.action {
             NSApp.sendAction(action, to: field.target, from: field)
         }
@@ -593,7 +432,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         }
     }
 
-    private func clickView(_ view: NSView, in window: NSWindow, hosting: NSView) {
+    func clickView(_ view: NSView, in window: NSWindow, hosting: NSView) {
         let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
         let timestamp = ProcessInfo.processInfo.systemUptime
         if let down = NSEvent.mouseEvent(
@@ -624,7 +463,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         }
     }
 
-    private func focusRingViews(in hosting: NSView) -> [NSView] {
+    func focusRingViews(in hosting: NSView) -> [NSView] {
         var found: [NSView] = []
         walkViews(in: hosting) { view in
             if String(describing: type(of: view)) == "_FocusRingView" {
@@ -634,14 +473,14 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return found
     }
 
-    private func walkViews(in view: NSView, visit: (NSView) -> Void) {
+    func walkViews(in view: NSView, visit: (NSView) -> Void) {
         visit(view)
         for subview in view.subviews {
             walkViews(in: subview, visit: visit)
         }
     }
 
-    private func findControl(titled title: String, in hosting: NSView) -> NSControl? {
+    func findControl(titled title: String, in hosting: NSView) -> NSControl? {
         var found: NSControl?
         walkViews(in: hosting) { view in
             guard found == nil, let control = view as? NSControl else { return }
@@ -654,7 +493,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return found
     }
 
-    private func findPopup(in hosting: NSView) -> NSPopUpButton? {
+    func findPopup(in hosting: NSView) -> NSPopUpButton? {
         var found: NSPopUpButton?
         walkViews(in: hosting) { view in
             if found == nil, let popup = view as? NSPopUpButton {
@@ -664,7 +503,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return found
     }
 
-    private func keyViewProxies(in hosting: NSView) -> [NSView] {
+    func keyViewProxies(in hosting: NSView) -> [NSView] {
         var found: [NSView] = []
         walkViews(in: hosting) { view in
             if String(describing: type(of: view)) == "KeyViewProxy" {
@@ -674,7 +513,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return found
     }
 
-    private func accessibilityDump(of object: Any, depth: Int = 0) -> String {
+    func accessibilityDump(of object: Any, depth: Int = 0) -> String {
         guard let ax = object as? NSAccessibilityProtocol else { return "" }
         var lines: [String] = []
         let role = ax.accessibilityRole()?.rawValue ?? ""
@@ -688,7 +527,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
-    private func debugHierarchy(of root: NSView) -> String {
+    func debugHierarchy(of root: NSView) -> String {
         var lines: [String] = []
         func walk(_ view: NSView, depth: Int) {
             let frame = view.convert(view.bounds, to: root)
@@ -701,7 +540,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         return lines.joined(separator: "\n")
     }
 
-    private func writeEvidence(_ measurement: LayoutEvidence, hosting: NSView) {
+    func writeEvidence(_ measurement: LayoutEvidence, hosting: NSView) {
         guard let directory = ProcessInfo.processInfo.environment["DROPPY_RECIPE_SELECTOR_SHOT_DIR"] else { return }
         let dir = URL(fileURLWithPath: directory, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -717,7 +556,7 @@ final class DropRecipeSavedSelectorTests: XCTestCase {
         }
     }
 
-    private func settle(_ hosting: NSView, in window: NSWindow) async throws {
+    func settle(_ hosting: NSView, in window: NSWindow) async throws {
         for _ in 0..<8 {
             try await Task.sleep(for: .milliseconds(20))
             hosting.layoutSubtreeIfNeeded()

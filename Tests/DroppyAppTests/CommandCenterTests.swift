@@ -66,6 +66,8 @@ final class CommandCenterTests: XCTestCase {
             tiles: base.tiles.filter { $0.page != .tools }
         )
         XCTAssertEqual(hidden.adding(.timers, to: .tools), hidden)
+        XCTAssertEqual(hidden.moving(.playback, to: .tools), hidden,
+                       "moving onto a hidden page is a no-op too")
     }
 
     func testMovingPageOnlySwapsNeighbours() {
@@ -232,11 +234,16 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 0, layout: .grid), 132)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .grid), 74)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .grid), 74)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid), 146)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .list), 74)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .list), 146)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 196)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid), 154)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .list), 76)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .list), 158)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 240)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 8, layout: .focus), 74)
+        // System/Tools pages are taller: two 100pt rows (plus the 8pt gap) fit
+        // inside the 220 cap, and their three-row list fits under the 244 cap.
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .system), 210)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .tools), 210)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list, page: .system), 240)
     }
 
     func testPinnedChromeInsetPreservesTheVisibleTileArea() {
@@ -261,17 +268,27 @@ final class CommandCenterTests: XCTestCase {
         )
     }
 
+    func testCommandCenterMetricsAndTileAreaScaleAtXLargeDynamicType() {
+        let scale = DroppyUI.typeScale(for: .accessibility3)
+        XCTAssertGreaterThan(scale, 1.0)
+        XCTAssertGreaterThan(
+            CommandCenterMetrics.boardHeight(tileCount: 4, layout: .grid, scale: scale),
+            CommandCenterMetrics.boardHeight(tileCount: 4, layout: .grid, scale: 1.0)
+        )
+        XCTAssertGreaterThan(
+            CommandCenterMetrics.pinnedChromeRowHeight(scale: scale),
+            CommandCenterMetrics.pinnedChromeRowHeight(scale: 1.0)
+        )
+    }
+
     func testScrollingTilesUseNarrowServiceSubscriptions() throws {
+        let tilesSource = try commandCenterTileSource()
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var tilesSource = ""
         var boardSource = ""
         for _ in 0..<6 {
-            let tilesCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
-            let boardCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
-            if FileManager.default.fileExists(atPath: tilesCandidate.path),
-               FileManager.default.fileExists(atPath: boardCandidate.path) {
-                tilesSource = try String(contentsOf: tilesCandidate, encoding: .utf8)
-                boardSource = try String(contentsOf: boardCandidate, encoding: .utf8)
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                boardSource = try String(contentsOf: candidate, encoding: .utf8)
                 break
             }
             directory = directory.deletingLastPathComponent()
@@ -448,20 +465,29 @@ final class CommandCenterTests: XCTestCase {
                       "the real menu popup must use the canopy-scroll-aware panel")
     }
 
-    func testOutputTileMenuKeepsCardChrome() throws {
+    /// Every CommandCenter tile source, joined. The tile views are split by
+    /// responsibility (shell/factory, media, system, droplets), so a structural
+    /// check must follow a tile into whichever file now owns it.
+    func commandCenterTileSource() throws -> String {
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var source = ""
         for _ in 0..<6 {
-            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
-            if FileManager.default.fileExists(atPath: candidate.path) {
-                source = try String(contentsOf: candidate, encoding: .utf8)
-                break
+            let folder = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+                    .filter { $0.lastPathComponent.hasPrefix("CommandCenterTiles") && $0.pathExtension == "swift" }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
             }
             directory = directory.deletingLastPathComponent()
         }
+        return ""
+    }
+
+    func testOutputTileMenuKeepsCardChrome() throws {
+        let source = try commandCenterTileSource()
         XCTAssertFalse(source.isEmpty, "command tile source not found above \(#filePath)")
         guard let start = source.range(of: "struct OutputCommandTile"),
-              let end = source.range(of: "struct ScreenshotCommandTile") else {
+              let end = source.range(of: "\nstruct ", range: start.upperBound..<source.endIndex) else {
             XCTFail("output tile source not found")
             return
         }
@@ -528,16 +554,7 @@ final class CommandCenterTests: XCTestCase {
     }
 
     func testCommandCenterIconButtonsHaveRealHitTargets() throws {
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var source = ""
-        for _ in 0..<6 {
-            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
-            if FileManager.default.fileExists(atPath: candidate.path) {
-                source = try String(contentsOf: candidate, encoding: .utf8)
-                break
-            }
-            directory = directory.deletingLastPathComponent()
-        }
+        let source = try commandCenterTileSource()
         XCTAssertFalse(source.isEmpty)
         guard let meetings = source.range(of: "Image(systemName: \"video\")"),
               let timer = source.range(of: "TimerDropletService.shared.toggle()") else {
@@ -583,5 +600,29 @@ final class CommandCenterTests: XCTestCase {
             boardSource.contains("scrollEdgeEffectStyle"),
             "the system edge effect is a compositor effect invisible to bitmap evidence and absent on the material fallback; the mask replaces it"
         )
+    }
+}
+
+extension CommandCenterTests {
+    func testGridAndViewportUseTheSameLargeTypeColumnCount() {
+        XCTAssertEqual(CommandCenterMetrics.gridColumns(scale: DroppyUI.typeScale(for: .xxLarge)), 2)
+        let scale = DroppyUI.typeScale(for: .xxxLarge)
+        XCTAssertEqual(CommandCenterMetrics.gridColumns(scale: scale), 1)
+        XCTAssertGreaterThan(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .grid, scale: scale),
+                             CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .grid, scale: scale))
+    }
+
+    /// The tile width stays fixed while the text scales, so large-type tiles
+    /// wrap onto more lines; rows grow faster than a linear scale from 1.2×.
+    func testLargeTypeTileRowsGrowFasterThanTheText() {
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0), 72)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.47), 72 * 1.47 * 1.35, accuracy: 0.001)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.07), 72 * 1.07, accuracy: 0.001)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .system), 100)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .tools), 100)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .system, layout: .list), 74)
+        let large = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.47)
+        let small = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.0)
+        XCTAssertGreaterThan(large, small * 1.47)
     }
 }

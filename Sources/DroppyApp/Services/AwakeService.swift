@@ -20,8 +20,11 @@ final class AwakeService: ObservableObject {
     private var lidAssertionID: IOPMAssertionID = 0
     private var expiryTimer: Timer?
     private var lidSafetyTimer: Timer?
+    private let timerRegistry: RuntimeTimerRegistry
 
-    init() {}
+    init(timerRegistry: RuntimeTimerRegistry = .shared) {
+        self.timerRegistry = timerRegistry
+    }
 
     deinit {
         let id = assertionID
@@ -66,6 +69,7 @@ final class AwakeService: ObservableObject {
                 }
                 timer.tolerance = 5
                 RunLoop.main.add(timer, forMode: .common)
+                timerRegistry.track(timer, label: "timer.awake.end")
                 expiryTimer = timer
             }
         } else {
@@ -108,6 +112,7 @@ final class AwakeService: ObservableObject {
             }
             timer.tolerance = 10
             RunLoop.main.add(timer, forMode: .common)
+            timerRegistry.track(timer, label: "timer.awake.lid-safety")
             lidSafetyTimer = timer
             checkLidSafety(minimumBattery: minimumBattery)
         } else {

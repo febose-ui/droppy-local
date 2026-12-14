@@ -36,6 +36,7 @@ final class CalendarService: ObservableObject {
     @Published private(set) var lookahead: [CalendarEntry] = []
     @Published private(set) var accessGranted = false
     @Published private(set) var accessDenied = false
+    @Published private(set) var isLoading = false
     @Published private(set) var loadedRange: DateInterval?
 
     private let store = EKEventStore()
@@ -51,6 +52,19 @@ final class CalendarService: ObservableObject {
     /// came from; a newer read lifts the 20s skip in `load`.
     private var publishedGeneration = -1
     private var previewMode = false
+    private struct DayEventsCacheKey: Hashable {
+        let startOfDay: Date
+        let usesFullToday: Bool
+        let calendarIdentifier: Calendar.Identifier
+        let timeZoneIdentifier: String
+    }
+    private var dayEventsCache: [DayEventsCacheKey: [CalendarEntry]] = [:]
+    private var dayScheduleGroupsCache: [DayEventsCacheKey: [(category: ScheduleCategory, entries: [CalendarEntry])]] = [:]
+
+    private func invalidateDayCaches() {
+        dayEventsCache.removeAll(keepingCapacity: true)
+        dayScheduleGroupsCache.removeAll(keepingCapacity: true)
+    }
 
     /// Pre-indexed day buckets for O(1) `events(on:)` / `hasEvents(on:)` lookups
     /// instead of scanning and re-sorting `monthEntries` on every SwiftUI render.
@@ -248,6 +262,10 @@ final class CalendarService: ObservableObject {
             return
         }
 
+        isLoading = true
+        defer {
+            if ticket == requestID { isLoading = false }
+        }
         guard await ensureAccess(), ticket == requestID, !Task.isCancelled else { return }
         let today = calendarStartOfToday()
         let calendar = Calendar.current
@@ -304,12 +322,14 @@ final class CalendarService: ObservableObject {
         let compact = todayEvents.filter { !$0.isAllDay && $0.category != "canvas-homework" }
         if entries != compact { entries = compact }
         loadedRange = DateInterval(start: start, end: end)
+        invalidateDayCaches()
         lastRefresh = Date()
         publishedGeneration = generation
     }
 
     /// Fills the service with sample events for offscreen design snapshots.
-    func seedForPreview(_ items: [CalendarEntry]) {
+    func seedForPreview(_ items: [CalendarEntry], accessDenied denied: Bool = false,
+                        isLoading loading: Bool = false, hasLoadedRange: Bool = true) {
         previewMode = true
         let calendar = Calendar.current
         let sorted = items.sorted { $0.start < $1.start }
@@ -323,8 +343,11 @@ final class CalendarService: ObservableObject {
         // Homework lives in its own published list (fed by the timetable source
         // at refresh time), so previews must seed it too or they show live data.
         homework = items.filter { $0.category == "canvas-homework" }
-        accessGranted = true
-        accessDenied = false
+        loadedRange = hasLoadedRange ? DateInterval(start: .distantPast, end: .distantFuture) : nil
+        invalidateDayCaches()
+        accessGranted = !denied
+        accessDenied = denied
+        isLoading = loading
     }
 
     private func ensureAccess() async -> Bool {
@@ -364,160 +387,5 @@ enum NSColorHex {
             Int(round(converted.greenComponent * 255)),
             Int(round(converted.blueComponent * 255))
         )
-    }
-}
-
-
-extension CalendarEntry {
-    func occurs(in dayInterval: Range<Date>) -> Bool {
-        start < dayInterval.upperBound && (end > dayInterval.lowerBound || start >= dayInterval.lowerBound)
-    }
-
-    func occurs(on day: Date, calendar: Calendar = .current) -> Bool {
-        let startOfDay = calendar.startOfDay(for: day)
-        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return false }
-        return occurs(in: startOfDay..<nextDay)
-    }
-
-    /// "Home Learning Maths T1W8 [Grade 11 A Level Mathematics (Year 1)]"
-    /// becomes ("Home Learning Maths T1W8", "Mathematics (Year 1)").
-    var homeworkParts: (title: String, subject: String?) {
-        guard title.hasSuffix("]"), let range = title.range(of: " [", options: .backwards) else {
-            return (title, nil)
-        }
-        let name = String(title[..<range.lowerBound])
-        var subject = String(title[range.upperBound...].dropLast())
-        for prefix in ["Grade 11 A Level ", "Grade 11 ", "A Level "] {
-            if subject.hasPrefix(prefix) { subject.removeFirst(prefix.count) }
-        }
-        return (name, subject.isEmpty ? nil : subject)
-    }
-
-    /// Tests, exams and quizzes: a timetabled exam, or homework whose title
-    /// names one ("Maths Cycle Test"). Practice for an assessment is not one.
-    var isAssessment: Bool {
-        if category == "exams" { return true }
-        // Zero-allocation ASCII word scan over the title portion before " [...]".
-        let titleSlice: Substring
-        if title.hasSuffix("]"), let bracket = title.range(of: " [", options: .backwards) {
-            titleSlice = title[..<bracket.lowerBound]
-        } else {
-            titleSlice = title[...]
-        }
-        let utf8 = titleSlice.utf8
-        var idx = utf8.startIndex
-        let end = utf8.endIndex
-        @inline(__always)
-        func isASCIILetter(_ b: UInt8) -> Bool {
-            (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
-        }
-        while idx < end {
-            while idx < end, !isASCIILetter(utf8[idx]) { utf8.formIndex(after: &idx) }
-            let wordStart = idx
-            while idx < end, isASCIILetter(utf8[idx]) { utf8.formIndex(after: &idx) }
-            let len = utf8.distance(from: wordStart, to: idx)
-            if len == 4 || len == 5 {
-                if Self.matchesAssessmentWord(utf8, from: wordStart, length: len) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    private static func matchesAssessmentWord(
-        _ utf8: Substring.UTF8View,
-        from start: String.Index,
-        length: Int
-    ) -> Bool {
-        @inline(__always)
-        func lower(_ b: UInt8) -> UInt8 { (b >= 65 && b <= 90) ? (b &+ 32) : b }
-        let i0 = start
-        let i1 = utf8.index(after: i0)
-        let i2 = utf8.index(after: i1)
-        let i3 = utf8.index(after: i2)
-        let c0 = lower(utf8[i0])
-        let c1 = lower(utf8[i1])
-        let c2 = lower(utf8[i2])
-        let c3 = lower(utf8[i3])
-        if length == 4 {
-            // "test", "exam", "quiz", "mock"
-            return (c0 == 116 && c1 == 101 && c2 == 115 && c3 == 116)
-                || (c0 == 101 && c1 == 120 && c2 == 97 && c3 == 109)
-                || (c0 == 113 && c1 == 117 && c2 == 105 && c3 == 122)
-                || (c0 == 109 && c1 == 111 && c2 == 99 && c3 == 107)
-        }
-        let i4 = utf8.index(after: i3)
-        let c4 = lower(utf8[i4])
-        guard c4 == 115 else { return false } // trailing 's'
-        // "tests", "exams", "mocks"
-        return (c0 == 116 && c1 == 101 && c2 == 115 && c3 == 116)
-            || (c0 == 101 && c1 == 120 && c2 == 97 && c3 == 109)
-            || (c0 == 109 && c1 == 111 && c2 == 99 && c3 == 107)
-    }
-
-    /// A Canvas deadline, as opposed to something happening at a time. Canvas
-    /// also files timetabled support lessons under homework; those aren't.
-    var isHomeworkDeadline: Bool {
-        category == "canvas-homework" && !TimetableSource.isSupportSession(title)
-    }
-
-    var scheduleCategory: ScheduleCategory {
-        if isAssessment { return .test }
-        if isHomeworkDeadline { return .homework }
-        switch category {
-        case "sch-break", "sch-lunch", "sch-free": return .breaks
-        case nil: return .event
-        default: return .lesson
-        }
-    }
-
-    private static let classCodeSuffixRegex = try! NSRegularExpression(pattern: #"\s*\(\d{1,2}[A-Za-z]*/[^)]*\)\s*$"#)
-
-    /// The title without the class code Canvas appends, "(11R/Geog-A/S)".
-    var homeworkDisplayTitle: String {
-        let title = homeworkParts.title
-        guard title.contains("(") else { return title.trimmingCharacters(in: .whitespaces) }
-        let nsRange = NSRange(location: 0, length: (title as NSString).length)
-        return Self.classCodeSuffixRegex
-            .stringByReplacingMatches(in: title, range: nsRange, withTemplate: "")
-            .trimmingCharacters(in: .whitespaces)
-    }
-
-    var homeworkShortSubject: String? {
-        homeworkParts.subject?.split(separator: " ").first.map(String.init)
-    }
-}
-
-/// What a schedule entry is, in the order the day lists them.
-enum ScheduleCategory: String, CaseIterable, Sendable {
-    case test, homework, lesson, breaks, event
-
-    var title: String {
-        switch self {
-        case .test: "Tests"
-        case .homework: "Homework"
-        case .lesson: "Lessons"
-        case .breaks: "Breaks"
-        case .event: "Events"
-        }
-    }
-}
-
-/// Keep synchronous EventKit queries and object traversal off the UI executor.
-private actor EventKitReader {
-    private let store = EKEventStore()
-
-    func events(from start: Date, to end: Date) -> [CalendarEntry] {
-        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-        return store.events(matching: predicate).sorted { $0.startDate < $1.startDate }.map { event in
-            CalendarEntry(
-                id: event.eventIdentifier ?? UUID().uuidString,
-                title: event.title ?? "Untitled", start: event.startDate, end: event.endDate,
-                isAllDay: event.isAllDay, calendarName: event.calendar?.title ?? "",
-                colorHex: event.calendar.flatMap { NSColorHex.string(from: $0.cgColor) },
-                location: event.location?.trimmingCharacters(in: .whitespacesAndNewlines)
-            )
-        }
     }
 }

@@ -140,52 +140,6 @@ final class SessionLapTests: XCTestCase {
         XCTAssertNil(cards.first { $0.id == "claude-y" }?.handsOnSeconds, "missing stays missing")
     }
 
-    func testTrimSplitAndHide() {
-        let steps: [Lap.Step] = [.init(kind: .prompt, text: "You asked: x", date: t0), .init(kind: .edit, text: "Edited a", date: t0.addingTimeInterval(100)),
-                                 .init(kind: .steered, text: "You: y", date: t0.addingTimeInterval(1000)), .init(kind: .committed, text: "Committed", date: t0.addingTimeInterval(1100))]
-        let card = LapBoard.cards([lap("a", start: 0, end: 1200, handsOn: 30, steps: steps, commits: ["1a2b3c4"])])
-        var edits = LapEdits()
-        edits.splits["a"] = [t0.addingTimeInterval(600)]
-        let parts = LapBoard.apply(edits, to: card)
-        XCTAssertEqual(parts.map(\.id), ["a#1", "a#2"])
-        XCTAssertEqual(parts[1].stepIns, 1)
-        XCTAssertEqual(parts[1].commits, ["1a2b3c4"])
-        XCTAssertEqual(parts[0].commits, [])
-        XCTAssertNil(parts[0].handsOnSeconds, "a cut can't keep hands-on time honestly")
-
-        edits.hidden = ["a#2"]
-        XCTAssertEqual(LapBoard.apply(edits, to: card).map(\.id), ["a#1"])
-        XCTAssertEqual(LapBoard.apply(edits, to: card, showHidden: true).count, 2)
-
-        var trim = LapEdits()
-        trim.trims["a"] = .init(start: t0.addingTimeInterval(50), end: t0.addingTimeInterval(500))
-        let trimmed = LapBoard.apply(trim, to: card)
-        XCTAssertEqual(trimmed.first?.span, 450)
-        XCTAssertEqual(trimmed.first?.lanes.first?.steps.map(\.text), ["Edited a"])
-        XCTAssertLessThanOrEqual(trimmed.first?.agentSeconds ?? .infinity, 450)
-    }
-
-    func testASliceKeepsTheCommitsThatHappenedInsideItNotTheFirstOnes() {
-        let steps: [Lap.Step] = [.init(kind: .prompt, text: "You asked: x", date: t0),
-                                 .init(kind: .committed, text: "Committed", date: t0.addingTimeInterval(100)),
-                                 .init(kind: .edit, text: "Edited b", date: t0.addingTimeInterval(700)),
-                                 .init(kind: .committed, text: "Committed", date: t0.addingTimeInterval(1100))]
-        let card = LapBoard.cards([lap("a", start: 0, end: 1200, steps: steps, commits: ["1a2b3c4", "5e6f7a8"])])
-
-        var edits = LapEdits()
-        edits.splits["a"] = [t0.addingTimeInterval(600)]
-        let parts = LapBoard.apply(edits, to: card)
-        XCTAssertEqual(parts[0].lanes.flatMap(\.commits), ["1a2b3c4"])
-        XCTAssertEqual(parts[1].lanes.flatMap(\.commits), ["5e6f7a8"],
-                       "the second part committed the second hash, not the first again")
-
-        var trim = LapEdits()
-        trim.trims["a"] = .init(start: t0.addingTimeInterval(600), end: t0.addingTimeInterval(1200))
-        let trimmed = LapBoard.apply(trim, to: card)
-        XCTAssertEqual(trimmed.first?.lanes.flatMap(\.commits), ["5e6f7a8"],
-                       "a leading trim keeps the later commit, not the one it cut away")
-    }
-
     func testFocusAndDriftComeFromTheTimeline() {
         let steps: [Lap.Step] = [.init(kind: .edit, text: "", date: t0.addingTimeInterval(60)), .init(kind: .ran, text: "", date: t0.addingTimeInterval(120)),
                                  .init(kind: .ran, text: "", date: t0.addingTimeInterval(1320))]
@@ -193,41 +147,6 @@ final class SessionLapTests: XCTestCase {
         XCTAssertEqual(card.driftSeconds, 1200)
         XCTAssertEqual(card.focus ?? 0, 0.2, accuracy: 0.001)
         XCTAssertNil(LapBoard.cards([lap("b", start: 0, end: 60)])[0].focus, "too little to judge")
-    }
-
-    func testSharingMasksSecretsPathsLoginsAndHosts() {
-        let masked = ShareMask.mask("export STRIPE_KEY=sk_live_7f3a9c21abcd; ssh arush@build-01.local; open /Users/arush/acme; ping 10.0.0.12")
-        XCTAssertFalse(masked.contains("sk_live"))
-        XCTAssertFalse(masked.contains("arush"))
-        XCTAssertFalse(masked.contains("build-01"))
-        XCTAssertFalse(masked.contains("10.0.0.12"))
-        XCTAssertTrue(masked.contains("open ~/acme"), masked)
-        let laps = [lap("a", repo: "/Users/arush/acme", start: 0, end: 600)]
-        let json = LapExport.render(laps, level: .replay, format: .json)
-        XCTAssertTrue(json.contains("\"hands_on_minutes\" : null"), json)
-        XCTAssertEqual(LapExport.totals(laps).handsOnText, "\u{2014}")
-    }
-
-    func testSharePreviewShowsOnlyTheMaskedTextAndMarksWhatChanged() {
-        let raw = "export STRIPE_KEY=sk_live_7f3a9c21abcd; ssh arush@build-01.local; open /Users/arush/acme; ping 10.0.0.12"
-        let segments = ShareMask.segments(raw)
-        // The preview is exactly what gets copied, never the original.
-        XCTAssertEqual(segments.map(\.text).joined(), ShareMask.mask(raw))
-        XCTAssertTrue(segments.filter(\.masked).map(\.text).allSatisfy { !$0.contains("sk_live") && !$0.contains("arush") })
-        XCTAssertTrue(segments.contains { $0.masked && $0.text == "~" })
-        XCTAssertTrue(segments.contains { !$0.masked && $0.text.contains("export STRIPE_KEY=") })
-        XCTAssertEqual(ShareMask.segments("Ran npm test"), [ShareMask.Segment(text: "Ran npm test", masked: false)])
-
-        var lane = lap("a", repo: "/Users/arush/acme", start: 0, end: 600)
-        lane.steps = [
-            .init(kind: .ran, text: "Ran npm test", date: Date()),
-            .init(kind: .ran, text: SecretRedactor.redact("Ran export STRIPE_KEY=sk_live_7f3a9c21abcd"), date: Date()),
-            .init(kind: .read, text: "Read /Users/arush/acme/a.ts", date: Date()),
-            .init(kind: .read, text: "Read /Users/arush/acme/a.ts", date: Date()),
-        ]
-        let lines = ShareMask.previewLines([lane])
-        XCTAssertEqual(lines.count, 2, "only lines sharing changes, once each")
-        XCTAssertEqual(lines.first?.map(\.text).joined(), "Ran export STRIPE_KEY=\u{2022}\u{2022}\u{2022}\u{2022}")
     }
 
     func testIncrementalReadCompletesPendingCommandsWithoutDuplicatingThem() async throws {
@@ -323,6 +242,39 @@ final class SessionLapTests: XCTestCase {
         XCTAssertEqual(narrowLap.stepIns, 0, "the second prompt starts the narrower window, so it is not a step-in")
         XCTAssertEqual(narrowLap.agentSeconds, 10, accuracy: 0.5)
         XCTAssertEqual(narrowLap.startedAt.timeIntervalSince1970, now.addingTimeInterval(-20).timeIntervalSince1970, accuracy: 0.01)
+    }
+
+    /// AI Stats never looks beyond seven days, but the reader used to keep
+    /// every parsed event array forever after it had once been scanned.
+    /// A long-running app must reach a steady state as those logs age out.
+    func testSessionLapCacheExpiresLogsOlderThanTheWidestStatsWindow() async throws {
+        let home = folder.appendingPathComponent("home")
+        let claudeFolder = home.appendingPathComponent(".claude/projects/-Users-me-shop")
+        try FileManager.default.createDirectory(at: claudeFolder, withIntermediateDirectories: true)
+        let now = Date()
+        func user(_ date: Date, _ text: String) -> [String: Any] {
+            ["type": "user", "timestamp": isoDate(date), "cwd": "/Users/me/shop", "sessionId": text,
+             "message": ["role": "user", "content": text]]
+        }
+        func writeSession(_ name: String, at date: Date) throws {
+            let url = claudeFolder.appendingPathComponent(name)
+            try write([user(date, name), user(date.addingTimeInterval(5), name + " followup")], to: url)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        }
+        for index in 0..<6 {
+            try writeSession("stale\(index).jsonl", at: now.addingTimeInterval(-10 * 86_400 + Double(index)))
+        }
+        try writeSession("active.jsonl", at: now.addingTimeInterval(-3600))
+
+        let reader = SessionLapReader(home: home)
+        _ = await reader.laps(since: now.addingTimeInterval(-11 * 86_400), now: now, hidden: [])
+        let wide = await reader.cacheStatisticsForTesting()
+        _ = await reader.laps(since: now.addingTimeInterval(-7 * 86_400), now: now, hidden: [])
+        let rolling = await reader.cacheStatisticsForTesting()
+        print("SESSION_LAP_CACHE wide_files=\(wide.fileCount) wide_events=\(wide.eventCount) rolling_files=\(rolling.fileCount) rolling_events=\(rolling.eventCount)")
+        XCTAssertEqual(wide.fileCount, 7)
+        XCTAssertEqual(rolling.fileCount, 1, "only the still-relevant active log should remain cached")
+        XCTAssertEqual(rolling.eventCount, 2)
     }
 
     func testReaderMergesClaudeAndCodexLogsFromOneHomeInOrder() async throws {

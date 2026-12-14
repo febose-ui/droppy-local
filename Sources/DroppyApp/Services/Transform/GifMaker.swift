@@ -29,7 +29,7 @@ enum GifMaker {
 
     @discardableResult
     static func makeGIF(from urls: [URL], frameDuration: Double, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             let delay = frameDelay(secondsPerFrame: frameDuration)
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -41,22 +41,17 @@ enum GifMaker {
             var images: [CGImage] = []
             progress?(.of(0, total))
             for (index, url) in urls.prefix(maxFrames).enumerated() {
-                if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
-                    images.append(image)
+                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+                    throw TransformError.unreadableInput(url.lastPathComponent)
                 }
+                images.append(image)
                 progress?(.of(index + 1, total))
             }
             guard !images.isEmpty else { throw TransformError.unreadable }
 
             let parent = folder ?? urls[0].deletingLastPathComponent()
-            let base = "Animation"
-            var output = parent.appendingPathComponent(base).appendingPathExtension("gif")
-            var number = 2
-            while FileManager.default.fileExists(atPath: output.path) {
-                output = parent.appendingPathComponent("\(base) \(number)").appendingPathExtension("gif")
-                number += 1
-            }
+            let output = TransformOutputNaming.uniqueFile(stem: "Animation", extension: "gif", in: parent)
 
             guard let destination = CGImageDestinationCreateWithURL(
                 output as CFURL, UTType.gif.identifier as CFString, images.count, nil
@@ -74,6 +69,6 @@ enum GifMaker {
             guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("%lld frames · %lldcs", images.count, delay))
-        }.value
+        }
     }
 }

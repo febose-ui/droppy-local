@@ -41,10 +41,9 @@ final class LyricsService: ObservableObject {
 
     private var observer: AnyCancellable?
     private var task: Task<Void, Never>?
-    /// Lines already built for a track, so a replay needs no IO at all.
-    private var cache: [String: ([Line], Bool)] = [:]
-    /// Raw strings already fetched or loaded, so a track switch back is instant.
-    private var rawCache: [String: Fetched] = [:]
+    /// Lines and in-flight raw fetches already seen this session, bounded like
+    /// the on-disk cache so a long listening session cannot grow without limit.
+    private var memoryCache = LyricsMemoryCache()
     private let cacheDirectory: URL
     private let defaults: UserDefaults
 
@@ -80,8 +79,7 @@ final class LyricsService: ObservableObject {
         let enabled = Self.isEnabled
         guard enabled != wasEnabled else { return }
         wasEnabled = enabled
-        cache.removeAll()
-        rawCache.removeAll()
+        memoryCache.removeAll()
         trackChanged(track: player.trackName, artist: player.artistName, duration: player.duration, hasSource: player.source != nil)
     }
 
@@ -96,9 +94,9 @@ final class LyricsService: ObservableObject {
             isApproximate = false
             return
         }
-        if let cached = cache[key] {
-            lines = cached.0
-            isApproximate = cached.1
+        if let cached = memoryCache.entry(for: key), let builtLines = cached.lines {
+            lines = builtLines
+            isApproximate = cached.approximate
             return
         }
         lines = []
@@ -107,7 +105,7 @@ final class LyricsService: ObservableObject {
             guard let self else { return }
             // Disk before network: a previously heard song should not need a
             // second request. All file IO happens on a detached task.
-            var fetched = self.rawCache[key]
+            var fetched = self.memoryCache.entry(for: key)?.raw
             if fetched == nil, self.cacheEnabled,
                let entry = await LyricsCacheStore.loadAsync(
                    key: LyricsCacheStore.key(track: track, artist: artist),
@@ -121,7 +119,7 @@ final class LyricsService: ObservableObject {
                 fromNetwork = true
             }
             guard !Task.isCancelled, self.trackKey == key else { return }
-            self.rawCache[key] = fetched
+            if let fetched { self.memoryCache.storeRaw(fetched, for: key) }
             if fromNetwork, self.cacheEnabled, let fetched {
                 let entry = LyricsCacheEntry(track: track, artist: artist,
                                              syncedLyrics: fetched.synced,
@@ -134,7 +132,7 @@ final class LyricsService: ObservableObject {
                 guard !Task.isCancelled, self.trackKey == key else { return }
             }
             let built = Self.buildLines(fetched, duration: duration)
-            self.cache[key] = built
+            self.memoryCache.storeLines(built.0, approximate: built.1, for: key)
             self.lines = built.0
             self.isApproximate = built.1
         }

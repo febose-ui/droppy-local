@@ -59,7 +59,7 @@ public struct MarkupEditorView: View {
             canvas(geo: geo)
         }
         .aspectRatio(canvasAspect, contentMode: .fit)
-        .background(Color(hex: 0x050506))
+        .background(DroppyUI.Palette.canvasBlack)
         .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
@@ -219,7 +219,7 @@ public struct MarkupEditorView: View {
                     tool = item
                 } label: {
                     Image(systemName: item.symbolName)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(tool == item ? Color.black : DroppyUI.text)
                         .frame(width: 32, height: 28)
                         .background(
@@ -252,7 +252,7 @@ public struct MarkupEditorView: View {
                 Image(systemName: icon)
                     .font(.system(size: 10, weight: .semibold))
                 Text(title)
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .lineLimit(1)
             }
             .foregroundStyle(enabled ? DroppyUI.text : DroppyUI.textTertiary)
@@ -273,11 +273,11 @@ public struct MarkupEditorView: View {
         HStack(spacing: 8) {
             TextField(L10n.s("Label"), text: $label)
                 .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 140, idealWidth: 220, maxWidth: 260)
+                .frame(minWidth: 140, idealWidth: 220, maxWidth: 260, minHeight: 24, idealHeight: 24, maxHeight: 24)
                 .accessibilityLabel(L10n.s("Label"))
 
             Text(L10n.s("Drag on the image to place a label."))
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -294,7 +294,7 @@ public struct MarkupEditorView: View {
         HStack(spacing: 8) {
             if tool != .text {
                 Text(L10n.s("Drag on the image to draw."))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.9)
@@ -322,7 +322,7 @@ public struct MarkupEditorView: View {
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .lineLimit(1)
                 .foregroundStyle(prominent ? Color.black : DroppyUI.text)
                 .padding(.horizontal, 13)

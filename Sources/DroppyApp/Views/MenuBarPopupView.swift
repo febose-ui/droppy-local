@@ -20,12 +20,15 @@ struct MenuBarPopupView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject var presentation: CommandCenterPresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.snapshotNow) private var snapshotNow
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
     var onBoardHeightChange: ((CGFloat) -> Void)? = nil
     var onOpenDropRecipes: () -> Void = {}
     private let commandCenterModel: CommandCenterModel?
+    var commandCenterPage: CommandCenterPage = .playback
 
     @MainActor init(store: DroppyStore,
          displays: DisplaySummary,
@@ -34,6 +37,7 @@ struct MenuBarPopupView: View {
          shortcuts: ShortcutCenter? = nil,
          stats: SystemStatsService? = nil,
          commandCenterModel: CommandCenterModel? = nil,
+         commandCenterPage: CommandCenterPage = .playback,
          presentation: CommandCenterPresentation = CommandCenterPresentation(),
          onShowNotch: @escaping () -> Void,
          onQuit: @escaping () -> Void,
@@ -53,13 +57,14 @@ struct MenuBarPopupView: View {
         self.onBoardHeightChange = onBoardHeightChange
         self.onOpenDropRecipes = onOpenDropRecipes
         self.commandCenterModel = commandCenterModel
+        self.commandCenterPage = commandCenterPage
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             preview
-            CommandCenterBoard(store: store, onBoardHeightChange: onBoardHeightChange, model: commandCenterModel)
+            CommandCenterBoard(store: store, onBoardHeightChange: onBoardHeightChange, model: commandCenterModel, initialPage: commandCenterPage)
             dropRecipesRow
             statsStrip
             footer
@@ -84,9 +89,13 @@ struct MenuBarPopupView: View {
         // menu bar instead of letting SwiftUI centre it in the transparent slack.
         .frame(maxHeight: .infinity, alignment: .top)
         .onAppear {
+            DroppyUI.updateTypeScale(dynamicTypeSize)
             withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: reduceMotion)) {
                 presentation.presented = true
             }
+        }
+        .onChange(of: dynamicTypeSize) { _, size in
+            DroppyUI.updateTypeScale(size)
         }
         .preferredColorScheme(.dark)
     }
@@ -98,17 +107,17 @@ struct MenuBarPopupView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: store.menuIcon.symbol)
-                .font(.system(size: 17, weight: .medium))
+                .font(DroppyUI.font(17, .medium))
                 .foregroundStyle(store.accentColor)
                 .frame(width: 34, height: 34)
                 .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Your island"))
-                    .font(DroppyUI.font(DroppyUI.TextSize.title, .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .tracking(-0.3)
                     .accessibilityAddTraits(.isHeader)
                 Text(openShortcutSummary)
-                    .font(DroppyUI.font(DroppyUI.TextSize.body))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -117,9 +126,9 @@ struct MenuBarPopupView: View {
             Button(action: onShowNotch) {
                 HStack(spacing: 5) {
                     Text(L10n.s("Open island"))
-                        .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.bodyFont(.bold))
                 }
                 .foregroundStyle(DroppyUI.text)
                 .padding(.horizontal, 10)
@@ -150,12 +159,12 @@ struct MenuBarPopupView: View {
                         .fill(store.accentColor)
                         .frame(width: 5, height: 5)
                     Text(L10n.s("LIVE PREVIEW"))
-                        .font(DroppyUI.font(8, .semibold)).tracking(1)
+                        .font(DroppyUI.captionFont(.semibold)).tracking(1)
                         .foregroundStyle(DroppyUI.textSecondary)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 6)
                     Text(store.finish.name)
-                        .font(DroppyUI.font(9, .medium))
+                        .font(DroppyUI.captionFont(.medium))
                         .foregroundStyle(DroppyUI.text.opacity(0.72))
                         .lineLimit(1)
                 }
@@ -169,10 +178,10 @@ struct MenuBarPopupView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(context.date.formatted(date: .omitted, time: .shortened))
-                            .font(DroppyUI.font(10, .medium).monospacedDigit())
+                        Text((snapshotNow ?? context.date).formatted(date: .omitted, time: .shortened))
+                            .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                     .fixedSize()
@@ -198,19 +207,20 @@ struct MenuBarPopupView: View {
         return Button(action: onOpenDropRecipes) {
             HStack(spacing: 10) {
                 Image(systemName: "wand.and.stars")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(dropRecipesTint(status))
                     .frame(width: 28, height: 28)
                     .background(dropRecipesTint(status).opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Drop Recipes"))
-                        .font(DroppyUI.font(11.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(dropRecipesSubtitle(status))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 4)
                 if hasActiveDropRecipesIndicator(status) {
@@ -219,7 +229,7 @@ struct MenuBarPopupView: View {
                         .frame(width: 6, height: 6)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -341,61 +351,3 @@ struct MenuBarPopupView: View {
 
 /// Isolated stats observer so periodic CPU/RAM ticks only redraw this 1-line strip
 /// rather than the entire Command Center popup.
-private struct MenuBarStatsStrip: View {
-    @ObservedObject var stats: SystemStatsService
-    let accentColor: Color
-
-    var body: some View {
-        let cpuPercent = Int((stats.cpuUsageFraction * 100).rounded())
-        HStack(spacing: 12) {
-            if stats.battery.hasBattery {
-                statItem(
-                    icon: stats.battery.symbolName,
-                    tint: stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textSecondary,
-                    text: "\(stats.battery.level)%"
-                )
-            }
-            statItem(
-                icon: "cpu",
-                tint: accentColor,
-                text: L10n.f("%lld%% CPU", cpuPercent)
-            )
-            statItem(
-                icon: "memorychip",
-                tint: Color(hex: "#64D2FF"),
-                text: stats.memory.formatted
-            )
-            Spacer(minLength: 2)
-        }
-        .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold))
-        .foregroundStyle(DroppyUI.text.opacity(0.68))
-        .frame(height: 22)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.s("System status"))
-        .accessibilityValue(statsAccessibilityValue(cpuPercent: cpuPercent))
-    }
-
-    private func statItem(icon: String, tint: Color, text: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(tint)
-            Text(text)
-                .monospacedDigit()
-        }
-    }
-
-    private func statsAccessibilityValue(cpuPercent: Int) -> String {
-        var parts: [String] = []
-        if stats.battery.hasBattery {
-            parts.append(
-                stats.battery.isCharging
-                    ? L10n.f("Battery %lld percent, charging", stats.battery.level)
-                    : L10n.f("Battery %lld percent", stats.battery.level)
-            )
-        }
-        parts.append(L10n.f("CPU %lld%%", cpuPercent))
-        parts.append(L10n.f("Memory %@", stats.memory.formatted))
-        return parts.joined(separator: ", ")
-    }
-}

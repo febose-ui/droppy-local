@@ -11,7 +11,11 @@ enum ValidationRecorder {
     /// Animation transaction (SwiftUI layout included). Both are opt-in (see `isEnabled`).
     static let islandOpenedEvent = "island-opened"
     static let islandOpenCommittedEvent = "island-open-committed"
+    static let islandCloseStartedEvent = "island-close-started"
+    static let islandCloseCommittedEvent = "island-close-committed"
     static let openTriggerEvent = "open-trigger"
+    static let pageSwitchTriggerEvent = "page-switch-trigger"
+    static let pageSwitchCommittedEvent = "page-switch-committed"
 
     private static let logBase: String? = {
         guard let base = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"], !base.isEmpty else { return nil }
@@ -44,6 +48,14 @@ enum ValidationRecorder {
         event(islandOpenCommittedEvent, fields: islandOpenFields(display: display))
     }
 
+    static func islandCloseStarted(display: UInt32) {
+        event(islandCloseStartedEvent, fields: islandOpenFields(display: display))
+    }
+
+    static func islandCloseCommitted(display: UInt32) {
+        event(islandCloseCommittedEvent, fields: islandOpenFields(display: display))
+    }
+
     /// Fields attached to one open-latency probe trigger. Kept as a pure helper
     /// so the event shape is covered by a test without posting a real notification.
     static func openTriggerFields(sequence: Int) -> [String: String] {
@@ -54,6 +66,26 @@ enum ValidationRecorder {
     /// callback runs. The parser pairs this with the following `island-opened`.
     static func openTrigger(sequence: Int) {
         event(openTriggerEvent, fields: openTriggerFields(sequence: sequence))
+    }
+
+    /// Fields attached to one isolated page-switch probe trigger. The target is
+    /// a tab raw value from a fixed allowlist, never free text or a path.
+    static func pageSwitchTriggerFields(sequence: Int, target: String) -> [String: String] {
+        ["sequence": String(sequence), "source": "probe", "target": target]
+    }
+
+    static func pageSwitchCommittedFields(tab: String) -> [String: String] {
+        ["tab": tab]
+    }
+
+    /// Marks the instant a scripted page destination was received. The parser
+    /// pairs it with the next committed frame after the tab body changes.
+    static func pageSwitchTrigger(sequence: Int, target: String) {
+        event(pageSwitchTriggerEvent, fields: pageSwitchTriggerFields(sequence: sequence, target: target))
+    }
+
+    static func pageSwitchCommitted(tab: String) {
+        event(pageSwitchCommittedEvent, fields: pageSwitchCommittedFields(tab: tab))
     }
 
     static func append(_ name: String, fields: [String: String], to url: URL) {

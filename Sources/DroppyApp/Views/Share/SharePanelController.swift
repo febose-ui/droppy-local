@@ -27,14 +27,22 @@ final class SharePanelController {
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear
+        let size = Self.contentSize()
         panel.makeContent = { [weak self] in
             let host = NSHostingView(rootView: ShareSheet(items: items) { self?.dismiss() })
-            host.frame = NSRect(x: 0, y: 0, width: 396, height: 430)
+            host.frame = NSRect(origin: .zero, size: size)
             return host
         }
-        panel.setContentSize(NSSize(width: 396, height: 430))
+        panel.setContentSize(size)
         panel.center()
         panel.orderFrontRegardless()
+    }
+
+    /// The panel wraps the sheet's scaled width plus its insets, and grows in
+    /// height with the type scale so the file list keeps useful rows visible.
+    static func contentSize(scale: CGFloat = DroppyUI.typeScale) -> NSSize {
+        let s = DroppyUI.windowScale(scale)
+        return NSSize(width: ShareSheet.sheetWidth(scale: s) + 36, height: 430 * s)
     }
 
     func dismiss() {

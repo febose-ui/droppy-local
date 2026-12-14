@@ -8,23 +8,97 @@ extension NotchPanel {
 
     /// Far from the notch the pointer is followed by its move events; this slow
     /// tick only catches anything they miss. Near it, or with the island open,
-    /// the fast tick runs the hover dwell and auto-collapse.
+    /// movement events and one-shot deadline work run the hover dwell and
+    /// auto-collapse instead of a frame-rate poll.
     static let idlePointerInterval: TimeInterval = 30
     static let activePointerInterval: TimeInterval = 0.04
     static let pointerGrace: TimeInterval = 5
     /// A short rest on the notch, so brushing past doesn't flash it open.
     static let hoverDwell: TimeInterval = 0.12
 
+    /// The only repeating pointer timer is the far-idle fallback. While the
+    /// pointer is near or the island is open, mouse-move monitors supply the
+    /// movement events and one-shot work items cover hover/grace/interaction
+    /// deadlines; a 25Hz poll would wake the main run loop even when nothing
+    /// moved.
     func schedulePointerTimer(every interval: TimeInterval) {
         guard interval != pointerInterval else { return }
         pointerInterval = interval
         pointerTimer?.invalidate()
+        pointerTimer = nil
+        guard interval == Self.idlePointerInterval else { return }
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.pointerMoved() }
         }
         timer.tolerance = interval * 0.2
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.notch.pointer")
         pointerTimer = timer
+    }
+
+    func cancelHoverFollowup() {
+        hoverWorkItem?.cancel()
+        hoverWorkItem = nil
+        hoverStartedAt = nil
+    }
+
+    func cancelPointerFollowups() {
+        cancelHoverFollowup()
+        pointerGraceWorkItem?.cancel()
+        pointerGraceWorkItem = nil
+        interactionRecheckWorkItem?.cancel()
+        interactionRecheckWorkItem = nil
+    }
+
+    /// Resting in the hot zone must open even if the pointer never moves again.
+    func scheduleHoverFollowup(after delay: TimeInterval? = nil) {
+        guard hoverWorkItem == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.hoverWorkItem = nil
+                self.pointerMoved()
+            }
+        }
+        hoverWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + (delay ?? Self.hoverDwell), execute: item)
+    }
+
+    /// Keyboard/menu opens expire their five-second pointer grace even when no
+    /// further mouse event arrives.
+    func schedulePointerGraceFollowup() {
+        guard let until = waitingForPointerUntil else { return }
+        pointerGraceWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.pointerGraceWorkItem = nil
+                self.pointerMoved()
+            }
+        }
+        pointerGraceWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, until.timeIntervalSinceNow), execute: item)
+    }
+
+    /// One sparse recheck for time-only predicates: the one-second vacated-area
+    /// guard, the 0.4s post-interaction hold, or a transient menu/editing block.
+    func scheduleInteractionRecheck(after delay: TimeInterval) {
+        guard interactionRecheckWorkItem == nil, island.isExpanded else { return }
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.interactionRecheckWorkItem = nil
+                self.pointerMoved()
+            }
+        }
+        interactionRecheckWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, delay), execute: item)
+    }
+
+    func noteIslandInteraction() {
+        guard island.isExpanded,
+              !Self.pointerHolds(NSEvent.mouseLocation, frame: frame) else { return }
+        scheduleInteractionRecheck(after: 0.4)
     }
 
     /// Mouse moves anywhere (global) and over our own windows (local). Neither
@@ -63,12 +137,13 @@ extension NotchPanel {
     func pointerMoved() {
         guard !AppRuntime.isIsolated else { return }
         if IslandMenuTracking.shared.isTracking {
-            hoverStartedAt = nil
+            cancelHoverFollowup()
             collapseWorkItem?.cancel()
             collapseWorkItem = nil
             return
         }
         guard !isHiddenByUser, !isHiddenForApp else {
+            cancelHoverFollowup()
             schedulePointerTimer(every: Self.idlePointerInterval)
             NapGate.shared.hold(napGateKey, false)
             return
@@ -87,7 +162,7 @@ extension NotchPanel {
                 && mouse.y >= screenFrame.maxY - 120
                 && mouse.y <= screenFrame.maxY + 20
             if !inTopBand {
-                hoverStartedAt = nil
+                cancelHoverFollowup()
                 schedulePointerTimer(every: Self.idlePointerInterval)
                 NapGate.shared.hold(napGateKey, false)
                 return
@@ -114,21 +189,32 @@ extension NotchPanel {
             let now = Date()
             // Stay open if the pointer is inside the card, or in the area the card
             // just vacated by shrinking (a tab switch shouldn't close it).
-            if Self.pointerHolds(mouse, frame: frame)
-                || Self.vacatedAreaContains(mouse, guardFrame: guardFrame,
-                                            lastInteraction: island.lastInteraction, now: now) {
+            let inFrame = Self.pointerHolds(mouse, frame: frame)
+            if inFrame || Self.vacatedAreaContains(mouse, guardFrame: guardFrame,
+                                                   lastInteraction: island.lastInteraction, now: now) {
                 waitingForPointerUntil = nil
+                pointerGraceWorkItem?.cancel()
+                pointerGraceWorkItem = nil
+                interactionRecheckWorkItem?.cancel()
+                interactionRecheckWorkItem = nil
                 collapseWorkItem?.cancel()
                 collapseWorkItem = nil
+                if !inFrame {
+                    scheduleInteractionRecheck(after: max(0.01, 1 - now.timeIntervalSince(island.lastInteraction)))
+                }
                 return
             }
             if let until = waitingForPointerUntil {
                 if now < until { return }
                 waitingForPointerUntil = nil
             }
-            if now.timeIntervalSince(island.lastInteraction) > 0.4,
-               SettingsKey.bool(SettingsKey.autoCollapse, default: true) {
+            guard SettingsKey.bool(SettingsKey.autoCollapse, default: true) else { return }
+            let interactionAge = now.timeIntervalSince(island.lastInteraction)
+            guard interactionAge >= 0 else { return } // review captures can pin the panel open
+            if interactionAge > 0.4 {
                 scheduleCollapse()
+            } else {
+                scheduleInteractionRecheck(after: 0.4 - interactionAge)
             }
             return
         }
@@ -147,7 +233,7 @@ extension NotchPanel {
                   compactFrame: currentGeometry.compactFrame,
                   pillWidth: island.compactSize.width
               ) else {
-            hoverStartedAt = nil
+            cancelHoverFollowup()
             return
         }
 
@@ -157,7 +243,7 @@ extension NotchPanel {
         // Same condition the pill uses to put agents on the left wing
         // (`IslandCompactPill.agentsLead`): music and charging move aside for
         // working agents, so they must not switch the dead zone off.
-        if SettingsKey.bool("settings.live.agents", default: true), AgentMonitor.shared.summary != nil,
+        if SettingsKey.bool(SettingsKey.liveAgents, default: true), AgentMonitor.shared.summary != nil,
            AgentHub.shared.pending.isEmpty,
            !LiveActivityCenter.shared.isShown(on: display) {
             let size = island.compactSize
@@ -165,23 +251,30 @@ extension NotchPanel {
             let control = NSRect(x: currentGeometry.compactFrame.midX - size.width / 2,
                                  y: currentGeometry.compactFrame.maxY - size.height, width: wing, height: size.height)
             if Self.pointerHolds(mouse, frame: control, margin: 0) {
-                hoverStartedAt = nil
+                cancelHoverFollowup()
                 return
             }
         }
 
         // The screenshot HUD sits where the pill was; resting on its buttons
         // must not open the island underneath them.
-        guard store.hoverToExpand, !ScreenshotMonitorService.shared.isHUDVisible else { return }
+        guard store.hoverToExpand, !ScreenshotMonitorService.shared.isHUDVisible else {
+            cancelHoverFollowup()
+            return
+        }
 
         let now = Date()
         if let hoverStartedAt {
-            if now.timeIntervalSince(hoverStartedAt) >= Self.hoverDwell {
-                self.hoverStartedAt = nil
+            let elapsed = now.timeIntervalSince(hoverStartedAt)
+            if elapsed >= Self.hoverDwell {
+                cancelHoverFollowup()
                 setExpanded(true, byPointer: true)
+            } else {
+                scheduleHoverFollowup(after: Self.hoverDwell - elapsed)
             }
         } else {
             hoverStartedAt = now
+            scheduleHoverFollowup()
         }
     }
 
@@ -220,7 +313,10 @@ extension NotchPanel {
             Task { @MainActor in
                 guard let self else { return }
                 self.collapseWorkItem = nil
-                guard !IslandMenuTracking.shared.isTracking, !(self.island.isEditingText && self.isKeyWindow) else { return }
+                guard !IslandMenuTracking.shared.isTracking, !(self.island.isEditingText && self.isKeyWindow) else {
+                    self.scheduleInteractionRecheck(after: 0.1)
+                    return
+                }
                 // Came back during the delay: stay open.
                 guard !Self.pointerHolds(NSEvent.mouseLocation, frame: self.frame) else { return }
                 self.setExpanded(false)

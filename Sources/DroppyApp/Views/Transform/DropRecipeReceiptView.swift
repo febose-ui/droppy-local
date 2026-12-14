@@ -66,7 +66,7 @@ struct DropRecipeReceiptPreviewView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if !isCurrent {
                     Text(L10n.s("This Recent record changed. Close and reopen the receipt."))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -102,7 +102,7 @@ struct DropRecipeReceiptPreviewView: View {
                     }
                     Spacer(minLength: 4)
                     Text(L10n.s("Exact export contents"))
-                        .font(.system(size: 9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                 }
@@ -140,13 +140,13 @@ struct DropRecipeReceiptPreviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(L10n.s(isJob ? "Job receipt" : "Batch receipt"))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(DroppyUI.titleFont(.semibold))
                         .foregroundStyle(Color.primary)
                 }
                 Text(focusedReceipt == nil
                      ? L10n.s("Preview the exact local record before copying or saving it.")
                      : L10n.s("The selected file is summarized first; the export still contains the whole receipt."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -167,7 +167,7 @@ struct DropRecipeReceiptPreviewView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: receiptOutcomeSymbol(focused.row.outcome))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(receiptOutcomeTint(focused.row.outcome))
                     .frame(width: 30, height: 30)
                     .background(receiptOutcomeTint(focused.row.outcome).opacity(0.13),
@@ -175,10 +175,10 @@ struct DropRecipeReceiptPreviewView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.s("Selected file").uppercased())
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(Color.secondary)
                     Text(report.sourceName)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(DroppyUI.titleFont(.semibold))
                         .foregroundStyle(Color.primary)
                         .lineLimit(2)
                         .truncationMode(.middle)
@@ -197,29 +197,29 @@ struct DropRecipeReceiptPreviewView: View {
             }
             if let outputLine = outputSummary(for: report) {
                 Label(outputLine, systemImage: "arrow.right")
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(outputLine)
             }
             Text(folderContext(for: report))
-                .font(.system(size: 10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help(folderContext(for: report))
             Text(verificationExplanation(focused.row.verification))
-                .font(.system(size: 10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(focused.row.verification == .notChecked ? Color.secondary : verificationTint(focused.row.verification))
                 .fixedSize(horizontal: false, vertical: true)
             if let rowText {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(L10n.s("Focused row"))
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(Color.secondary)
                     Text(rowText)
-                        .font(.system(size: 9.5, design: .monospaced))
+                        .font(DroppyUI.mono(9.5))
                         .foregroundStyle(Color.primary)
                         .lineLimit(2)
                         .truncationMode(.middle)
@@ -228,7 +228,7 @@ struct DropRecipeReceiptPreviewView: View {
                         .help(rowText)
                     Spacer(minLength: 0)
                     Text(focused.row.key)
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(DroppyUI.mono(9, .semibold))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                 }
@@ -236,11 +236,11 @@ struct DropRecipeReceiptPreviewView: View {
                 .accessibilityLabel(L10n.f("Focused receipt row %@", focused.row.key))
             }
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
@@ -251,11 +251,11 @@ struct DropRecipeReceiptPreviewView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Label(L10n.s("Full receipt"), systemImage: "doc.plaintext")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 4)
                 Text(L10n.s("Exact export contents"))
-                    .font(.system(size: 9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             }
@@ -281,7 +281,7 @@ struct DropRecipeReceiptPreviewView: View {
             if let notice {
                 Label(notice, systemImage: notice == L10n.s("Receipt copied") || notice == L10n.s("Receipt saved")
                       ? "checkmark.circle.fill" : "info.circle.fill")
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(notice == L10n.s("Receipt copied") || notice == L10n.s("Receipt saved")
                                      ? accentColor : Color.secondary)
                     .lineLimit(2)
@@ -289,7 +289,7 @@ struct DropRecipeReceiptPreviewView: View {
                     .accessibilityLabel(notice)
             } else {
                 Text(L10n.s(isJob ? "Exports the whole job receipt" : "Exports the whole batch receipt"))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -328,7 +328,7 @@ struct DropRecipeReceiptPreviewView: View {
 
     private func verificationBadge(_ verification: DropRecipeBatchReceipt.Verification) -> some View {
         Label(verificationTitle(verification), systemImage: verificationSymbol(verification))
-            .font(.system(size: 9.5, weight: .semibold))
+            .font(DroppyUI.captionFont(.semibold))
             .lineLimit(1)
             .foregroundStyle(verificationTint(verification))
             .padding(.horizontal, 7)
@@ -428,9 +428,9 @@ struct DropRecipeReceiptPreviewView: View {
         Task {
             var snapshots: [UUID: DropRecipeHistoryVerification.BatchLiveSnapshot] = [:]
             for batch in batches {
-                let snapshot = await Task.detached(priority: .userInitiated) {
+                let snapshot = await StructuredOffMain.immediate(priority: .userInitiated) {
                     DropRecipeHistoryVerification.inspectBatch(batch)
-                }.value
+                }
                 snapshots[batch.id] = snapshot
             }
             liveSnapshots = snapshots
@@ -489,82 +489,5 @@ struct DropRecipeReceiptPreviewView: View {
         panel.prompt = L10n.s("Save")
         guard panel.runModal() == .OK else { return nil }
         return panel.url
-    }
-}
-
-struct DropRecipeReceiptTextSurface: NSViewRepresentable {
-    let content: String
-    let focusedRow: DropRecipeBatchReceipt.Row?
-    let format: DropRecipeReceiptFormat
-
-    final class Coordinator {
-        var content: String?
-        var focusKey: String?
-        var format: DropRecipeReceiptFormat?
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSScrollView()
-        scrollView.hasVerticalScroller = true
-        scrollView.drawsBackground = false
-        scrollView.borderType = .noBorder
-
-        let textView = NSTextView()
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.drawsBackground = false
-        textView.textContainerInset = NSSize(width: 10, height: 10)
-        textView.isVerticallyResizable = true
-        textView.isHorizontallyResizable = false
-        textView.autoresizingMask = [.width]
-        textView.minSize = .zero
-        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        textView.textContainer?.widthTracksTextView = true
-        textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
-        scrollView.documentView = textView
-        return scrollView
-    }
-
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        guard let textView = scrollView.documentView as? NSTextView else { return }
-        let focusKey = focusedRow.map { "\($0.kind.rawValue):\($0.key)" }
-        guard context.coordinator.content != content
-            || context.coordinator.focusKey != focusKey
-            || context.coordinator.format != format else { return }
-
-        let attributed = NSMutableAttributedString(string: content, attributes: [
-            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
-            .foregroundColor: NSColor.labelColor,
-        ])
-        var targetRange: NSRange?
-        if let focusedRow,
-           let lineRange = DropRecipeReceiptRowLocator.lineRange(in: content, row: focusedRow, format: format) {
-            let range = NSRange(lineRange, in: content)
-            attributed.addAttributes([
-                .backgroundColor: NSColor.systemTeal.withAlphaComponent(0.28),
-                .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .semibold),
-                .underlineStyle: NSUnderlineStyle.single.rawValue,
-                .underlineColor: NSColor.systemTeal,
-            ], range: range)
-            targetRange = range
-        }
-        textView.textStorage?.setAttributedString(attributed)
-        context.coordinator.content = content
-        context.coordinator.focusKey = focusKey
-        context.coordinator.format = format
-
-        if let targetRange {
-            scroll(textView, to: targetRange)
-        }
-    }
-
-    private func scroll(_ textView: NSTextView, to range: NSRange) {
-        DispatchQueue.main.async { [weak textView] in
-            guard let textView, let container = textView.textContainer else { return }
-            textView.layoutManager?.ensureLayout(for: container)
-            textView.scrollRangeToVisible(range)
-        }
     }
 }

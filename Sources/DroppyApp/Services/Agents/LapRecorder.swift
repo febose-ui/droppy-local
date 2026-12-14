@@ -48,26 +48,34 @@ actor LapRecorder {
         AppRuntime.home.appendingPathComponent(".notchagent/data.db")
     }
 
-    private var db: OpaquePointer?
+    /// The SQLite handle is opened with FULLMUTEX and is only dereferenced from
+    /// this actor. Ownership moves into this box so end-of-life closing is the
+    /// box's concern, never a nonisolated actor `deinit` touching raw state.
+    private final class SQLiteHandle: @unchecked Sendable {
+        let pointer: OpaquePointer
+        init(_ pointer: OpaquePointer) { self.pointer = pointer }
+        deinit { sqlite3_close(pointer) }
+    }
+
+    private var db: SQLiteHandle?
     let url: URL
 
     init(url: URL = LapRecorder.defaultURL) {
         self.url = url
     }
 
-    deinit { if let db { sqlite3_close(db) } }
-
     private func open() -> OpaquePointer? {
-        if let db { return db }
+        if let db { return db.pointer }
         let folder = url.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         var handle: OpaquePointer?
-        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else {
+        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+              let handle else {
             sqlite3_close(handle)
             return nil
         }
         chmod(url.path, 0o600)
-        db = handle
+        db = SQLiteHandle(handle)
         exec("""
         PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS sessions(
@@ -89,7 +97,7 @@ actor LapRecorder {
     @discardableResult
     private func exec(_ sql: String) -> Bool {
         guard let db else { return false }
-        return sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
+        return sqlite3_exec(db.pointer, sql, nil, nil, nil) == SQLITE_OK
     }
 
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -181,7 +189,7 @@ actor LapRecorder {
     }
 
     private func steps(for id: String) -> [Lap.Step] {
-        guard let db else { return [] }
+        guard let db = open() else { return [] }
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, "SELECT kind, text, at, exit_code FROM steps WHERE session_id = ? ORDER BY at, step_id", -1, &statement, nil) == SQLITE_OK,
               let statement else { return [] }
@@ -200,7 +208,7 @@ actor LapRecorder {
     }
 
     private func commits(for id: String) -> [String] {
-        guard let db else { return [] }
+        guard let db = open() else { return [] }
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, "SELECT hash FROM commits WHERE session_id = ? ORDER BY at", -1, &statement, nil) == SQLITE_OK,
               let statement else { return [] }

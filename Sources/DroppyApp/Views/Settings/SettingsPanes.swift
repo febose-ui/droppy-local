@@ -15,10 +15,10 @@ private struct VisibilityChecks: View {
         HStack(spacing: 18) {
             Toggle(L10n.s("Menu bar icon"), isOn: menuBarBinding)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
             Toggle(L10n.s("Dock icon"), isOn: dockBinding)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
         }
     }
 
@@ -44,7 +44,7 @@ struct GeneralPane: View {
     @EnvironmentObject private var model: SettingsModel
     @AppStorage(SettingsKey.smartExport, store: .droppy) private var smartExport = false
     @AppStorage(SettingsKey.smartExportFolder, store: .droppy) private var exportFolder = ""
-    @AppStorage("settings.general.trackedFolders", store: .droppy) private var trackedFolders = false
+    @AppStorage(SettingsKey.trackedFolders, store: .droppy) private var trackedFolders = false
 
     var body: some View {
         SPage {
@@ -72,7 +72,7 @@ struct GeneralPane: View {
                             }
                         } label: {
                             Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
-                                .font(.system(size: 13))
+                                .font(DroppyUI.emphasisFont())
                                 .lineLimit(1)
                         }
                         .accessibilityLabel(L10n.s("Duration"))
@@ -130,10 +130,10 @@ struct GeneralPane: View {
                         }
                         .frame(height: 120)
                         HStack(spacing: 6) {
-                            Image(systemName: "hand.tap.fill").font(.system(size: 11))
+                            Image(systemName: "hand.tap.fill").font(DroppyUI.systemFont(.s11))
                             Text(L10n.s("Tap a tile to change or remove it, or + to add one. They appear while you drag files."))
                         }
-                        .font(.system(size: 11))
+                        .font(DroppyUI.systemFont(.s11))
                         .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
@@ -177,7 +177,7 @@ struct GeneralPane: View {
             NotchMock(bottomRadius: 7)
                 .fill(.black)
                 .frame(width: 84, height: 23)
-                .overlay { Image(systemName: symbol).font(.system(size: 8)).foregroundStyle(.white) }
+                .overlay { Image(systemName: symbol).font(DroppyUI.systemFont(.s8)).foregroundStyle(.white) }
             Spacer()
         }
     }

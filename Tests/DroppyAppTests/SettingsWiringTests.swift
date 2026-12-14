@@ -82,16 +82,19 @@ final class SettingsWiringTests: XCTestCase {
     func testSidebarInventoryIsTheWholeSettingsWindow() {
         let sidebar = SettingsRoute.sidebarGroups.flatMap { $0 } + SettingsRoute.dropletRows
         XCTAssertEqual(sidebar, [
-            .general, .account, .usage, .store,
-            .shelf, .basket, .clipboard, .lockScreen,
-            .shortcuts, .liveActivities, .about,
+            .general, .shelf, .basket, .clipboard, .lockScreen,
+            .usage, .shortcuts, .liveActivities,
+            .store,
+            .about,
             .audioControl, .converter, .dropletsParity, .integrations,
         ])
         XCTAssertEqual(Set(sidebar).count, sidebar.count, "a page appears in the sidebar once")
+        XCTAssertFalse(sidebar.contains(.account), "the identity header is the account row; a second row duplicates it")
 
         // Sub-pages have no sidebar row of their own; General stays lit for them.
+        // Account is the large identity header above the list instead.
         let subpages: Set<SettingsRoute> = [.appearance, .permissions]
-        XCTAssertEqual(Set(SettingsRoute.allCases), Set(sidebar).union(subpages))
+        XCTAssertEqual(Set(SettingsRoute.allCases), Set(sidebar).union(subpages).union([.account]))
         for page in subpages {
             XCTAssertFalse(sidebar.contains(page))
             XCTAssertEqual(page.sidebarRow, .general)
@@ -99,6 +102,15 @@ final class SettingsWiringTests: XCTestCase {
         for page in sidebar {
             XCTAssertEqual(page.sidebarRow, page)
         }
+    }
+
+    @MainActor
+    func testAccountSearchStillFindsTheIdentityHeaderDestination() {
+        let model = SettingsModel()
+        model.search = "account"
+        XCTAssertTrue(model.matches(.account))
+        model.search = "shelf"
+        XCTAssertFalse(model.matches(.account))
     }
 
     func testEveryPageHasItsOwnNameIconAndSearchWords() {
@@ -256,6 +268,65 @@ final class SettingsWiringTests: XCTestCase {
         }
         XCTAssertTrue(row.contains("subtitle:"), "the permission consequence must be visible before the owner opens help")
         XCTAssertTrue(row.contains("macOS may ask permission"))
+    }
+
+    func testViewsUseSettingsKeyRegistryInsteadOfRawAppStorageStrings() throws {
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("Package.swift").path), root.path != "/" {
+            root.deleteLastPathComponent()
+        }
+        let viewsDir = root.appendingPathComponent("Sources/DroppyApp/Views")
+        let enumerator = FileManager.default.enumerator(at: viewsDir, includingPropertiesForKeys: nil)
+        var rawUsages: [String] = []
+        while let file = enumerator?.nextObject() as? URL {
+            guard file.pathExtension == "swift",
+                  let source = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            for (idx, line) in source.components(separatedBy: .newlines).enumerated()
+            where line.contains("@AppStorage(\"settings.") {
+                rawUsages.append("\(file.lastPathComponent):\(idx + 1)")
+            }
+        }
+        XCTAssertTrue(rawUsages.isEmpty, "Use SettingsKey constants instead of raw @AppStorage literals: \(rawUsages)")
+
+        let sourcesDir = root.appendingPathComponent("Sources/DroppyApp")
+        let allSourcesEnum = FileManager.default.enumerator(at: sourcesDir, includingPropertiesForKeys: nil)
+        let allowedFiles: Set<String> = ["SettingsModel.swift"]
+        var rawRuntimeUsages: [String] = []
+        while let file = allSourcesEnum?.nextObject() as? URL {
+            guard file.pathExtension == "swift",
+                  !allowedFiles.contains(file.lastPathComponent),
+                  let source = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            for (idx, line) in source.components(separatedBy: .newlines).enumerated()
+            where line.contains("forKey: \"settings.")
+                || line.contains("SettingsKey.bool(\"settings.")
+                || line.contains("SettingsKey.string(\"settings.")
+                || line.contains("SettingsKey.springResponse(forKey: \"settings.") {
+                rawRuntimeUsages.append("\(file.lastPathComponent):\(idx + 1)")
+            }
+        }
+        XCTAssertTrue(
+            rawRuntimeUsages.isEmpty,
+            "Use SettingsKey constants instead of raw settings.* defaults reads: \(rawRuntimeUsages)"
+        )
+
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.50), .healthy)
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.49), .warning)
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.20), .warning)
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.19), .critical)
+    }
+
+    func testSnapshotColorSchemeDefaultsDarkAndHonoursLightOverride() {
+        XCTAssertEqual(SnapshotRenderer.snapshotColorScheme(environment: [:]), .dark)
+        XCTAssertEqual(SnapshotRenderer.snapshotColorScheme(environment: ["DROPPY_SNAPSHOT_COLOR_SCHEME": "light"]), .light)
+        XCTAssertEqual(SnapshotRenderer.snapshotColorScheme(environment: ["DROPPY_SNAPSHOT_COLOR_SCHEME": "dark"]), .dark)
+    }
+
+    func testSnapshotMatrixCoversEverySettingsRouteExactlyOnce() {
+        let routes = SnapshotRenderer.settingsMatrixScenes.map(\.route)
+        let names = SnapshotRenderer.settingsMatrixScenes.map(\.name)
+        XCTAssertEqual(Set(routes), Set(SettingsRoute.allCases))
+        XCTAssertEqual(routes.count, Set(routes).count)
+        XCTAssertEqual(names.count, Set(names).count)
     }
 
 }

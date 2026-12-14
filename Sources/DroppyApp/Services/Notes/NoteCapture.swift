@@ -1,4 +1,5 @@
 import AppKit
+import os
 import UniformTypeIdentifiers
 
 /// Turns what's dropped or saved into a note: text (first line is the title,
@@ -71,35 +72,48 @@ enum NoteCapture {
 
     /// Reads a drop's items (files, links, text) and hands back one draft on the main actor.
     static func load(_ providers: [NSItemProvider], completion: @escaping @MainActor (Draft?) -> Void) {
+        struct LoadState {
+            var files: [URL?]
+            var links: [URL?]
+            var texts: [String?]
+        }
         let group = DispatchGroup()
-        let lock = NSLock()
-        var files = [URL?](repeating: nil, count: providers.count)
-        var links = [URL?](repeating: nil, count: providers.count)
-        var texts = [String?](repeating: nil, count: providers.count)
+        // The draft completion crosses DispatchGroup's sendable notify block,
+        // but is dereferenced only after the explicit main-actor hop below.
+        let completionBox = UncheckedSendableBox(completion)
+        let state = OSAllocatedUnfairLock(initialState: LoadState(
+            files: [URL?](repeating: nil, count: providers.count),
+            links: [URL?](repeating: nil, count: providers.count),
+            texts: [String?](repeating: nil, count: providers.count)
+        ))
         for (index, provider) in providers.enumerated() {
             if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 group.enter()
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    if let url, url.isFileURL { lock.withLock { files[index] = url } }
+                    if let url, url.isFileURL { state.withLock { $0.files[index] = url } }
                     group.leave()
                 }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
                 group.enter()
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    if let url { lock.withLock { if url.isFileURL { files[index] = url } else { links[index] = url } } }
+                    if let url {
+                        state.withLock { if url.isFileURL { $0.files[index] = url } else { $0.links[index] = url } }
+                    }
                     group.leave()
                 }
             } else if provider.canLoadObject(ofClass: String.self) {
                 group.enter()
                 _ = provider.loadObject(ofClass: String.self) { text, _ in
-                    if let text { lock.withLock { texts[index] = text } }
+                    if let text { state.withLock { $0.texts[index] = text } }
                     group.leave()
                 }
             }
         }
         group.notify(queue: .main) {
-            let result = lock.withLock { draft(files: files.compactMap { $0 }, links: links.compactMap { $0 }, texts: texts.compactMap { $0 }) }
-            onMain { completion(result) }
+            let result = state.withLock {
+                draft(files: $0.files.compactMap { $0 }, links: $0.links.compactMap { $0 }, texts: $0.texts.compactMap { $0 })
+            }
+            onMain { completionBox.value(result) }
         }
     }
 

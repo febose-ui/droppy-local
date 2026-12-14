@@ -44,7 +44,7 @@ final class LaunchAtLoginService: ObservableObject {
             }
             isEnabled = enable
         } catch {
-            print("LaunchAtLoginService failed: \(error)")
+            DroppyLog.redactedError(DroppyLog.launchAtLogin, "Launch at login change failed: \(error.localizedDescription)")
         }
     }
 }

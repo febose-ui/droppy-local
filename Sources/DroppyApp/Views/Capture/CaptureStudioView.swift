@@ -53,7 +53,7 @@ public struct CaptureStudioView: View {
                     .font(DroppyUI.display(17, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(ScreenRecorder.capabilityNote)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -100,7 +100,7 @@ public struct CaptureStudioView: View {
                 .frame(width: 14)
                 .accessibilityHidden(true)
             Text(text)
-                .font(DroppyUI.font(10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(statusKind == .info ? DroppyUI.textSecondary : statusTint)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -115,7 +115,7 @@ public struct CaptureStudioView: View {
 
     private var stillCaptureSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionLabel("Still capture")
+            sectionLabel(L10n.s("Still capture"))
 
             HStack(spacing: 8) {
                 studioButton(L10n.s("Capture area"), icon: "rectangle.dashed",
@@ -131,7 +131,7 @@ public struct CaptureStudioView: View {
             }
 
             Text(L10n.s("Release captures; esc cancels. The shot opens in the editor, where Save writes a new PNG on the Desktop."))
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -143,11 +143,11 @@ public struct CaptureStudioView: View {
 
     private var recordingSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionLabel("Screen recording")
+            sectionLabel(L10n.s("Screen recording"))
 
             if capture.catalog.displays.isEmpty {
                 Text(L10n.s("Displays appear after the first Start — macOS asks for permission then."))
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -166,15 +166,17 @@ public struct CaptureStudioView: View {
             HStack(spacing: 8) {
                 TextField(L10n.s("Trim from (s)"), text: $startText)
                     .textFieldStyle(.roundedBorder)
+                    .frame(height: 24)
                     .accessibilityLabel(L10n.s("Trim from (s)"))
                 TextField(L10n.s("Trim to (s)"), text: $endText)
                     .textFieldStyle(.roundedBorder)
+                    .frame(height: 24)
                     .accessibilityLabel(L10n.s("Trim to (s)"))
             }
             .disabled(isBusy)
 
             Text(L10n.s("Leave either blank to keep the whole clip."))
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -236,7 +238,7 @@ public struct CaptureStudioView: View {
 
     private func sectionLabel(_ key: String) -> some View {
         Text(L10n.s(key))
-            .font(DroppyUI.font(10, .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(DroppyUI.textSecondary)
             .accessibilityAddTraits(.isHeader)
     }
@@ -253,7 +255,7 @@ public struct CaptureStudioView: View {
                 Image(systemName: icon)
                     .font(.system(size: 11, weight: .semibold))
                 Text(title)
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }

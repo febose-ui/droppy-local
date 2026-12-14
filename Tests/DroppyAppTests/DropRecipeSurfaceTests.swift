@@ -701,3 +701,29 @@ final class DropRecipeSurfaceTests: XCTestCase {
         try png.write(to: url, options: .atomic)
     }
 }
+
+extension DropRecipeSurfaceTests {
+    /// The drop zone's prompt and hint are two lines each. A fixed 96/110pt
+    /// zone clipped them to one ellipsised line once Dynamic Type scaled them,
+    /// so the zone now grows with its content.
+    func testDropZoneGrowsPastItsReferenceHeightAtLargeType() {
+        let previous = DroppyUI.typeScale
+        defer { DroppyUI.typeScale = previous }
+
+        func zoneHeight(scale: CGFloat) -> CGFloat {
+            DroppyUI.typeScale = scale
+            let view = DropRecipeDropZone(recipeName: "Web Screenshots",
+                                          isTargeted: .constant(false),
+                                          onDrop: { _ in false },
+                                          onChooseFiles: {})
+            let hosting = NSHostingView(rootView: view.frame(width: 380))
+            return hosting.fittingSize.height
+        }
+
+        let reference = zoneHeight(scale: 1.0)
+        let large = zoneHeight(scale: 1.47)
+        XCTAssertGreaterThanOrEqual(reference, 110, "the default zone keeps its reference height")
+        XCTAssertGreaterThan(large, reference + 20,
+                             "at accessibility type the zone grows instead of clipping the two-line prompt and hint")
+    }
+}

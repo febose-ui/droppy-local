@@ -23,20 +23,21 @@ enum DroppyUI {
     static let test = Color(hex: "#FF6B6B")
 
     // Surfaces
-    static let window = Color(hex: "#08080B")
+    static let windowRGB: UInt32 = 0x08080B
+    static let window = Color(hex: windowRGB)
     static let panel = Color(hex: "#101015")
     /// Cards sit a little proud of the black island. Lifted from 0.045/0.075
     /// so rows read as separate panes without changing any layout.
     static let card = Color.white.opacity(0.065)
     static let cardRaised = Color.white.opacity(0.105)
     static let cardSunken = Color.black.opacity(0.35)
-    static let stroke = Color.white.opacity(0.12)
-    static let strokeStrong = Color.white.opacity(0.2)
+    static var stroke: Color { Color.white.opacity(increasedContrast ? 0.42 : 0.12) }
+    static var strokeStrong: Color { Color.white.opacity(increasedContrast ? 0.6 : 0.2) }
 
     // Type
-    static let text = Color.white.opacity(0.96)
-    static let textSecondary = Color.white.opacity(0.56)
-    static let textTertiary = Color.white.opacity(0.42)
+    static var text: Color { Color.white.opacity(increasedContrast ? 1.0 : textOpacity) }
+    static var textSecondary: Color { Color.white.opacity(increasedContrast ? 0.85 : textSecondaryOpacity) }
+    static var textTertiary: Color { Color.white.opacity(increasedContrast ? 0.78 : textTertiaryOpacity) }
 
     // Radii
     static let rWindow: CGFloat = 20
@@ -68,26 +69,27 @@ enum DroppyUI {
     }
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, rounded: Bool = false) -> Font {
-        let snapped: CGFloat
-        switch size {
-        case ..<9: snapped = TextSize.caption
-        case ..<10.75: snapped = size <= 9.5 ? TextSize.caption : TextSize.body
-        case ..<12: snapped = TextSize.body
-        case ..<13.5: snapped = TextSize.emphasis
-        default: return display(max(size, TextSize.title), weight)
+        // Snap to the design scale first (so token sizes never drift), then
+        // apply the Dynamic Type multiplier — snapping after scaling would
+        // quantize small steps away. The family boundary is a design decision,
+        // so it compares the unscaled size.
+        let snapped = snappedTextSize(size) * typeScale
+        if rounded { return .system(size: snapped, weight: weight, design: .rounded) }
+        guard size < 13.5 else {
+            return DroppyFonts.font(.interTight, size: snapped, weight: weight)
         }
         return DroppyFonts.font(.inter, size: snapped, weight: weight)
     }
 
     /// Titles: Inter Tight, like `.section-heading` on the site.
     static func display(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        DroppyFonts.font(.interTight, size: size, weight: weight)
+        DroppyFonts.font(.interTight, size: scaled(size), weight: weight)
     }
 
     /// Clocks, counts and times: Inter Tight with tabular figures so digits
     /// don't jitter as they change.
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        DroppyFonts.font(size >= 13.5 ? .interTight : .inter, size: max(size, TextSize.caption), weight: weight)
+        DroppyFonts.font(size >= 13.5 ? .interTight : .inter, size: max(size * typeScale, TextSize.caption), weight: weight)
             .monospacedDigit()
     }
 }
@@ -101,7 +103,7 @@ enum DroppyFonts {
     }
 
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var cache: [String: Font] = [:]
+    nonisolated(unsafe) private static var cache = BoundedCache<String, Font>(maximumEntries: 64)
     nonisolated(unsafe) private static var registered = false
 
     static func register() {
@@ -181,7 +183,7 @@ enum DroppyFonts {
         } else {
             font = .system(size: size, weight: weight)
         }
-        cache[key] = font
+        cache.insert(font, forKey: key)
         return font
     }
 
@@ -321,21 +323,28 @@ enum DropletArtwork {
         "live": "live-activities-132",
     ]
 
-    private static let cache = NSCache<NSString, NSImage>()
+    /// NSCache is thread-safe; the shared box states that invariant once and
+    /// the cache is bounded to the small shipped-artwork set rather than letting
+    /// every future caller grow it without a decision.
+    private static let cache: UncheckedSendableBox<NSCache<NSString, NSImage>> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 16
+        return UncheckedSendableBox(cache)
+    }()
 
     static func image(for id: String) -> NSImage? {
-        if let cached = cache.object(forKey: id as NSString) { return cached }
+        if let cached = cache.value.object(forKey: id as NSString) { return cached }
         guard let file = map[id], let url = resourceURL(named: file, extension: "png") else { return nil }
         guard let image = NSImage(contentsOf: url) else { return nil }
-        cache.setObject(image, forKey: id as NSString)
+        cache.value.setObject(image, forKey: id as NSString)
         return image
     }
 
     static var appIcon: NSImage? {
-        if let cached = cache.object(forKey: "droppy" as NSString) { return cached }
+        if let cached = cache.value.object(forKey: "droppy" as NSString) { return cached }
         guard let url = resourceURL(named: "droppy-512", extension: "png"),
               let image = NSImage(contentsOf: url) else { return nil }
-        cache.setObject(image, forKey: "droppy" as NSString)
+        cache.value.setObject(image, forKey: "droppy" as NSString)
         return image
     }
 
@@ -398,327 +407,5 @@ struct DroppyWindowBackground: View {
             )
         }
         .ignoresSafeArea()
-    }
-}
-
-// MARK: - Controls
-
-struct DroppyButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    enum Kind { case primary, glass, ghost }
-
-    var kind: Kind = .glass
-    var compact = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(DroppyUI.font(compact ? 11.5 : 12.5, .semibold))
-            .foregroundStyle(kind == .primary ? Color.white : DroppyUI.text)
-            .padding(.horizontal, compact ? 11 : 15)
-            .padding(.vertical, compact ? 6 : 9)
-            .background {
-                Capsule(style: .continuous)
-                    .fill(background)
-            }
-            .overlay {
-                Capsule(style: .continuous)
-                    .strokeBorder(kind == .primary ? .clear : DroppyUI.strokeStrong, lineWidth: 1)
-            }
-            .opacity(configuration.isPressed ? 0.78 : 1)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
-    }
-
-    private var background: AnyShapeStyle {
-        switch kind {
-        case .primary:
-            AnyShapeStyle(LinearGradient(colors: [DroppyUI.blue, Color(hex: "#3A40F0")], startPoint: .top, endPoint: .bottom))
-        case .glass:
-            AnyShapeStyle(Color.white.opacity(0.07))
-        case .ghost:
-            AnyShapeStyle(Color.clear)
-        }
-    }
-}
-
-/// A compact switch in Droppy's own type, rather than the system control.
-struct DroppySwitchStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
-                configuration.isOn.toggle()
-            }
-        } label: {
-            Capsule(style: .continuous)
-                .fill(
-                    configuration.isOn
-                        ? AnyShapeStyle(LinearGradient(colors: [DroppyUI.blue, Color(hex: "#3A40F0")], startPoint: .leading, endPoint: .trailing))
-                        : AnyShapeStyle(Color.white.opacity(0.13))
-                )
-                .frame(width: 32, height: 18)
-                .overlay {
-                    Circle()
-                        .fill(.white)
-                        .frame(width: 14, height: 14)
-                        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
-                        .padding(2)
-                        .frame(maxWidth: .infinity, alignment: configuration.isOn ? .trailing : .leading)
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct TagPill: View {
-    let text: String
-    var tint: Color = DroppyUI.accent
-    var icon: String?
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let icon {
-                Image(systemName: icon).font(.system(size: 8, weight: .bold))
-            }
-            Text(text).font(DroppyUI.font(9.5, .semibold))
-        }
-        // A pill is one line: in a crowded header "9 overdue" used to wrap onto
-        // two lines and stretch the capsule instead of the subtitle giving way.
-        .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
-        .foregroundStyle(tint)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(tint.opacity(0.14), in: Capsule())
-    }
-}
-
-/// Rows in the island are mouse-first, so they brighten under the pointer.
-/// `base` keeps the resting surface; `hover` is the pointer-over surface.
-struct HoverRowStyle: ViewModifier {
-    var base: Double = 0.035
-    var hover: Double = 0.085
-    var radius: CGFloat = 7
-    @State private var hovering = false
-
-    func body(content: Content) -> some View {
-        content
-            .background(
-                .white.opacity(hovering ? hover : base),
-                in: RoundedRectangle(cornerRadius: radius, style: .continuous)
-            )
-            .contentShape(Rectangle())
-            .onHover { entering in
-                withAnimation(.easeOut(duration: 0.12)) { hovering = entering }
-            }
-    }
-}
-
-/// A hover wash for buttons that draw their own surface: a faint white layer
-/// fades in over the label. `radius: 99` renders as a circle or capsule.
-struct HoverSheen: ViewModifier {
-    var radius: CGFloat
-    var amount: Double = 0.055
-    @State private var hovering = false
-
-    func body(content: Content) -> some View {
-        content
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(.white.opacity(hovering ? amount : 0))
-                    .allowsHitTesting(false)
-            }
-            .onHover { entering in
-                withAnimation(.easeOut(duration: 0.12)) { hovering = entering }
-            }
-    }
-}
-
-/// The island's `.plain` replacement: same resting look, plus a soft press
-/// response so every tappable thing gives a little under the click.
-struct DroppyPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: configuration.isPressed)
-    }
-}
-
-struct EmptyState: View {
-    let icon: String
-    let title: String
-    var subtitle: String?
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(DroppyUI.textTertiary)
-            Text(title)
-                .font(DroppyUI.font(12.5, .semibold))
-                .foregroundStyle(DroppyUI.text)
-            if let subtitle {
-                Text(subtitle)
-                    .font(DroppyUI.font(11))
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 260)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-// MARK: - Shared player bits
-
-struct PlayerProgressBar: View {
-    @ObservedObject var player: NowPlayingService
-    var showsTimes = true
-    var tint: Color = .white
-
-    var body: some View {
-        VStack(spacing: 5) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.16))
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: max(4, proxy.size.width * player.progress))
-                }
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0).onEnded { value in
-                        player.seek(toFraction: value.location.x / max(1, proxy.size.width))
-                    }
-                )
-            }
-            .frame(height: 4)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L10n.s("Playback position"))
-            .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
-            .accessibilityAdjustableAction { direction in
-                let delta = direction == .increment ? 0.05 : -0.05
-                player.seek(toFraction: player.progress + delta)
-            }
-
-            if showsTimes {
-                HStack {
-                    Text(clock(player.elapsed))
-                    Spacer()
-                    Text("-" + clock(max(0, player.duration - player.elapsed)))
-                }
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.48))
-            }
-        }
-    }
-
-    private func clock(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds.rounded())
-        return String(format: "%d:%02d", total / 60, total % 60)
-    }
-}
-
-struct TransportControls: View {
-    @ObservedObject var player: NowPlayingService
-    var size: CGFloat = 17
-    var spacing: CGFloat = 26
-
-    var body: some View {
-        HStack(spacing: spacing) {
-            transportIcon("backward.fill", label: L10n.s("Previous track"), size: size) { player.previous() }
-            Button { player.playPause() } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: size + 6))
-                    .frame(width: size + 18, height: size + 18)
-                    .contentShape(Circle())
-            }
-            .accessibilityLabel(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
-            .modifier(HoverSheen(radius: 99, amount: 0.08))
-            transportIcon("forward.fill", label: L10n.s("Next track"), size: size) { player.next() }
-        }
-        .buttonStyle(DroppyPressStyle())
-        .foregroundStyle(.white)
-    }
-
-    private func transportIcon(_ symbol: String, label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .medium))
-                .frame(width: size + 14, height: size + 14)
-                .contentShape(Circle())
-        }
-        .accessibilityLabel(label)
-        .modifier(HoverSheen(radius: 99, amount: 0.08))
-    }
-}
-
-struct WaveformBadge: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject var player: NowPlayingService
-    var height: CGFloat = 16
-    var width: CGFloat = 22
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 2) {
-            ForEach(0..<4, id: \.self) { index in
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [DroppyUI.pink, DroppyUI.accent],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .frame(width: 2.5, height: barHeight(index))
-            }
-        }
-        .frame(width: width, height: height)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true), value: player.isPlaying)
-        .accessibilityHidden(true)
-    }
-
-    private func barHeight(_ index: Int) -> CGFloat {
-        let base: [CGFloat] = [0.45, 1.0, 0.65, 0.85]
-        return height * base[index % base.count]
-    }
-}
-
-extension NSColor {
-    convenience init?(hex: String) {
-        var value = hex.trimmingCharacters(in: .whitespacesAndNewlines)
-        if value.hasPrefix("#") { value.removeFirst() }
-        guard value.count == 6, let number = UInt64(value, radix: 16) else { return nil }
-        self.init(
-            srgbRed: CGFloat((number >> 16) & 0xFF) / 255,
-            green: CGFloat((number >> 8) & 0xFF) / 255,
-            blue: CGFloat(number & 0xFF) / 255,
-            alpha: 1
-        )
-    }
-}
-
-// MARK: - Haptics
-
-/// Trackpad taps, all gated by the Haptic feedback setting. The island's open
-/// tick stays `.generic`; a file landing uses `.alignment` — a catch, not a pop.
-enum DroppyHaptics {
-    /// A file just landed on a drop surface (Clips, the island, a basket).
-    static func drop() {
-        perform(.alignment)
-    }
-
-    static func perform(_ pattern: NSHapticFeedbackManager.FeedbackPattern,
-                        in defaults: UserDefaults = .droppy) {
-        guard shouldPerform(in: defaults) else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
-    }
-
-    /// Pure gate so the setting's effect is pinned without a trackpad.
-    static func shouldPerform(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: SettingsKey.hapticFeedback) as? Bool ?? true
     }
 }

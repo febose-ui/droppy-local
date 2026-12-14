@@ -2,6 +2,16 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
+/// Whether the Music page's output picker is on screen. The island reads this
+/// so its own Escape-to-collapse affordance is suspended while the overlay is
+/// the topmost cancel target; otherwise one Escape both closes the picker and
+/// collapses the island behind it.
+@MainActor
+final class MusicOutputPickerState: ObservableObject {
+    static let shared = MusicOutputPickerState()
+    @Published var isOpen = false
+}
+
 /// A real output picker that lives inside the island. It lists the system's
 /// output devices (AudioOutput.devices), marks the current one and switches the
 /// system default through AudioOutput.setDefault. The AirPlay/Sound-settings
@@ -11,30 +21,64 @@ import SwiftUI
 /// actor through `onMain` so a slow Core Audio call never stalls the island.
 struct OutputPickerSheet: View {
     let onClose: () -> Void
-    static let soundSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!
 
     @State private var devices: [AudioOutput.Device] = []
     @State private var currentID: AudioDeviceID?
     @State private var loadFailed = false
 
     var body: some View {
+        OutputPickerContent(
+            devices: devices,
+            currentID: currentID,
+            loadFailed: loadFailed,
+            onClose: onClose
+        )
+        .onAppear(perform: load)
+    }
+
+    private func load() {
+        Task {
+            let (all, current) = await AudioOutput.snapshotOffMain()
+            let listed = OutputDeviceSupport.filtered(all, currentID: current?.id)
+            onMain {
+                devices = listed
+                currentID = current?.id
+                loadFailed = listed.isEmpty
+            }
+        }
+    }
+}
+
+/// The output picker's rendered content, separated from the asynchronous Core
+/// Audio read so tests and offscreen renders can pin loading, empty and
+/// populated states with deterministic devices.
+struct OutputPickerContent: View {
+    static let soundSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!
+
+    let devices: [AudioOutput.Device]
+    let currentID: AudioDeviceID?
+    let loadFailed: Bool
+    let onClose: () -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(spacing: 8) {
                 Image(systemName: "hifispeaker.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .font(DroppyUI.font(12, .medium))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.8))
                 Text(L10n.s("Audio output"))
                     .font(DroppyUI.display(13))
                     .foregroundStyle(.white)
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DroppyUI.font(9, .bold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
                         .background(DroppyUI.card, in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.cancelAction)
                 .accessibilityLabel(L10n.s("Close"))
             }
 
@@ -52,7 +96,7 @@ struct OutputPickerSheet: View {
                         }
                     }
                 }
-                .frame(maxHeight: 176)
+                .frame(height: OutputDeviceSupport.listHeight(forCount: devices.count, scale: DroppyUI.typeScale))
             }
 
             Divider().background(DroppyUI.stroke)
@@ -73,7 +117,6 @@ struct OutputPickerSheet: View {
         .notchSurface()
         // The island is black in either system appearance; draw for dark.
         .environment(\.colorScheme, .dark)
-        .onAppear(perform: load)
     }
 
     private func outputRow(_ device: AudioOutput.Device) -> some View {
@@ -82,13 +125,11 @@ struct OutputPickerSheet: View {
         return Button {
             let id = device.id
             onClose()
-            Task {
-                if await AudioOutput.setDefaultOffMain(id) { currentID = id }
-            }
+            Task { _ = await AudioOutput.setDefaultOffMain(id) }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: device.symbol)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.font(11, .medium))
                     .frame(width: 16)
                 Text(name)
                     .font(DroppyUI.font(11, .medium))
@@ -96,30 +137,18 @@ struct OutputPickerSheet: View {
                 Spacer(minLength: 0)
                 if isCurrent {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(10, .bold))
                         .foregroundStyle(Color(hex: 0x34D399))
                         .accessibilityLabel(L10n.s("Current output"))
                 }
             }
-            .foregroundStyle(.white.opacity(isCurrent ? 0.95 : 0.68))
+            .foregroundStyle(DroppyUI.whiteForeground(isCurrent ? 0.95 : 0.68))
             .padding(.horizontal, 8)
-            .frame(height: 28)
+            .frame(height: OutputDeviceSupport.rowHeight(scale: DroppyUI.typeScale))
             .background(.white.opacity(isCurrent ? 0.10 : 0.04),
                         in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(isCurrent ? L10n.f("%@, current output", name) : name)
-    }
-
-    private func load() {
-        Task {
-            let (all, current) = await AudioOutput.snapshotOffMain()
-            let listed = OutputDeviceSupport.filtered(all, currentID: current?.id)
-            onMain {
-                devices = listed
-                currentID = current?.id
-                loadFailed = listed.isEmpty
-            }
-        }
     }
 }

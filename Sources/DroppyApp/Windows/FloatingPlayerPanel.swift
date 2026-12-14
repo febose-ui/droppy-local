@@ -122,10 +122,32 @@ final class FloatingPlayerPanel: LazyContentPanel {
     }
 }
 
+enum FloatingPlayerLayoutMetrics {
+    static func playerArtworkHeight(typeScale: CGFloat) -> CGFloat {
+        guard typeScale > 1.0 else { return 320 }
+        return max(250, 320 - (typeScale - 1) * 115)
+    }
+
+    static func playerControlSpacing(typeScale: CGFloat) -> CGFloat {
+        typeScale > 1.1 ? 8 : 12
+    }
+
+    static func playerTopPadding(typeScale: CGFloat) -> CGFloat {
+        typeScale > 1.1 ? 12 : 16
+    }
+
+    static func playerBottomSpacerMin(typeScale: CGFloat) -> CGFloat {
+        typeScale > 1.1 ? 2 : 8
+    }
+}
+
 struct FloatingPlayerView: View {
     @ObservedObject var model: FloatingPlayerModel
     @ObservedObject private var player = NowPlayingService.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var currentTypeScale: CGFloat { DroppyUI.typeScale(for: dynamicTypeSize) }
 
     /// Only Music and Spotify accept the AppleScript transport this card sends
     /// (the same rule as `NowPlayingService.isTransportable`). A browser tab is
@@ -271,7 +293,7 @@ struct FloatingPlayerView: View {
             // The artwork takes whatever the controls below leave, so the tall
             // card cannot push the footer out of its fixed 320 × 520 frame.
             ArtworkTile(cornerRadius: 0)
-                .frame(minHeight: 240, maxHeight: .infinity)
+                .frame(height: FloatingPlayerLayoutMetrics.playerArtworkHeight(typeScale: currentTypeScale))
                 .overlay(alignment: .bottomLeading) {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(.black.opacity(0.5))
@@ -287,7 +309,7 @@ struct FloatingPlayerView: View {
                 .clipped()
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: FloatingPlayerLayoutMetrics.playerControlSpacing(typeScale: currentTypeScale)) {
                 HStack(alignment: .top, spacing: 8) {
                     trackTitle(size: 20, weight: .bold, artistSize: 13.5)
                     Menu {
@@ -318,7 +340,7 @@ struct FloatingPlayerView: View {
                 volumeRow
             }
             .padding(.horizontal, 18)
-            .padding(.top, 14)
+            .padding(.top, FloatingPlayerLayoutMetrics.playerTopPadding(typeScale: currentTypeScale))
 
             sourceFooter
                 .padding(.horizontal, 14)

@@ -21,7 +21,10 @@ struct TransformSheet: View {
         _run = StateObject(wrappedValue: TransformRun(urls: urls))
     }
 
+    private var displayPreferences = DroppyDisplayPreferences()
+
     var body: some View {
+        let _ = displayPreferences.apply()
         VStack(spacing: 0) {
             header
             Rectangle()
@@ -36,6 +39,15 @@ struct TransformSheet: View {
         }
         .frame(width: 480, height: 560)
         .background(DroppyUI.window)
+        .onExitCommand {
+            if !run.phase.isIdle {
+                run.reset()
+            } else if selection != nil {
+                selection = nil
+            } else {
+                onClose?()
+            }
+        }
     }
 
     // MARK: - Header
@@ -53,7 +65,7 @@ struct TransformSheet: View {
                     .font(DroppyUI.display(16, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(subtitle)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -67,6 +79,7 @@ struct TransformSheet: View {
             }
             Button(L10n.s("Close")) { onClose?() }
                 .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.cancelAction)
                 .help(L10n.s("Close"))
         }
         .padding(.horizontal, 16)
@@ -107,7 +120,7 @@ struct TransformSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 8) {
                                 Text(L10n.s(section).uppercased())
-                                    .font(DroppyUI.font(9.5, .semibold))
+                                    .font(DroppyUI.captionFont(.semibold))
                                     .foregroundStyle(DroppyUI.textTertiary)
                                     .accessibilityAddTraits(.isHeader)
                                 Rectangle()
@@ -142,12 +155,12 @@ struct TransformSheet: View {
                     )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kind.title)
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(reason == nil ? DroppyUI.text : DroppyUI.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Text(reason ?? kind.detail)
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(reason == nil ? DroppyUI.textTertiary : DroppyUI.textSecondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -189,7 +202,7 @@ struct TransformSheet: View {
                             .font(DroppyUI.display(14, .semibold))
                             .foregroundStyle(DroppyUI.text)
                         Text(kind.detail)
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -202,11 +215,11 @@ struct TransformSheet: View {
                 if hasOptions(for: kind) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(L10n.s("Details").uppercased())
-                            .font(DroppyUI.font(9.5, .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(DroppyUI.textTertiary)
                             .accessibilityAddTraits(.isHeader)
                         controls(for: kind)
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.text)
                     }
                     .padding(12)
@@ -216,12 +229,12 @@ struct TransformSheet: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(L10n.s("Choose a destination folder"), isOn: $usesCustomFolder)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .toggleStyle(DroppySwitchStyle())
                     if usesCustomFolder {
                         HStack(spacing: 8) {
                             Label(destination?.lastPathComponent ?? L10n.s("Same folder as the original"), systemImage: "folder")
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.textSecondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -313,6 +326,7 @@ struct TransformSheet: View {
         case .splitPDF:
             TextField(L10n.s("Pages, e.g. 1-3, 5"), text: $run.options.pageRanges)
                 .textFieldStyle(.roundedBorder)
+                .frame(height: 24)
                 .accessibilityLabel(L10n.s("Pages, e.g. 1-3, 5"))
         default:
             EmptyView()
@@ -351,7 +365,7 @@ struct TransformSheet: View {
                     .accessibilityLabel(L10n.s("Working on your files…"))
             }
             Text(urls.count == 1 ? urls[0].lastPathComponent : L10n.f("%lld files selected", urls.count))
-                .font(DroppyUI.font(10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -376,12 +390,12 @@ struct TransformSheet: View {
                         .foregroundStyle(DroppyUI.text)
                     if let note = result.note {
                         Text(note)
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text(L10n.s("Keep originals — every result gets a new name. Your input files are never changed."))
-                            .font(DroppyUI.font(10))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -393,7 +407,7 @@ struct TransformSheet: View {
 
             if result.outputs.isEmpty {
                 Text(L10n.s("No current result"))
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .padding(.top, 12)
             } else {
@@ -408,14 +422,14 @@ struct TransformSheet: View {
                                         .font(.system(size: 11))
                                         .foregroundStyle(DroppyUI.mint)
                                     Text(output.lastPathComponent)
-                                        .font(DroppyUI.font(11))
+                                        .font(DroppyUI.bodyFont())
                                         .foregroundStyle(DroppyUI.text)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
                                         .help(output.path)
                                     Spacer(minLength: 6)
                                     Text(L10n.s("Reveal in Finder"))
-                                        .font(DroppyUI.font(9.5))
+                                        .font(DroppyUI.captionFont())
                                         .foregroundStyle(DroppyUI.textTertiary)
                                     Image(systemName: "arrow.right")
                                         .font(.system(size: 9, weight: .semibold))
@@ -449,13 +463,13 @@ struct TransformSheet: View {
     private func failure(_ message: String) -> some View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 26))
+                .font(DroppyUI.font(26))
                 .foregroundStyle(DroppyUI.amber)
                 .frame(width: 56, height: 56)
                 .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 .accessibilityHidden(true)
             Text(message)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -480,7 +494,7 @@ struct TransformSheet: View {
                 .foregroundStyle(DroppyUI.mint)
                 .accessibilityHidden(true)
             Text(L10n.s("Keep originals — every result gets a new name. Your input files are never changed."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

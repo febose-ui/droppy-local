@@ -10,11 +10,10 @@ struct SettingsRootView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var account = LocalAccount.shared
-    @ObservedObject private var clipboard = ClipboardService.shared
     @State private var storeScrolled = false
-    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
-    @AppStorage("settings.basket.enabled", store: .droppy) private var basketEnabled = true
-    @AppStorage("settings.shortcuts.filter", store: .droppy) private var shortcutsFilter = "All"
+    @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
+    @AppStorage(SettingsKey.basketEnabled, store: .droppy) private var basketEnabled = true
+    @AppStorage(SettingsKey.shortcutsFilter, store: .droppy) private var shortcutsFilter = "All"
 
     private var sidebarSelection: Binding<SettingsRoute?> {
         Binding(
@@ -23,7 +22,10 @@ struct SettingsRootView: View {
         )
     }
 
+    var displayPreferences = DroppyDisplayPreferences()
+
     var body: some View {
+        let _ = displayPreferences.apply()
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 200, ideal: 209, max: 300)
@@ -89,21 +91,21 @@ struct SettingsRootView: View {
             Button { model.go(.account) } label: {
                 HStack(spacing: 10) {
                     Circle()
-                        .fill(Color.white.opacity(0.28))
+                        .fill(Color.white.opacity(DroppyUI.Opacity.a28))
                         .frame(width: 44, height: 44)
                         .overlay {
                             Image(systemName: "drop.fill")
-                                .font(.system(size: 22))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .font(DroppyUI.systemFont(.s22))
+                                .foregroundStyle(.white.opacity(DroppyUI.Opacity.a85))
                         }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(account.profile?.name ?? L10n.s("Droppy Local"))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .help(account.profile?.name ?? L10n.s("Droppy Local"))
                         Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account"))
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(SettingsMetrics.secondary)
                             .lineLimit(1)
                     }
@@ -117,7 +119,7 @@ struct SettingsRootView: View {
             if showsNoSearchMatches {
                 Text(L10n.f("No matches for “%@”",
                             model.search.trimmingCharacters(in: .whitespacesAndNewlines)))
-                    .font(.system(size: 12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 2)
@@ -160,7 +162,7 @@ struct SettingsRootView: View {
     private func row(_ route: SettingsRoute) -> some View {
         Label {
             Text(route.localizedTitle)
-                .font(.system(size: 13, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .help(route.localizedTitle)
@@ -219,12 +221,13 @@ struct SettingsRootView: View {
     private var storeSearch: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 12))
+                .font(DroppyUI.systemFont(.s12))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .accessibilityHidden(true)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
+                .frame(height: DroppyUI.scaled(15))
                 .accessibilityLabel(L10n.s("Search droplets"))
         }
         .padding(.horizontal, 8)
@@ -237,8 +240,8 @@ struct SettingsRootView: View {
         case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .clipboard:
-            Toggle(L10n.s("Clipboard"), isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+            ClipboardPausedToggle()
+                .padding(.horizontal, 6)
         case .lockScreen: EmptyView()
         case .shortcuts:
             Menu {
@@ -250,12 +253,28 @@ struct SettingsRootView: View {
             }
         case .about:
             HStack(spacing: 5) {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(Color(hex: "#30D158"))
-                Text(version).font(.system(size: 13, weight: .semibold))
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(DroppyUI.Palette.liveGreen)
+                Text(version).font(DroppyUI.systemFont(.s13, weight: .semibold))
             }
             .padding(.horizontal, 8)
         default:
             EmptyView()
         }
+    }
+}
+
+/// The Clipboard pane's toolbar pause toggle. It observes the shared service
+/// itself so a capture does not invalidate the whole Settings window.
+private struct ClipboardPausedToggle: View {
+    @ObservedObject private var clipboard = ClipboardService.shared
+
+    var body: some View {
+        Toggle(L10n.s("Clipboard"), isOn: Binding(
+            get: { !clipboard.isPaused },
+            set: { clipboard.isPaused = !$0 }
+        ))
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
 }

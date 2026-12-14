@@ -62,12 +62,12 @@ struct NotchHUDView: View {
         var tint: Color {
             switch self {
             case .agents: DroppyUI.mint
-            case .usage: Color(hex: "#38BDF8")
-            case .today: Color(hex: "#5B8DEF")
+            case .usage: DroppyUI.Palette.usageSky
+            case .today: DroppyUI.Palette.scheduleBlue
             case .homework: DroppyUI.amber
-            case .notes: Color(hex: "#FBBF24")
-            case .files: Color(hex: "#64D2FF")
-            case .clipboard: Color(hex: "#6E8BF2")
+            case .notes: DroppyUI.caution
+            case .files: DroppyUI.activity
+            case .clipboard: DroppyUI.Palette.clipboardPeriwinkle
             case .shelf: .white.opacity(0.7)
             }
         }
@@ -95,8 +95,9 @@ struct NotchHUDView: View {
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .today
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
+    @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
+    @ObservedObject private var musicOutputPicker = MusicOutputPickerState.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var prewarmingExpanded = false
 
@@ -120,7 +121,10 @@ struct NotchHUDView: View {
         geometry.hasPhysicalNotch ? max(30, geometry.compactFrame.height) : 12
     }
 
+    private var displayPreferences = DroppyDisplayPreferences()
+
     var body: some View {
+        let _ = displayPreferences.apply()
         ZStack(alignment: .top) {
             if !island.isExpanded {
                 closedIsland
@@ -133,6 +137,22 @@ struct NotchHUDView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // The zero-size button is the window key-equivalent path (it works
+        // without a focused control); onExitCommand covers the responder chain.
+        // While the Music output picker is open it is the topmost cancel target,
+        // so one Escape must not collapse the island behind it.
+        .background {
+            if !musicOutputPicker.isOpen {
+                Button("") { onExpand(false) }
+                    .buttonStyle(.plain)
+                    .frame(width: 0, height: 0)
+                    .opacity(0.001)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityHidden(true)
+                    .focusable(false)
+            }
+        }
+        .onExitCommand { if !musicOutputPicker.isOpen { onExpand(false) } }
         .id(l10n.revision)
         .onPreferenceChange(NotchContentHeightKey.self) { height in
             guard height > 0, !prewarmingExpanded else { return }
@@ -142,6 +162,19 @@ struct NotchHUDView: View {
             onPreferredWidth?(460)
         }
         .onChange(of: tab) { _, new in
+            if ValidationRecorder.isEnabled {
+                // Like the open probe's committed stop signal: a main-queue block
+                // can still precede Core Animation's commit, so observe the first
+                // beforeWaiting pass after the transaction instead. This is only
+                // installed for explicitly opted-in validation launches.
+                let switchedTab = new.rawValue
+                let observer = CFRunLoopObserverCreateWithHandler(
+                    kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001
+                ) { _, _ in
+                    ValidationRecorder.pageSwitchCommitted(tab: switchedTab)
+                }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            }
             onPreferredWidth?(460)
             island.lastInteraction = Date()
             // The school pages read the timetable, so landing on one checks it
@@ -171,7 +204,10 @@ struct NotchHUDView: View {
             if mounted { prewarmingExpanded = false }
             // Reset to the user's configured opening page (Schedule by default)
             // so the next open lands cleanly where expected, never forcing Agents.
-            if !mounted { tab = Self.openingTab(shelfEnabled: shelfEnabled) }
+            if !mounted {
+                tab = Self.openingTab(shelfEnabled: shelfEnabled)
+                island.destination = nil
+            }
         }
         .onChange(of: island.destination) { _, destination in
             guard let destination else { return }
@@ -186,8 +222,14 @@ struct NotchHUDView: View {
             }
             island.lastInteraction = Date()
             // Long enough for a shelf opening now to read it; cleared so asking
-            // for the same place again counts as a change.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { island.destination = nil }
+            // for the same place again counts as a change. Rapid page actions may
+            // replace the destination before that delay ends, so only clear the
+            // exact request this timer belongs to.
+            let generation = island.destinationGeneration
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                guard generation == island.destinationGeneration else { return }
+                island.destination = nil
+            }
         }
         .onChange(of: shelfEnabled) { _, enabled in
             if !enabled, tab == .shelf { tab = .today }
@@ -214,7 +256,9 @@ struct NotchHUDView: View {
     static let closedCalendarPollSeconds: TimeInterval = 60
 
     private func refreshCalendar() {
-        lastCalendarRefresh = Date()
+        let now = Date()
+        guard IslandCalendarRefreshPolicy.shouldRefresh(lastRefresh: lastCalendarRefresh, now: now) else { return }
+        lastCalendarRefresh = now
         Task { await calendar.refreshIfAuthorized() }
     }
 
@@ -375,7 +419,7 @@ struct NotchHUDView: View {
             IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
                 guard let draft = NoteCapture.draft(clip: clip) else { return }
                 store.addNote(draft)
-                LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: "#FBBF24")
+                LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: DroppyUI.cautionHex)
             })
         case .shelf:
             // Drawn by `expandedPanel`; only reached with the shelf switched off.
@@ -391,7 +435,10 @@ struct NotchHUDView: View {
 
 enum IslandPrewarmPolicy {
     static func enabled(environment: [String: String]) -> Bool {
-        environment["DROPPY_ISLAND_PREWARM"] != "0"
+        // Snapshot renders ask for one exact state. The hidden prewarm panel
+        // still participates in layout, so a timed prewarm can turn a compact
+        // capture into an expanded one merely because the host was slow.
+        environment["DROPPY_SNAPSHOT_DIR"] == nil && environment["DROPPY_ISLAND_PREWARM"] != "0"
     }
 }
 
@@ -408,5 +455,14 @@ enum IslandPrewarmCoordinator {
         guard screen == preferred else { return false }
         claimed = true
         return true
+    }
+}
+
+
+enum IslandCalendarRefreshPolicy {
+    static let duplicateWindow: TimeInterval = 2
+
+    static func shouldRefresh(lastRefresh: Date, now: Date) -> Bool {
+        now.timeIntervalSince(lastRefresh) >= duplicateWindow
     }
 }

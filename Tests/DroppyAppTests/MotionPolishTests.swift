@@ -3,7 +3,60 @@ import Carbon.HIToolbox
 import XCTest
 @testable import DroppyApp
 
+
+private func concatenatedSwiftSources(root: URL, directory relativeDirectory: String, baseName: String) throws -> String {
+    let directory = root.appendingPathComponent(relativeDirectory, isDirectory: true)
+    let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        .filter { $0 == "\(baseName).swift" || ($0.hasPrefix("\(baseName)+") && $0.hasSuffix(".swift")) }
+        .sorted { ($0 == "AppDelegate.swift" ? "0" : "1\($0)") < ($1 == "AppDelegate.swift" ? "0" : "1\($1)") }
+    return try names.map { try String(contentsOf: directory.appendingPathComponent($0), encoding: .utf8) }.joined(separator: "\n")
+}
+
 final class MotionPolishTests: XCTestCase {
+    func testSharedMotionTokensDisableAnimationUnderReduceMotion() {
+        XCTAssertNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.quick, reduceMotion: true))
+        XCTAssertNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.rowReorder, reduceMotion: true))
+        XCTAssertNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.fade, reduceMotion: true))
+        XCTAssertNotNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.quick, reduceMotion: false))
+        XCTAssertNotNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.rowReorder, reduceMotion: false))
+        XCTAssertNotNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.fade, reduceMotion: false))
+    }
+
+    func testListMotionDisablesAnimationUnderReduceMotion() {
+        XCTAssertNil(ListMotion.animation(reduceMotion: true))
+        XCTAssertNil(ListMotion.animation(ListMotion.quick, reduceMotion: true))
+        XCTAssertNotNil(ListMotion.animation(reduceMotion: false))
+        XCTAssertNotNil(ListMotion.animation(ListMotion.quick, reduceMotion: false))
+    }
+
+    func testCoreIslandPagesRouteDirectMotionThroughReduceMotion() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for relative in [
+            "Sources/DroppyApp/Views/IslandNotesView.swift",
+            "Sources/DroppyApp/Views/NoteRow.swift",
+            "Sources/DroppyApp/Views/IslandHomeworkView.swift",
+            "Sources/DroppyApp/Views/IslandClipboardView.swift",
+            "Sources/DroppyApp/Views/ClipArtwork.swift",
+            "Sources/DroppyApp/Views/IslandCompactPill.swift",
+        ] {
+            let source: String
+            if relative.hasPrefix("Sources/DroppyApp/Views/") {
+                let baseName = URL(fileURLWithPath: relative).deletingPathExtension().lastPathComponent
+                source = try concatenatedSwiftSources(root: root, directory: "Sources/DroppyApp/Views", baseName: baseName)
+            } else {
+                source = try String(contentsOf: root.appendingPathComponent(relative))
+            }
+            XCTAssertFalse(source.contains("withAnimation(."), "\(relative) has direct withAnimation motion")
+            let directImplicit = source.split(separator: "\n").contains { line in
+                line.contains(".animation(") && !line.contains("ListMotion.animation(")
+            }
+            XCTAssertFalse(directImplicit, "\(relative) has direct implicit animation motion")
+        }
+    }
+
     func testIslandOpensSlowerThanItCloses() {
         let base = 0.35
         let opening = IslandMotion.panelTiming(baseResponse: base, opening: true)
@@ -131,7 +184,7 @@ final class MotionPolishTests: XCTestCase {
             let popupCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/MenuBarPopupView.swift")
             if FileManager.default.fileExists(atPath: appCandidate.path),
                FileManager.default.fileExists(atPath: popupCandidate.path) {
-                appSource = try String(contentsOf: appCandidate, encoding: .utf8)
+                appSource = try concatenatedSwiftSources(root: directory, directory: "Sources/DroppyApp", baseName: "AppDelegate")
                 popupSource = try String(contentsOf: popupCandidate, encoding: .utf8)
                 break
             }
@@ -139,8 +192,8 @@ final class MotionPolishTests: XCTestCase {
         }
         XCTAssertFalse(appSource.isEmpty, "AppDelegate source not found above \(#filePath)")
         XCTAssertFalse(popupSource.isEmpty, "menu popup source not found above \(#filePath)")
-        guard let showStart = appSource.range(of: "    private func showMenu("),
-              let showEnd = appSource.range(of: "    private func hideMenu()", range: showStart.upperBound..<appSource.endIndex) else {
+        guard let showStart = appSource.range(of: "    func showMenu("),
+              let showEnd = appSource.range(of: "    func hideMenu()", range: showStart.upperBound..<appSource.endIndex) else {
             XCTFail("showMenu implementation not found")
             return
         }
@@ -283,7 +336,9 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/NotchPanel.swift"))
+        let source = try ["NotchPanel.swift", "NotchPanel+Interaction.swift", "NotchPanel+Geometry.swift"]
+            .map { try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/\($0)")) }
+            .joined(separator: "\n")
         XCTAssertTrue(source.contains("guard Self.frameNeedsUpdate(frame, targetFrame) else { return }"),
                       "a different target frame must reach setFrame; inverting this guard leaves the island stuck closed")
         XCTAssertFalse(source.contains("guard !Self.frameNeedsUpdate(frame, targetFrame)"))
@@ -312,7 +367,7 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Design/DroppyDesign.swift"))
+        let source = try concatenatedSwiftSources(root: root, directory: "Sources/DroppyApp/Design", baseName: "DroppyDesign")
         XCTAssertTrue(source.contains("DispatchQueue.global(qos: .userInitiated).async"),
                       "font metadata warm-up must not join the first launch run-loop turn")
         XCTAssertTrue(source.contains("CTLineDraw"),
@@ -325,13 +380,13 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift"))
+        let source = try concatenatedSwiftSources(root: root, directory: "Sources/DroppyApp", baseName: "AppDelegate")
         guard let finishStart = source.range(of: "    func applicationDidFinishLaunching"),
-              let finishEnd = source.range(of: "    private func scheduleDeferredMenuAndStatusItem", range: finishStart.upperBound..<source.endIndex) else {
+              let setupCall = source.range(of: "setupPanels()", range: finishStart.upperBound..<source.endIndex) else {
             XCTFail("applicationDidFinishLaunching implementation not found")
             return
         }
-        let launch = source[finishStart.lowerBound..<finishEnd.lowerBound]
+        let launch = source[finishStart.lowerBound..<setupCall.upperBound]
         XCTAssertLessThan(launch.range(of: "scheduleDeferredMenuAndStatusItem()")!.lowerBound,
                           launch.range(of: "setupPanels()")!.lowerBound,
                           "the deferral must be armed before the island paints, so its timer lands after the first frame")
@@ -348,9 +403,9 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift"))
-        guard let setupStart = source.range(of: "    private func setupPanels() {"),
-              let setupEnd = source.range(of: "    private static func makeCommandCenterMenuPanel", range: setupStart.upperBound..<source.endIndex) else {
+        let source = try concatenatedSwiftSources(root: root, directory: "Sources/DroppyApp", baseName: "AppDelegate")
+        guard let setupStart = source.range(of: "    func setupPanels() {"),
+              let setupEnd = source.range(of: "    static func makeCommandCenterMenuPanel", range: setupStart.upperBound..<source.endIndex) else {
             XCTFail("setupPanels implementation not found")
             return
         }

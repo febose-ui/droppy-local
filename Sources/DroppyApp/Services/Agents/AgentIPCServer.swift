@@ -99,8 +99,8 @@ final class AgentIPCServer: @unchecked Sendable {
         case system(String)
     }
 
-    typealias Handler = @MainActor (AgentMessage, AgentConnection) -> Void
-    typealias Disconnect = @MainActor (AgentConnection) -> Void
+    typealias Handler = @MainActor @Sendable (AgentMessage, AgentConnection) -> Void
+    typealias Disconnect = @MainActor @Sendable (AgentConnection) -> Void
 
     let path: String
     private let queue = DispatchQueue(label: "local.febose.droppy.notchagent", qos: .userInitiated)

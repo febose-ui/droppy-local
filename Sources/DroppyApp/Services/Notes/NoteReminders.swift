@@ -124,6 +124,7 @@ final class NoteReminders: NSObject {
             }
             timer.tolerance = 1
             RunLoop.main.add(timer, forMode: .common)
+            RuntimeTimerRegistry.shared.track(timer, label: "timer.notes.reminder")
             self.timer = timer
         }
     }

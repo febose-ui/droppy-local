@@ -24,11 +24,34 @@ struct AgentLaunchSheet: View {
     let onCancel: () -> Void
     let onStart: (AgentLaunchRequest) -> Void
 
-    @State private var tool: AgentSession.Tool = .claude
+    @State private var tool: AgentSession.Tool
     @State private var folder: String?
-    @State private var task = ""
+    @State private var task: String
     @State private var ownWorktree = false
     @FocusState private var typing: Bool
+
+    init(title: String, context: String? = nil, initialTask: String = "", initialFolder: String? = nil,
+         excluding: AgentSession.Tool? = nil, recentFolders: [String], island: IslandState? = nil,
+         onCancel: @escaping () -> Void, onStart: @escaping (AgentLaunchRequest) -> Void) {
+        self.title = title
+        self.context = context
+        self.initialTask = initialTask
+        self.initialFolder = initialFolder
+        self.excluding = excluding
+        self.recentFolders = recentFolders
+        self.island = island
+        self.onCancel = onCancel
+        self.onStart = onStart
+
+        let choiceList = AgentTerminalLauncher.tools.filter { $0 != excluding }
+        let installedChoices = choiceList.filter { AgentTerminalLauncher.cliPath(for: $0) != nil }
+        let initialPath = initialFolder ?? recentFolders.first
+        _tool = State(initialValue: installedChoices.contains(.claude) ? .claude : (installedChoices.first ?? .claude))
+        _folder = State(initialValue: initialPath)
+        _task = State(initialValue: initialTask)
+        _resolvedInstalled = State(initialValue: installedChoices)
+        _isRepo = State(initialValue: initialPath.map { AgentWorktrees.isGitRepo(URL(fileURLWithPath: $0)) } ?? false)
+    }
 
     private var choices: [AgentSession.Tool] { AgentTerminalLauncher.tools.filter { $0 != excluding } }
     /// Resolved once on appear so typing doesn't stat PATH on every keystroke.
@@ -54,7 +77,7 @@ struct AgentLaunchSheet: View {
                 Spacer(minLength: DroppyUI.Space.s)
                 Button(action: onCancel) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DroppyUI.captionFont(.bold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
                         .background(DroppyUI.card, in: Circle())
@@ -66,7 +89,7 @@ struct AgentLaunchSheet: View {
             }
             if let context {
                 Text(context)
-                    .font(DroppyUI.font(11.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -93,13 +116,10 @@ struct AgentLaunchSheet: View {
             isRepo = path.map { AgentWorktrees.isGitRepo(URL(fileURLWithPath: $0)) } ?? false
             if !isRepo { ownWorktree = false }
         }
-        .onAppear {
-            let found = choices.filter { AgentTerminalLauncher.cliPath(for: $0) != nil }
-            resolvedInstalled = found
-            task = initialTask
-            folder = initialFolder ?? recentFolders.first
-            if !found.contains(tool), let first = found.first { tool = first }
-        }
+        // Initial task, folder, repo state and installed tools are seeded in
+        // the initializer: seeding them here made the first layout depend on
+        // when onAppear happened to run, which moved the vertical TextField
+        // and everything below it between otherwise identical offscreen renders.
     }
 
     /// One equal-width chip per tool; the installed one is fully lit.
@@ -112,7 +132,7 @@ struct AgentLaunchSheet: View {
                     HStack(spacing: 6) {
                         AgentToolTile(tool: candidate.rawValue, size: 16)
                         Text(candidate.rawValue)
-                            .font(DroppyUI.font(11.5, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                             .allowsTightening(true)
@@ -141,7 +161,7 @@ struct AgentLaunchSheet: View {
     private var taskField: some View {
         TextField("", text: $task, prompt: Text(L10n.s("What should it do?")).foregroundStyle(.white.opacity(0.35)), axis: .vertical)
             .textFieldStyle(.plain)
-            .font(DroppyUI.font(12.5))
+            .font(DroppyUI.emphasisFont())
             .foregroundStyle(.white)
             .lineLimit(2...7)
             .focused($typing)
@@ -155,11 +175,11 @@ struct AgentLaunchSheet: View {
         Toggle(isOn: $ownWorktree) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(L10n.s("Run in its own worktree"))
-                    .font(DroppyUI.font(12, .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(DroppyUI.text.opacity(isRepo ? 0.9 : 0.4))
                 Text(isRepo ? L10n.s("A separate checkout on a new droppy/ branch, so agents don't edit the same files")
                             : L10n.s("Only for a folder in a git repository"))
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -167,6 +187,7 @@ struct AgentLaunchSheet: View {
         .toggleStyle(.switch)
         .controlSize(.mini)
         .disabled(!isRepo)
+        .accessibilityLabel(L10n.s("Run in its own worktree"))
     }
 
     private var footer: some View {
@@ -174,7 +195,7 @@ struct AgentLaunchSheet: View {
             Spacer(minLength: 0)
             Button(L10n.s("Cancel"), action: onCancel)
                 .buttonStyle(DroppyPressStyle())
-                .font(DroppyUI.font(12, .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 28)
@@ -183,7 +204,7 @@ struct AgentLaunchSheet: View {
                 onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: ownWorktree && isRepo))
             } label: {
                 Text(L10n.s("Start in Terminal"))
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.9)
                     .foregroundStyle(canStart ? AgentInk.onBright : DroppyUI.textTertiary)
@@ -214,7 +235,7 @@ struct AgentLaunchSheet: View {
                     .font(.system(size: 11))
                     .accessibilityHidden(true)
                 Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-                    .font(DroppyUI.font(12))
+                    .font(DroppyUI.emphasisFont())
                     .lineLimit(1)
                     .truncationMode(.head)
                     .help(folder ?? L10n.s("Choose a project folder"))

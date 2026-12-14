@@ -5,6 +5,8 @@ import Foundation
 enum TransformError: Error, LocalizedError {
     case unsupportedFormat
     case unreadable
+    case missingInput(String)
+    case unreadableInput(String)
     case exportFailed
     case invalidRange
     case commandFailed(String)
@@ -14,6 +16,8 @@ enum TransformError: Error, LocalizedError {
         switch self {
         case .unsupportedFormat: L10n.s("That file type isn’t supported for this transform.")
         case .unreadable: L10n.s("The file couldn’t be read.")
+        case .missingInput(let filename): L10n.f("The file “%@” isn’t there any more.", filename)
+        case .unreadableInput(let filename): L10n.f("The file “%@” couldn’t be read.", filename)
         case .exportFailed: L10n.s("The transform couldn’t be completed.")
         case .invalidRange: L10n.s("That page range isn’t valid.")
         case .commandFailed(let detail): L10n.f("The tool failed: %@", detail)

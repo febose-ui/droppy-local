@@ -40,6 +40,84 @@ final class LocalizationTests: XCTestCase {
         try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: Self.catalogURL))
     }
 
+    /// Decode only the escapes this scanner treats as significant. The old
+    /// implementation repeatedly searched and rebuilt the whole normalized
+    /// source for every unicode escape; this one-pass version keeps the audit
+    /// linear in the size of the source tree.
+    private func decodeScannerEscapes(_ raw: String) -> String {
+        var result = ""
+        result.reserveCapacity(raw.count)
+        var index = raw.startIndex
+        while index < raw.endIndex {
+            if raw[index] == "\u{5C}" {
+                let next = raw.index(after: index)
+                if next < raw.endIndex, raw[next] == "n" {
+                    result.append("\n")
+                    index = raw.index(after: next)
+                    continue
+                }
+                if next < raw.endIndex, raw[next] == "u" {
+                    let brace = raw.index(after: next)
+                    if brace < raw.endIndex, raw[brace] == "{" {
+                        var close = raw.index(after: brace)
+                        var digits = ""
+                        while close < raw.endIndex, raw[close] != "}", digits.count < 8 {
+                            digits.append(raw[close])
+                            close = raw.index(after: close)
+                        }
+                        if close < raw.endIndex, raw[close] == "}",
+                           let scalar = UInt32(digits, radix: 16),
+                           let value = Unicode.Scalar(scalar) {
+                            result.append(Character(value))
+                            index = raw.index(after: close)
+                            continue
+                        }
+                    }
+                }
+            }
+            result.append(raw[index])
+            index = raw.index(after: index)
+        }
+        return result
+    }
+
+    /// Extract ordinary one-line string literals with a small UTF-8 state
+    /// machine. It intentionally matches the semantics of the former regex
+    /// (`"((?:[^"\\]|\\.)*)"`) while avoiding regex-engine overhead across
+    /// hundreds of Swift files; triple-quoted literals are not catalog keys.
+    private func simpleStringLiterals(in source: String) -> [String] {
+        let bytes = Array(source.utf8)
+        var literals: [String] = []
+        var index = 0
+        while index < bytes.count {
+            guard bytes[index] == 34 else {
+                index += 1
+                continue
+            }
+            var cursor = index + 1
+            var content: [UInt8] = []
+            var closed = false
+            while cursor < bytes.count {
+                if bytes[cursor] == 92, cursor + 1 < bytes.count {
+                    content.append(bytes[cursor])
+                    content.append(bytes[cursor + 1])
+                    cursor += 2
+                    continue
+                }
+                if bytes[cursor] == 34 {
+                    literals.append(String(decoding: content, as: UTF8.self))
+                    cursor += 1
+                    closed = true
+                    break
+                }
+                content.append(bytes[cursor])
+                cursor += 1
+            }
+            index = closed ? cursor : bytes.count
+        }
+        return literals
+    }
+
     /// Proper nouns and non-words that may stay as literals — one per line.
     private func allowList() throws -> Set<String> {
         let url = Self.repoRoot.appendingPathComponent("Tests/DroppyAppTests/localization-allowlist.txt")
@@ -106,6 +184,21 @@ final class LocalizationTests: XCTestCase {
             if let english = entry.localizations["en"]?.stringUnit.value {
                 XCTAssertEqual(english, key, "English source text must remain the catalog key for: \(key)")
             }
+        }
+    }
+
+    /// Keys for copy present in neither main's winning UI nor relay's
+    /// orthogonal surfaces must leave the catalogue too. The disabled Lock
+    /// Screen design-preview rows are visible copy in main's UI, so their
+    /// translations are live and deliberately are not listed here.
+    func testRemovedFeatureKeysDoNotRemainInCatalog() throws {
+        let catalog = try loadCatalog()
+        for key in [
+            "No timer service in this build",
+            "Edit widgets",
+            "Open the shelf at a chosen widget.",
+        ] {
+            XCTAssertNil(catalog.strings[key], "removed feature key still in catalogue: \(key)")
         }
     }
 
@@ -186,6 +279,40 @@ final class LocalizationTests: XCTestCase {
         XCTAssertTrue(missing.isEmpty, "L10n keys absent from the catalog:\n" + missing.sorted().joined(separator: "\n"))
     }
 
+    /// The catalog is shipped in the app bundle, so stale translations cost
+    /// size and make removed features look wired. Keys may contain Unicode
+    /// escapes in Swift source; decode each string literal once rather than
+    /// searching the whole source tree again for every one of the catalog's
+    /// thousands of keys.
+    func testCatalogHasNoUnusedKeys() throws {
+        let catalog = try loadCatalog()
+        var literals = Set<String>()
+        var normalizedSource = ""
+        let enumerator = FileManager.default.enumerator(at: Self.sourcesURL, includingPropertiesForKeys: nil)!
+        for case let file as URL in enumerator where file.pathExtension == "swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            normalizedSource += source + "\n"
+            for literal in simpleStringLiterals(in: source) {
+                literals.insert(decodeScannerEscapes(literal))
+            }
+        }
+        normalizedSource = decodeScannerEscapes(normalizedSource)
+        // Most keys are complete literals. The few deliberately composed or
+        // plural-selected keys are escaped into one alternating regex, so the
+        // source tree is scanned once rather than once per residual key.
+        let residual = catalog.strings.keys.filter { !literals.contains($0) }
+        var foundIndirect = Set<String>()
+        if !residual.isEmpty {
+            let pattern = residual.map(NSRegularExpression.escapedPattern(for:)).sorted { $0.count > $1.count }.joined(separator: "|")
+            let indirectPattern = try NSRegularExpression(pattern: pattern)
+            for match in indirectPattern.matches(in: normalizedSource, range: NSRange(normalizedSource.startIndex..., in: normalizedSource)) {
+                if let range = Range(match.range, in: normalizedSource) { foundIndirect.insert(String(normalizedSource[range])) }
+            }
+        }
+        let unused = residual.filter { !foundIndirect.contains($0) }
+        XCTAssertTrue(unused.isEmpty, "unused catalog keys:\n" + unused.sorted().joined(separator: "\n"))
+    }
+
     /// The system-language choice resolves pt-BR to the shipped pt-PT catalog,
     /// and an explicit app choice still wins over both language lists.
     func testSystemLanguageFallsBackToPortugueseCatalog() {
@@ -229,6 +356,7 @@ final class LocalizationTests: XCTestCase {
         for case let file as URL in enumerator where file.pathExtension == "swift" {
             // L10n is the resolver itself; snapshot fixtures are never seen by users.
             if file.lastPathComponent == "L10n.swift" { continue }
+            if file.lastPathComponent.hasPrefix("SnapshotRenderer") { continue }
             let text = try String(contentsOf: file, encoding: .utf8)
             for regex in regexes {
                 for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {

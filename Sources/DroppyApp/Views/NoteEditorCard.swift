@@ -58,7 +58,7 @@ struct NoteEditorCard: View {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16))
-                        .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                        .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(0.4))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
@@ -67,7 +67,8 @@ struct NoteEditorCard: View {
                 .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
                 TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
+                    .frame(height: DroppyUI.scaled(18))
                     .foregroundStyle(.white)
                     .focused(focus, equals: .title(note.id))
                     .onSubmit { focus.wrappedValue = .body(note.id) }
@@ -103,7 +104,7 @@ struct NoteEditorCard: View {
                     .allowsHitTesting(false)
                 if body_.isEmpty {
                     Text(L10n.s("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)"))
-                        .font(.system(size: 12))
+                        .font(DroppyUI.emphasisFont())
                         .foregroundStyle(.white.opacity(0.28))
                         .lineLimit(2)
                         .padding(.leading, 6)
@@ -112,7 +113,7 @@ struct NoteEditorCard: View {
                         .accessibilityHidden(true)
                 }
                 TextEditor(text: $body_)
-                    .font(.system(size: 12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(.white.opacity(0.88))
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
@@ -150,7 +151,7 @@ struct NoteEditorCard: View {
             HStack(spacing: 10) {
                 Button(action: addItem) {
                     Label(L10n.s("Add item"), systemImage: "plus")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(.white.opacity(0.55))
                         .frame(height: 20)
                         .contentShape(Rectangle())
@@ -159,12 +160,12 @@ struct NoteEditorCard: View {
                 if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
                 if !note.checklist.isEmpty {
                     Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
-                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.4))
                 }
                 Spacer(minLength: 6)
                 Text(L10n.s("Saved \u{00B7} Esc to close"))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.white.opacity(0.3))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -209,7 +210,7 @@ struct NoteEditorCard: View {
             } label: {
                 Image(systemName: item.done ? "checkmark.square.fill" : "square")
                     .font(.system(size: 12))
-                    .foregroundStyle(item.done ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                    .foregroundStyle(item.done ? DroppyUI.success : .white.opacity(0.4))
                     .frame(width: 22, height: 24)
                     .contentShape(Rectangle())
             }
@@ -220,7 +221,8 @@ struct NoteEditorCard: View {
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
             ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
             .textFieldStyle(.plain)
-            .font(.system(size: 12))
+            .font(DroppyUI.emphasisFont())
+            .frame(height: DroppyUI.scaled(15))
             .strikethrough(item.done, color: .white.opacity(0.3))
             .foregroundStyle(.white.opacity(item.done ? 0.4 : 0.85))
             .focused(focus, equals: .item(item.id))
@@ -252,31 +254,31 @@ struct NoteEditorCard: View {
 
     private var deleteBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(Color(hex: "#FF6B6B"))
+            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(DroppyUI.danger)
             Text(L10n.s("Delete this note?"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
             Spacer(minLength: 0)
             Button(L10n.s("Keep"), action: keepNote)
                 .buttonStyle(DroppyPressStyle())
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(.white.opacity(0.7))
                 .frame(height: 26)
                 .contentShape(Rectangle())
             Button(action: confirmDelete) {
                 Text(L10n.s("Delete"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .frame(height: 26)
-                    .background(Color(hex: "#E5484D"), in: Capsule())
+                    .background(DroppyUI.Palette.editorRed, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(DroppyPressStyle())
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color(hex: "#E5484D").opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(DroppyUI.Palette.editorRed.opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     /// Esc closes and saves the note, except while it is asking to be deleted:
@@ -297,170 +299,5 @@ struct NoteEditorCard: View {
             }
         }
         DispatchQueue.main.async { focus.wrappedValue = .item(item.id) }
-    }
-}
-
-extension NoteText {
-    /// Moves "- [ ] milk" / "- [x] eggs" lines (also "* [ ]" and "[ ]") out of
-    /// the text into checklist items. With `completeLinesOnly`, a line still
-    /// being typed (no newline after it yet) stays.
-    static func extractChecklist(_ text: String, completeLinesOnly: Bool = false) -> (text: String, items: [ChecklistItem]) {
-        var lines = text.components(separatedBy: "\n")
-        let last = completeLinesOnly ? lines.count - 1 : lines.count
-        var items: [ChecklistItem] = []
-        var kept: [String] = []
-        for (index, line) in lines.enumerated() {
-            if index < last, let item = checklistItem(line) { items.append(item) } else { kept.append(line) }
-        }
-        guard !items.isEmpty else { return (text, []) }
-        lines = kept
-        return (lines.joined(separator: "\n"), items)
-    }
-
-    private static let checklistRegex = try! NSRegularExpression(pattern: #"^\s*(?:[-*]\s*)?\[( |x|X)\]\s*(.+?)\s*$"#)
-
-    static func checklistItem(_ line: String) -> ChecklistItem? {
-        guard line.contains("["), line.contains("]"),
-              let match = checklistRegex.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)),
-              let mark = Range(match.range(at: 1), in: line), let text = Range(match.range(at: 2), in: line) else { return nil }
-        return ChecklistItem(text: String(line[text]), done: line[mark] != " ")
-    }
-}
-
-/// A link (its domain; opens on click), a file (its name; shows it in Finder)
-/// or a snippet (copies it). With `onRemove`, an × takes it off the note.
-struct AttachmentChip: View {
-    let attachment: NoteAttachment
-    var onRemove: (() -> Void)?
-    @State private var hovering = false
-
-    private var symbol: String {
-        switch attachment.kind {
-        case .link: "link"
-        case .file: "doc"
-        case .text: "text.quote"
-        }
-    }
-
-    private var title: String {
-        switch attachment.kind {
-        case .link: attachment.domain ?? attachment.url?.absoluteString ?? L10n.s("Link")
-        case .file: attachment.url?.lastPathComponent ?? L10n.s("File")
-        case .text: String((attachment.text ?? "").prefix(24))
-        }
-    }
-
-    /// The chip is one short line inside a wrapping layout. Its remove control
-    /// takes 20 pt of the 160 pt budget, so the name itself is shortened to a
-    /// fixed 20 characters; the full name stays in the tooltip.
-    private var displayTitle: String {
-        let value = title
-        let limit = 20
-        guard value.count > limit else { return value }
-        let head = value.prefix(10)
-        let tail = value.suffix(limit - head.count - 1)
-        return "\(head)\u{2026}\(tail)"
-    }
-
-    private var missing: Bool { attachment.kind == .file && attachment.resolvedFileURL() == nil }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Button(action: open) {
-                HStack(spacing: 4) {
-                    Image(systemName: missing ? "questionmark.folder" : symbol).font(.system(size: 9, weight: .semibold))
-                    Text(missing ? L10n.f("%@ \u{00B7} missing", displayTitle) : displayTitle)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                .foregroundStyle(Color(hex: "#7CC4FA").opacity(missing ? 0.45 : 0.95))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .accessibilityLabel(help)
-            .help(help)
-            if let onRemove {
-                // Always in the chip, quiet until hovered: an empty reserved
-                // tail would read as a mistake, and inserting it on hover
-                // would reflow every chip after it.
-                Button(action: onRemove) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .frame(width: 20, height: 20)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .opacity(hovering ? 1 : 0.45)
-                .accessibilityLabel(L10n.s("Remove attachment"))
-                .help(L10n.s("Remove from the note"))
-            }
-        }
-        .padding(.horizontal, 6)
-        .frame(height: 20)
-        .frame(maxWidth: 160, alignment: .leading)
-        .background(Color(hex: "#7CC4FA").opacity(0.1), in: Capsule())
-        .fixedSize(horizontal: true, vertical: false)
-        .onHover { hovering = $0 }
-    }
-
-    private var help: String {
-        switch attachment.kind {
-        case .link:
-            if let url = attachment.url, let provider = MeetingLinks.provider(for: url) {
-                L10n.f("Join %@ meeting", provider)
-            } else {
-                L10n.f("Open %@", attachment.url?.absoluteString ?? "")
-            }
-        case .file: missing ? L10n.s("This file has moved or been deleted") : L10n.f("Show %@ in Finder", attachment.url?.lastPathComponent ?? L10n.s("it"))
-        case .text: L10n.s("Copy the text")
-        }
-    }
-
-    private func open() {
-        switch attachment.kind {
-        case .link:
-            if let url = attachment.url, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
-                NSWorkspace.shared.open(url)
-            }
-        case .file:
-            guard let url = attachment.resolvedFileURL() else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            NSWorkspace.shared.activateFileViewerSelecting([url])
-            if scoped { url.stopAccessingSecurityScopedResource() }
-        case .text:
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(attachment.text ?? "", forType: .string)
-        }
-    }
-}
-
-/// Lays chips out in rows that wrap.
-struct FlowChips: Layout {
-    var spacing: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
-            x += size.width + spacing
-            widest = max(widest, x - spacing)
-            rowHeight = max(rowHeight, size.height)
-        }
-        return CGSize(width: min(widest, width), height: y + rowHeight)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-        }
     }
 }

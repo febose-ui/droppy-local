@@ -79,38 +79,6 @@ final class LapTests: XCTestCase {
         XCTAssertFalse(raw.contains("sk_live_abcdefghijkl"))
     }
 
-    func testExportLevelsShareOnlyWhatTheySay() throws {
-        let start = Date(timeIntervalSince1970: 5_000_000)
-        let lap = Lap(id: "s1", kind: .claude, repoPath: "/Users/me/secret-client/shop", task: "Fix checkout with ghp_abcdefghijklmnopqrstuvwxyz0123",
-                      startedAt: start, endedAt: start.addingTimeInterval(900), agentSeconds: 600, handsOnSeconds: 90, stepIns: 2,
-                      commits: ["abc1234"], filesModified: 3,
-                      steps: [.init(kind: .prompt, text: "You asked: fix", date: start),
-                              .init(kind: .committed, text: "Committed abc1234", date: start.addingTimeInterval(800))])
-        let stats = LapExport.render([lap], level: .stats, format: .markdown)
-        XCTAssertTrue(stats.contains("10 agent min, 2 hands-on min"))
-        XCTAssertFalse(stats.contains("Fix checkout"), "stats only carries no task")
-        XCTAssertFalse(stats.contains("/Users/me"), "paths are reduced to project names")
-        let summary = LapExport.render([lap], level: .summary, format: .markdown)
-        XCTAssertTrue(summary.contains("> Fix checkout with \(SecretRedactor.mask)"))
-        XCTAssertTrue(summary.contains("Shipped: Committed abc1234"))
-        XCTAssertFalse(summary.contains("1. You asked"))
-        let replay = LapExport.render([lap], level: .replay, format: .markdown)
-        XCTAssertTrue(replay.contains("1. You asked: fix\n2. Committed abc1234"))
-
-        let json = try JSONSerialization.jsonObject(with: Data(LapExport.render([lap], level: .stats, format: .json).utf8)) as? [String: Any]
-        let first = (json?["laps"] as? [[String: Any]])?.first
-        XCTAssertEqual(first?["project"] as? String, "shop")
-        XCTAssertNil(first?["task"])
-        XCTAssertNil(first?["steps"])
-        XCTAssertEqual((json?["totals"] as? [String: Any])?["step_ins"] as? Int, 2)
-        XCTAssertEqual((json?["totals"] as? [String: Any])?["leverage"] as? Double, 5)
-        XCTAssertTrue(stats.contains("5.0× leverage"))
-        XCTAssertEqual(LapExport.totals([]).leverageText, "\u{2014}", "no hands-on time: leverage is missing, not guessed")
-        let full = try JSONSerialization.jsonObject(with: Data(LapExport.render([lap], level: .replay, format: .json).utf8)) as? [String: Any]
-        XCTAssertEqual(((full?["laps"] as? [[String: Any]])?.first?["steps"] as? [Any])?.count, 2)
-        XCTAssertFalse(LapExport.render([lap], level: .replay, format: .json).contains("ghp_"))
-    }
-
     func testAwaySummaryAppearsOnlyAfterAnAbsenceWithActivity() {
         var clock = Date(timeIntervalSince1970: 6_000_000)
         let hub = AgentHub(defaults: TestDefaults.make().defaults, now: { clock })

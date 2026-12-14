@@ -1,6 +1,88 @@
 import AppKit
 import QuickLookUI
 
+@MainActor
+final class PreviewWindowStateMachine {
+    enum Phase: Equatable {
+        case windowed
+        case pendingFullScreenEntry
+        case enteringFullScreen
+        case fullScreen
+        case exitingFullScreen
+        case closed
+    }
+
+    enum EscapeAction: Equatable {
+        case close
+        case exitFullScreen
+        case waitForFullScreenExit
+        case cancelPendingFullScreenEntryAndClose
+    }
+
+    private(set) var phase: Phase = .windowed
+
+    func beginPendingFullScreenEntry() -> Bool {
+        guard phase == .windowed else { return false }
+        phase = .pendingFullScreenEntry
+        return true
+    }
+
+    func finishPendingFullScreenEntry() -> Bool {
+        guard phase == .pendingFullScreenEntry else { return false }
+        phase = .enteringFullScreen
+        return true
+    }
+
+    func cancelPendingFullScreenEntry() {
+        if phase == .pendingFullScreenEntry { phase = .windowed }
+    }
+
+    func beginFullScreenEntry() {
+        if phase == .windowed { phase = .enteringFullScreen }
+    }
+
+    func willEnterFullScreen() {
+        if phase != .closed { phase = .enteringFullScreen }
+    }
+
+    func didEnterFullScreen() {
+        phase = .fullScreen
+    }
+
+    func didFailToEnterFullScreen() {
+        phase = .windowed
+    }
+
+    func willExitFullScreen() {
+        phase = .exitingFullScreen
+    }
+
+    func didExitFullScreen() {
+        phase = .windowed
+    }
+
+    func didFailToExitFullScreen() {
+        phase = .fullScreen
+    }
+
+    func close() {
+        phase = .closed
+    }
+
+    func escapeAction() -> EscapeAction {
+        switch phase {
+        case .pendingFullScreenEntry:
+            return .cancelPendingFullScreenEntryAndClose
+        case .fullScreen:
+            return .exitFullScreen
+        case .exitingFullScreen:
+            return .waitForFullScreenExit
+        case .windowed, .enteringFullScreen, .closed:
+            return .close
+        }
+    }
+}
+
 /// Read-only system preview in its own window, so collapsing the island does
 /// not tear down an active preview. No preview framework work occurs at idle.
 @MainActor
@@ -10,7 +92,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
     private var preview: QLPreviewView?
     private var fullScreenButton: NSButton?
     private var elevatedForFullScreen = false
-    fileprivate var isExitingFullScreen = false
+    fileprivate let fullScreenState = PreviewWindowStateMachine()
     var defaults: UserDefaults = .droppy
 
     var previewItemURL: URL? {
@@ -19,7 +101,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
 
     enum Failure: LocalizedError {
         case unavailable
-        var errorDescription: String? { "This file is no longer available. Check its location in Finder." }
+        var errorDescription: String? { L10n.s("This file is no longer available. Check its location in Finder.") }
     }
 
     nonisolated static func preferredWindowStyle() -> NSWindow.StyleMask {
@@ -56,6 +138,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
                     window = OffscreenReviewWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
                 } else {
                     let host = PreviewHostWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                    host.fullScreenState = fullScreenState
                     host.prepareFullScreen = { [weak self] in self?.elevateActivationPolicyForFullScreen() }
                     window = host
                 }
@@ -182,33 +265,33 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillEnterFullScreen(_ notification: Notification) {
-        isExitingFullScreen = false
+        fullScreenState.willEnterFullScreen()
         elevateActivationPolicyForFullScreen()
         updateFullScreenButton(isFullScreen: true)
     }
 
     func windowDidEnterFullScreen(_ notification: Notification) {
-        isExitingFullScreen = false
+        fullScreenState.didEnterFullScreen()
         updateFullScreenButton(isFullScreen: true)
     }
 
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
-        isExitingFullScreen = false
+        fullScreenState.didFailToEnterFullScreen()
         updateFullScreenButton(isFullScreen: false)
         restoreActivationPolicyIfNeeded()
     }
 
     func windowWillExitFullScreen(_ notification: Notification) {
-        isExitingFullScreen = true
+        fullScreenState.willExitFullScreen()
     }
 
     func windowDidFailToExitFullScreen(_ window: NSWindow) {
-        isExitingFullScreen = false
+        fullScreenState.didFailToExitFullScreen()
         updateFullScreenButton(isFullScreen: window.styleMask.contains(.fullScreen))
     }
 
     func windowDidExitFullScreen(_ notification: Notification) {
-        isExitingFullScreen = false
+        fullScreenState.didExitFullScreen()
         updateFullScreenButton(isFullScreen: false)
         restoreActivationPolicyIfNeeded()
         if !AppRuntime.isIsolated,
@@ -238,7 +321,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        isExitingFullScreen = false
+        fullScreenState.close()
         restoreActivationPolicyIfNeeded()
         fullScreenButton = nil
         preview?.previewItem = nil
@@ -251,25 +334,23 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
 
 private final class PreviewHostWindow: NSWindow {
     var prepareFullScreen: (() -> Void)?
-    private var isPendingFullScreenEntry = false
+    var fullScreenState = PreviewWindowStateMachine()
 
     override func toggleFullScreen(_ sender: Any?) {
         if !styleMask.contains(.fullScreen) {
             if NSApp.activationPolicy() != .regular {
-                guard !isPendingFullScreenEntry else { return }
-                isPendingFullScreenEntry = true
+                guard fullScreenState.beginPendingFullScreenEntry() else { return }
                 prepareFullScreen?()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                    guard let self, self.isPendingFullScreenEntry else { return }
-                    self.isPendingFullScreenEntry = false
+                    guard let self, self.fullScreenState.finishPendingFullScreenEntry() else { return }
                     guard self.isVisible, !self.styleMask.contains(.fullScreen) else { return }
                     self.performSuperToggleFullScreen()
                 }
                 return
             }
             prepareFullScreen?()
+            fullScreenState.beginFullScreenEntry()
         }
-        isPendingFullScreenEntry = false
         super.toggleFullScreen(sender)
     }
 
@@ -296,15 +377,16 @@ private final class PreviewHostWindow: NSWindow {
     }
 
     override func cancelOperation(_ sender: Any?) {
-        if isPendingFullScreenEntry {
-            isPendingFullScreenEntry = false
+        switch fullScreenState.escapeAction() {
+        case .cancelPendingFullScreenEntryAndClose:
+            fullScreenState.cancelPendingFullScreenEntry()
             performClose(sender)
-        } else if styleMask.contains(.fullScreen) {
+        case .exitFullScreen:
             toggleFullScreen(sender)
-        } else if (delegate as? FilePreviewWindow)?.isExitingFullScreen == true {
+        case .waitForFullScreenExit:
             // Wait for the macOS Space exit animation to settle before closing.
             return
-        } else {
+        case .close:
             performClose(sender)
         }
     }

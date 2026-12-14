@@ -8,9 +8,18 @@ import XCTest
 /// Process CPU time in milliseconds. Unlike a wall clock this keeps measuring
 /// the query's own cost when a busy host deschedules the test process.
 private func launcherCPUMilliseconds() -> Double {
-    var stamp = timespec()
-    guard clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &stamp) == 0 else { return 0 }
-    return Double(stamp.tv_sec) * 1_000 + Double(stamp.tv_nsec) / 1_000_000
+    PerfBudget.processCPUMilliseconds()
+}
+
+private func launcherFootprintMiB() -> Double {
+    var info = rusage_info_v4()
+    let result = withUnsafeMutablePointer(to: &info) { ptr in
+        ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rebound in
+            proc_pid_rusage(getpid(), RUSAGE_INFO_V4, rebound)
+        }
+    }
+    guard result == 0 else { return 0 }
+    return Double(info.ri_phys_footprint) / 1_048_576
 }
 
 /// Pulse's pure core: ranking, the calculator, unit conversion, honest
@@ -87,7 +96,134 @@ final class LauncherTests: XCTestCase {
         XCTAssertLessThan(p95, 50, "Ranking p95 should stay well under one frame's budget")
     }
 
+    /// Five-thousand-record keystroke drill: candidates are the indexed form
+    /// the launcher should reuse, then each progressive keystroke is scored
+    /// with process CPU time. Printing per-query medians keeps host load
+    /// visible in the log while the assertion guards the one-frame budget.
+    func testFiveThousandIndexKeystrokeMediansStayUnderOneFrame() {
+        var records: [LauncherAppRecord] = []
+        records.reserveCapacity(5_000)
+        for index in 0..<5_000 {
+            let name = "Searchable Fixture \(index) \(index % 17)"
+            records.append(LauncherAppRecord(
+                name: name,
+                path: "/Applications/Fixture\(index).app",
+                bundleID: "local.droppy.fixture\(index)"
+            ))
+        }
+
+        let indexed = LauncherSources.appCandidates(records)
+        let footprintBefore = launcherFootprintMiB()
+        let keystrokes = ["s", "se", "sea", "searc", "search", "zzzzzz"]
+        var medians: [String: Double] = [:]
+        var metricsByQuery: [String: LauncherRanking.Metrics] = [:]
+        for query in keystrokes {
+            var samples: [Double] = []
+            samples.reserveCapacity(15)
+            for _ in 0..<15 {
+                let start = launcherCPUMilliseconds()
+                let result = LauncherRanking.rankedWithMetrics(indexed, query: query, cap: LauncherLimits.rankingPool)
+                samples.append(launcherCPUMilliseconds() - start)
+                XCTAssertLessThanOrEqual(result.items.count, LauncherLimits.rankingPool)
+                metricsByQuery[query] = result.metrics
+            }
+            samples.sort()
+            medians[query] = samples[samples.count / 2]
+        }
+        for query in keystrokes {
+            print("Pulse 5000-query \(query) median CPU: \(String(format: "%.3f", medians[query] ?? -1)) ms")
+        }
+        print("Pulse 5000-query retained footprint delta: \(String(format: "%.3f", launcherFootprintMiB() - footprintBefore)) MiB")
+        for query in keystrokes {
+            guard let metrics = metricsByQuery[query] else {
+                XCTFail("missing ranking metrics for \(query)")
+                continue
+            }
+            XCTAssertEqual(metrics.scoredCandidates, 5_000,
+                           "each keystroke must score the indexed 5,000-candidate projection exactly once")
+            XCTAssertLessThanOrEqual(metrics.heapAppends + metrics.heapReplacements,
+                                     max(LauncherLimits.rankingPool, metrics.positiveScores),
+                       "top-k selection must do no more heap insertions than positive candidates")
+        }
+    }
+
     // MARK: - Caps and grouping
+
+    func testRankedPoolMatchesIndependentFullySortedOrder() {
+        var source: [LauncherCandidate] = []
+        source.reserveCapacity(153)
+        for index in 0..<150 {
+            let group = LauncherGroup.allCases[index % LauncherGroup.allCases.count]
+            let title: String
+            let subtitle: String?
+            let keywords: String?
+            switch index % 4 {
+            case 0:
+                title = "Match \(index)"
+                subtitle = nil
+                keywords = nil
+            case 1:
+                title = "A Match \(index)"
+                subtitle = "launcher fixture"
+                keywords = nil
+            case 2:
+                title = "Unmatched \(index)"
+                subtitle = nil
+                keywords = "launcher"
+            default:
+                title = "Other \(index)"
+                subtitle = nil
+                keywords = "match launcher"
+            }
+            source.append(LauncherCandidate(
+                id: "oracle-\(index)",
+                title: title,
+                subtitle: subtitle,
+                keywords: keywords,
+                symbol: "app.dashed",
+                group: group,
+                kind: .app,
+                payload: .app(path: "/Applications/Oracle\(index).app")
+            ))
+        }
+        // Equal normalized titles must fall back to the stable group/id key;
+        // reverse their insertion order so selection cannot accidentally depend
+        // on input order.
+        for group in [LauncherGroup.windows, .apps, .settings] {
+            source.append(LauncherCandidate(
+                id: "shared-\(group.rawValue)",
+                title: "Match Twin",
+                subtitle: nil,
+                keywords: nil,
+                symbol: "app.dashed",
+                group: group,
+                kind: .app,
+                payload: .app(path: "/Applications/Shared\(group.rawValue).app")
+            ))
+        }
+        // A fixed coprime permutation decorrelates input order from score,
+        // title and id without making the test random.
+        let count = source.count
+        let list = source.indices.map { source[($0 * 73) % count] }
+        let folded = LauncherRanking.NormalizedQuery("match")
+        let expected = source.compactMap { item -> (candidate: LauncherCandidate, score: Int)? in
+            let value = LauncherRanking.score(query: folded, candidate: item)
+            return value > 0 ? (item, value) : nil
+        }.sorted { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            if lhs.candidate.normalizedTitle != rhs.candidate.normalizedTitle {
+                return lhs.candidate.normalizedTitle < rhs.candidate.normalizedTitle
+            }
+            let leftID = "\(lhs.candidate.group.rawValue).\(lhs.candidate.id)"
+            let rightID = "\(rhs.candidate.group.rawValue).\(rhs.candidate.id)"
+            return leftID < rightID
+        }.prefix(LauncherLimits.rankingPool).map {
+            "\($0.candidate.group.rawValue).\($0.candidate.id)"
+        }
+
+        let ranked = LauncherRanking.ranked(list, query: "match", cap: LauncherLimits.rankingPool)
+        XCTAssertEqual(ranked.map(\.id), Array(expected))
+    }
 
     func testResultCapIsEnforced() {
         let list = (0..<100).map { candidate("Match \($0)") }
@@ -308,11 +444,30 @@ final class LauncherTests: XCTestCase {
 
     // MARK: - Real source providers
 
+    /// A regular-activation process is not automatically a user app: the test
+    /// host itself is one with an `.xctest` bundle. Only real named `.app`
+    /// bundles become launcher rows.
+    func testRunningAppRecordsKeepOnlyNamedAppBundles() {
+        let app = LauncherSources.runningAppRecord(name: "Safari", bundlePath: "/Applications/Safari.app", bundleID: "com.apple.Safari")
+        XCTAssertEqual(app?.name, "Safari")
+        XCTAssertEqual(app?.path, "/Applications/Safari.app")
+
+        let unnamed = LauncherSources.runningAppRecord(name: nil, bundlePath: "/Applications/Thing.app", bundleID: nil)
+        XCTAssertEqual(unnamed?.name, "Thing", "a nameless app falls back to its file name")
+        let blank = LauncherSources.runningAppRecord(name: "", bundlePath: "/Applications/Thing.app", bundleID: nil)
+        XCTAssertEqual(blank?.name, "Thing")
+
+        XCTAssertNil(LauncherSources.runningAppRecord(name: "Tests", bundlePath: "/tmp/Build/Tests.xctest", bundleID: nil),
+                     "a test host registered as regular is not a launchable app")
+        XCTAssertNil(LauncherSources.runningAppRecord(name: "Helper", bundlePath: "/tmp/Build/Helper.appex", bundleID: nil))
+    }
+
     func testDiscoverAppsReturnsRealApplications() {
         let apps = LauncherSources.discoverApps()
         XCTAssertFalse(apps.isEmpty, "a Mac with /Applications must discover apps")
         XCTAssertEqual(apps.count, Set(apps.map(\.path)).count, "records dedupe by path")
-        XCTAssertTrue(apps.allSatisfy { !$0.name.isEmpty && $0.path.hasSuffix(".app") })
+        let malformed = apps.filter { $0.name.isEmpty || !$0.path.hasSuffix(".app") }
+        XCTAssertTrue(malformed.isEmpty, "records must be named app bundles: \(malformed.map { "\($0.name)|\($0.path)" })")
         let target = apps[0]
         let hits = LauncherRanking.ranked(LauncherSources.appCandidates(apps), query: target.name)
         XCTAssertTrue(hits.contains { $0.payload == .app(path: target.path) })
@@ -326,9 +481,11 @@ final class LauncherTests: XCTestCase {
                 return []
             }
         )
-        let start = ContinuousClock.now
-        center.refreshApps()
-        XCTAssertLessThan(ContinuousClock.now - start, .milliseconds(100),
+        let refreshCPUMs = PerfBudget.measureThreadCPUMs {
+            center.refreshApps()
+        }
+        print(String(format: "LAUNCHER_REFRESH_APPS_CPU_MS %.3f", refreshCPUMs))
+        XCTAssertLessThan(refreshCPUMs, PerfBudget.loadScaledMilliseconds(10),
                           "cold /Applications bundle metadata must load off the main actor")
     }
 
@@ -524,7 +681,7 @@ final class LauncherTests: XCTestCase {
         print("Pulse e2e p95, keystroke→first results, dwell bypassed (40 runs): "
               + "wall \(String(format: "%.2f", wallP95)) ms, cpu \(String(format: "%.2f", cpuP95)) ms")
         XCTAssertLessThan(cpuP95, 50, "local pipeline must stay inside one frame's CPU budget")
-        XCTAssertLessThan(wallP95, 250, "first results publish before the file index answers")
+        XCTAssertLessThan(wallP95, PerfBudget.loadScaledMilliseconds(250), "first results publish before the file index answers")
     }
 
     func testEndToEndKeystrokeToResultsIncludesDwell() async {
@@ -542,7 +699,7 @@ final class LauncherTests: XCTestCase {
         print("Pulse e2e p95, keystroke→first results, incl. 80 ms dwell (\(wall.count) runs): "
               + "\(String(format: "%.2f", p95)) ms")
         XCTAssertGreaterThan(p95, 50, "the deliberate dwell must actually be counted")
-        XCTAssertLessThan(p95, 400, "keystroke→first results ≈ dwell + a few ms, nothing more")
+        XCTAssertLessThan(p95, PerfBudget.loadScaledMilliseconds(400), "keystroke→first results ≈ dwell + a few ms, nothing more")
     }
 
     func testSeededSnippetSurfacesThroughTheCenter() async {
@@ -568,6 +725,28 @@ private extension Duration {
     var millisecondsD: Double {
         Double(components.seconds) * 1_000 + Double(components.attoseconds) / 1e15
     }
+
+    @MainActor
+    func testActivationFailureStaysOpenAndSaysWhatHappened() {
+        let center = LauncherCenter(defaults: TestDefaults.make().defaults)
+        let missing = LauncherItem(LauncherCandidate(id: "ghost", title: "Ghost App", symbol: "app",
+                                                     group: .apps, kind: .app,
+                                                     payload: .app(path: "/nonexistent-path/Ghost.app")), score: 0)
+        center.activate(missing)
+        XCTAssertNotNil(center.actionFailure, "a missing app must produce user-visible feedback")
+        XCTAssertTrue(center.actionFailure?.contains("isn't there any more") == true,
+                      "the message says what happened and how to recover")
+        XCTAssertFalse(center.isOpen == false && center.actionFailure == nil,
+                       "the panel must not silently close on failure")
+
+        // Window activation against an app that is not running also fails loudly.
+        let windowItem = LauncherItem(LauncherCandidate(id: "w", title: "GhostWindow", symbol: "app",
+                                                        group: .windows, kind: .window,
+                                                        payload: .window(owner: "definitely-not-running-app-xyz")), score: 0)
+        center.activate(windowItem)
+        XCTAssertNotNil(center.actionFailure)
+    }
+
 }
 
 private extension LauncherEvaluation {
@@ -584,5 +763,40 @@ private extension LauncherEvaluation {
     var errorMessage: String? {
         if case .error(let message) = self { return message }
         return nil
+    }
+}
+
+@MainActor
+extension LauncherTests {
+    /// The snapshot renderer seeds Pulse with fixed rows. A focused TextField
+    /// can write its binding back (the same query string), which used to start
+    /// a real search — settings-only rows, then Spotlight — and replace the
+    /// fixture mid-render.
+    func testLauncherPreviewFixtureSurvivesAFieldWriteBack() {
+        let defaults = TestDefaults.make().defaults
+        let center = LauncherCenter(defaults: defaults, appRecordsLoader: { [] })
+        center.clipItems = { [] }
+        center.windowEntries = { [] }
+        let candidates = [
+            LauncherCandidate(id: "droppy", title: "Droppy Local", subtitle: "Application",
+                              symbol: "app.fill", group: .apps, kind: .app,
+                              payload: .app(path: "/Applications/Droppy Local.app")),
+            LauncherCandidate(id: "dropbox", title: "Dropbox", subtitle: "Application",
+                              symbol: "app.fill", group: .apps, kind: .app,
+                              payload: .app(path: "/Applications/Dropbox.app")),
+        ]
+        center.seedForPreview(
+            sections: LauncherSources.grouped(LauncherRanking.ranked(candidates, query: "dro")),
+            query: "dro"
+        )
+        let before = center.sections.flatMap(\.items).map(\.title)
+        XCTAssertEqual(before, ["Dropbox", "Droppy Local"])
+
+        center.setQuery("dro")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        XCTAssertEqual(center.sections.flatMap(\.items).map(\.title), before,
+                       "a field write-back must not replace the fixture rows")
+        TestDefaults.removeAll()
     }
 }

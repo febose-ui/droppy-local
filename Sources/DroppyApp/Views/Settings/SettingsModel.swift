@@ -59,7 +59,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
     var tint: [Color] {
         switch self {
-        case .account: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
+        case .account: [DroppyUI.success, Color(hex: "#0F766E")]
         case .usage: [Color(hex: "#38BDF8"), Color(hex: "#2563EB")]
         case .general: [Color(hex: "#8E8E93"), Color(hex: "#5E5E63")]
         case .store: [Color(hex: "#5B5BF0"), Color(hex: "#7C3AED")]
@@ -67,13 +67,13 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .basket: [Color(hex: "#FFB020"), Color(hex: "#F97316")]
         case .clipboard: [Color(hex: "#5EEAD4"), Color(hex: "#22A6C7")]
         case .lockScreen: [Color(hex: "#8E8E93"), Color(hex: "#55555A")]
-        case .shortcuts: [Color(hex: "#5B8DF6"), Color(hex: "#3F5FE0")]
+        case .shortcuts: [DroppyUI.info, Color(hex: "#3F5FE0")]
         case .liveActivities: [Color(hex: "#C026D3"), Color(hex: "#7C3AED")]
         case .about: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
         case .audioControl: [Color(hex: "#FB923C"), Color(hex: "#C2410C")]
         case .dropletsParity: [Color(hex: "#38BDF8"), Color(hex: "#0369A1")]
         case .integrations: [Color(hex: "#A78BFA"), Color(hex: "#6D28D9")]
-        case .converter: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
+        case .converter: [DroppyUI.success, Color(hex: "#0F766E")]
         case .appearance: [Color(hex: "#F472B6"), Color(hex: "#DB2777")]
         case .permissions: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
         }
@@ -116,9 +116,10 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     }
 
     static let sidebarGroups: [[SettingsRoute]] = [
-        [.general, .account, .usage, .store],
-        [.shelf, .basket, .clipboard, .lockScreen],
-        [.shortcuts, .liveActivities, .about],
+        [.general, .shelf, .basket, .clipboard, .lockScreen],
+        [.usage, .shortcuts, .liveActivities],
+        [.store],
+        [.about],
     ]
     static let dropletRows: [SettingsRoute] = [.audioControl, .converter, .dropletsParity, .integrations]
 }
@@ -168,18 +169,24 @@ final class SettingsModel: ObservableObject {
 
     func show(_ message: String) {
         toastTask?.cancel()
-        withAnimation(.easeOut(duration: 0.18)) { toast = message }
+        withAnimation(IslandMotion.systemReduceMotion ? nil : .easeOut(duration: 0.18)) { toast = message }
         toastTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeIn(duration: 0.2)) { self?.toast = nil }
+            withAnimation(IslandMotion.systemReduceMotion ? nil : .easeIn(duration: 0.2)) { self?.toast = nil }
         }
     }
 
     func matches(_ row: SettingsRoute) -> Bool {
         let query = Self.folded(search.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !query.isEmpty else { return true }
-        return Self.folded(row.title).contains(query)
+        let indexedRow = SettingsSearchIndex.entries.contains { entry in
+            guard entry.route == row || entry.route.sidebarRow == row else { return false }
+            return Self.folded(entry.label).contains(query)
+                || entry.terms.contains { Self.folded($0).contains(query) }
+        }
+        return indexedRow
+            || Self.folded(row.title).contains(query)
             || Self.folded(row.localizedTitle).contains(query)
             || Self.folded(row.keywords).contains(query)
             || Self.folded(row.localizedKeywords).contains(query)
@@ -239,6 +246,31 @@ enum SettingsKey {
     static let language = "settings.language"
     /// Command Center's translucent pinned chrome; true when unset.
     static let commandCenterGlass = "settings.commandCenter.glass"
+    static let shortcutsFilter = "settings.shortcuts.filter"
+    static let agentsMenuBarItem = "settings.agents.menuBarItem"
+    static let quickActions = "settings.general.quickActions"
+    static let trackedFolders = "settings.general.trackedFolders"
+    static let liveAgents = "settings.live.agents"
+    static let clipboardLayout = "settings.clipboard.layout"
+    static let clipboardShowFilters = "settings.clipboard.showFilters"
+    static let clipboardShowTitles = "settings.clipboard.showTitles"
+    static let clipboardShowSource = "settings.clipboard.showSource"
+    static let clipboardTags = "settings.clipboard.tags"
+    static let clipboardAutoFocus = "settings.clipboard.autoFocus"
+    static let shelfNavigation = "settings.shelf.navigation"
+    static let shelfSize = "settings.shelf.size"
+    static let clipboardSkipPasswords = "settings.clipboard.skipPasswords"
+    static let clipboardCopyFavorite = "settings.clipboard.copyFavorite"
+    static let clipboardPinnedOrder = "settings.clipboard.pinnedOrder"
+    static let clipboardAnimationSpeed = "settings.clipboard.animationSpeed"
+    static let liveHudDisplay = "settings.live.hudDisplay"
+    static let liveFullscreen = "settings.live.fullscreen"
+    static let liveDriveDuration = "settings.live.driveDuration"
+    static let liveExternal = "settings.live.external"
+    static let liveCapsLock = "settings.live.capsLock"
+    static let agentsTaskInMenuBar = "settings.agents.taskInMenuBar"
+    static let agentsCheckpoints = "settings.agents.checkpoints"
+    static let autoOCR = "settings.general.autoOCR"
 
     /// The `settings.*` key a row stores under. Rows take either the full key or
     /// the short name, so a key is never prefixed twice.

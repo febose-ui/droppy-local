@@ -174,20 +174,15 @@ enum MainThreadStackSampler {
 
 /// Turns sampled frames and a duration into one log entry. Sampling and writing
 /// are injected so the format and lifecycle are testable without a real stall.
-final class HangStackRecorder: @unchecked Sendable {
+final class HangStackRecorder: Sendable {
     typealias FrameSampler = @Sendable () -> [String]
     typealias LineWriter = @Sendable (String) -> Void
 
-    private static let stampFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
 
     private let sampleFrames: FrameSampler
     private let writeLine: LineWriter
     private let maxFrames: Int
-    private var frames: [String] = []
+    private let frames = OSAllocatedUnfairLock(initialState: [String]())
 
     init(sampleFrames: @escaping FrameSampler, writeLine: @escaping LineWriter, maxFrames: Int = 24) {
         self.sampleFrames = sampleFrames
@@ -195,28 +190,33 @@ final class HangStackRecorder: @unchecked Sendable {
         self.maxFrames = maxFrames
     }
 
-    func reset() { frames.removeAll(keepingCapacity: true) }
+    func reset() { frames.withLock { $0.removeAll(keepingCapacity: true) } }
 
     /// Snapshot of frames collected so far, for tests and logging diagnostics.
-    var collectedFrames: [String] { frames }
+    var collectedFrames: [String] { frames.withLock { $0 } }
 
     /// Sample the blocked thread once. Only ever called from the sampler queue.
     func capture() {
-        guard frames.count < maxFrames else { return }
-        for frame in sampleFrames() where frames.count < maxFrames {
-            if !frames.contains(frame) { frames.append(frame) }
+        frames.withLock { frames in
+            guard frames.count < maxFrames else { return }
+            for frame in sampleFrames() where frames.count < maxFrames {
+                if !frames.contains(frame) { frames.append(frame) }
+            }
         }
     }
 
     /// Complete a stall: write duration + sampled frames to the dedicated log,
     /// then clear so samples from one stall never leak into the next.
     func finish(duration: TimeInterval) {
-        writeLine(Self.format(duration: duration, frames: frames))
-        frames.removeAll(keepingCapacity: true)
+        let collected = frames.withLock { frames in
+            defer { frames.removeAll(keepingCapacity: true) }
+            return frames
+        }
+        writeLine(Self.format(duration: duration, frames: collected))
     }
 
     static func format(duration: TimeInterval, frames: [String]) -> String {
-        let stamp = stampFormatter.string(from: Date())
+        let stamp = Date().ISO8601Format()
         let body = frames.isEmpty ? ["  <no frames sampled>"] : frames.map { "  \($0)" }
         return "\(stamp) main thread stalled \(String(format: "%.3f", duration))s\n"
             + body.joined(separator: "\n") + "\n"
@@ -306,14 +306,6 @@ final class HangInstrumentation: @unchecked Sendable {
     }
 
     private func append(_ line: String) {
-        let folder = logURL.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let handle = try? FileHandle(forWritingTo: logURL) {
-            handle.seekToEndOfFile()
-            handle.write(Data(line.utf8))
-            try? handle.close()
-        } else {
-            try? Data(line.utf8).write(to: logURL)
-        }
+        BoundedLogWriter.append(line, to: logURL)
     }
 }

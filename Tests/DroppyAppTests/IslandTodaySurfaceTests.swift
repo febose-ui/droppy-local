@@ -40,10 +40,51 @@ final class IslandTodaySurfaceTests: XCTestCase {
         XCTAssertNil(ScheduleHomeworkUrgency.accessibilityLabel(overdue: 0, dueSoon: 0))
     }
 
+
+    func testDayStepButtonsUsePlainArrowKeyShortcuts() throws {
+        var directory = URL(fileURLWithPath: String(describing: #filePath)).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: directory.appendingPathComponent("Package.swift").path), directory.path != "/" {
+            directory.deleteLastPathComponent()
+        }
+        let source = try String(contentsOf: directory.appendingPathComponent("Sources/DroppyApp/Views/IslandTodayView.swift"), encoding: .utf8)
+        XCTAssertTrue(source.contains(".keyboardShortcut(days < 0 ? .leftArrow : .rightArrow, modifiers: [])"))
+    }
+
     func testDayNavigationTargetsStayComfortableAtCompactWidth() {
         XCTAssertGreaterThanOrEqual(ScheduleDayNavigationLayout.targetSize, 26)
         XCTAssertGreaterThanOrEqual(ScheduleDayNavigationLayout.spacing, 8)
         XCTAssertGreaterThanOrEqual(ScheduleDayNavigationLayout.returnTargetHeight, 24)
+    }
+
+
+    func testScheduleLoadStatePrioritisesPermissionRecoveryThenLoading() {
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: true, isLoading: true, hasLoadedRange: false),
+            .permissionDenied
+        )
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: false, isLoading: true, hasLoadedRange: true),
+            .loading
+        )
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: false, isLoading: false, hasLoadedRange: false),
+            .loading
+        )
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: false, isLoading: false, hasLoadedRange: true),
+            .ready
+        )
+    }
+
+    func testSeededSchedulePreviewIsReadyRatherThanStuckLoading() {
+        let service = CalendarService()
+        service.seedForPreview([])
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: service.accessDenied,
+                              isLoading: service.isLoading,
+                              hasLoadedRange: service.loadedRange != nil),
+            .ready
+        )
     }
 
     func testPinnedSyntheticSurfaceRendersAtRealColumnWidth() throws {
@@ -155,5 +196,27 @@ final class IslandTodaySurfaceTests: XCTestCase {
         XCTAssertFalse(entry("Testing hypothesis worksheet").isAssessment)
         XCTAssertFalse(entry("Essay Contest Entry").isAssessment)
         XCTAssertFalse(entry("Revision sheet [Exam Prep]").isAssessment)
+    }
+}
+
+extension IslandTodaySurfaceTests {
+    /// The next-school-day preview's time gutter is 38pt at the default scale,
+    /// sized for "11:30". At accessibility type that width wrapped the digits
+    /// onto two lines ("11:3" / "0"), so it now scales with the type size.
+    func testNextDayPreviewTimeGutterScalesWithType() {
+        XCTAssertEqual(IslandDayList.lessonTimeColumnWidth(scale: 1.0), 38)
+        XCTAssertEqual(IslandDayList.lessonTimeColumnWidth(scale: 1.47), 38 * 1.47, accuracy: 0.001)
+        XCTAssertGreaterThan(IslandDayList.lessonTimeColumnWidth(scale: 1.47), 55)
+    }
+}
+
+extension IslandTodaySurfaceTests {
+    /// "Done for today" is three scaled lines in a box that used to be a fixed
+    /// 44pt tall; at accessibility type it overflowed upward into the day
+    /// navigation bar. It now grows with the type scale.
+    func testDoneForTodayStripHeightScalesWithType() {
+        XCTAssertEqual(IslandDayList.doneStripHeight(scale: 1.0), 44)
+        XCTAssertEqual(IslandDayList.doneStripHeight(scale: 1.47), 44 * 1.47, accuracy: 0.001)
+        XCTAssertGreaterThan(IslandDayList.doneStripHeight(scale: 1.47), 60)
     }
 }

@@ -17,7 +17,7 @@ struct LocalAccountPane: View {
                         TextField(L10n.s("Your name"), text: $name)
                             .textFieldStyle(.roundedBorder)
                             .lineLimit(1)
-                            .frame(width: 220)
+                            .frame(width: 220, height: 24)
                             .accessibilityLabel(L10n.s("Name"))
                             .accessibilityHint(L10n.s("Stored only in Droppy Local."))
                     }
@@ -27,7 +27,7 @@ struct LocalAccountPane: View {
                         // selected. The full value stays in the tooltip.
                         SRow(title: L10n.s("Details"), help: L10n.s("Stored only in Droppy Local.")) {
                             Text(profile.id.uuidString)
-                                .font(.system(size: 11, design: .monospaced))
+                                .font(DroppyUI.mono(11))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -53,7 +53,7 @@ struct LocalAccountPane: View {
                     }
                 }
                 Text(L10n.s("Sync uses the Apple Account configured in macOS. This local account does not sign in to Droppy or sync your profile."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

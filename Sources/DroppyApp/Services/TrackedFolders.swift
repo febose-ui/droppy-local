@@ -14,6 +14,8 @@ final class TrackedFolders {
     private var generations: [String: UUID] = [:]
     private var refreshing: Set<String> = []
     private var dirty: Set<String> = []
+    private var openTasks: [String: Task<Void, Never>] = [:]
+    private var refreshTasks: [String: Task<Void, Never>] = [:]
     private let defaults: UserDefaults
     private let onFiles: @MainActor ([URL]) -> Void
     private let onTrayFiles: @MainActor ([URL]) -> Void
@@ -31,7 +33,7 @@ final class TrackedFolders {
     }
 
     func applySettings() {
-        let wanted = defaults.bool(forKey: "settings.general.trackedFolders")
+        let wanted = defaults.bool(forKey: SettingsKey.trackedFolders)
             ? Set(SettingsKey.bundleIDs(SettingsKey.trackedFolderList, defaults: defaults)) : []
         for path in Array(generations.keys) where !wanted.contains(path) { cancel(path) }
         for path in wanted where generations[path] == nil { watch(path) }
@@ -42,6 +44,8 @@ final class TrackedFolders {
     private func cancel(_ path: String) {
         generations[path] = nil
         sources.removeValue(forKey: path)?.cancel()
+        openTasks.removeValue(forKey: path)?.cancel()
+        refreshTasks.removeValue(forKey: path)?.cancel()
         known[path] = nil
         refreshing.remove(path)
         dirty.remove(path)
@@ -50,12 +54,19 @@ final class TrackedFolders {
     private func watch(_ path: String) {
         let generation = UUID()
         generations[path] = generation
-        Task.detached(priority: .utility) { [weak self] in
-            let descriptor = open(path, O_EVTONLY)
-            guard descriptor >= 0 else { await self?.cancelFailedOpen(path, generation: generation); return }
-            let names = Self.listing(of: path)
+        openTasks[path] = Task { [weak self] in
+            let opened = await StructuredOffMain.immediate(priority: .utility) {
+                let descriptor = open(path, O_EVTONLY)
+                return (descriptor, descriptor >= 0 ? Self.listing(of: path) : [])
+            }
+            guard !Task.isCancelled else {
+                if opened.0 >= 0 { close(opened.0) }
+                return
+            }
+            let descriptor = opened.0
+            guard descriptor >= 0 else { self?.cancelFailedOpen(path, generation: generation); return }
             guard let self else { close(descriptor); return }
-            await self.begin(path, descriptor: descriptor, names: names, generation: generation)
+            self.begin(path, descriptor: descriptor, names: opened.1, generation: generation)
         }
     }
 
@@ -96,9 +107,11 @@ final class TrackedFolders {
     private func folderChanged(_ path: String, generation: UUID) {
         guard !refreshing.contains(path) else { dirty.insert(path); return }
         refreshing.insert(path)
-        Task.detached(priority: .utility) { [weak self] in
-            let names = Self.listing(of: path)
-            await self?.finish(path, names: names, generation: generation)
+        refreshTasks[path]?.cancel()
+        refreshTasks[path] = Task { [weak self] in
+            let names = await StructuredOffMain.immediate(priority: .utility) { Self.listing(of: path) }
+            guard !Task.isCancelled else { return }
+            self?.finish(path, names: names, generation: generation)
         }
     }
 

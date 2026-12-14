@@ -100,11 +100,11 @@ private struct CleanerRow: View {
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(target.label)
-                            .font(DroppyUI.font(11.5, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
                         Text(target.warning)
-                            .font(DroppyUI.font(10))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)

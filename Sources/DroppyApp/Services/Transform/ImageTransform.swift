@@ -85,20 +85,15 @@ enum ImageTransform {
     private static func load(_ url: URL) throws -> CGImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = uprightImage(from: source) else {
-            throw TransformError.unreadable
+            throw TransformError.unreadableInput(url.lastPathComponent)
         }
         return image
     }
 
     private static func writePNG(_ image: CGImage, from url: URL, folder: URL?, suffix: String) throws -> URL {
         let parent = folder ?? url.deletingLastPathComponent()
-        let base = "\(url.deletingPathExtension().lastPathComponent) \(suffix)"
-        var output = parent.appendingPathComponent(base).appendingPathExtension("png")
-        var number = 2
-        while FileManager.default.fileExists(atPath: output.path) {
-            output = parent.appendingPathComponent("\(base) \(number)").appendingPathExtension("png")
-            number += 1
-        }
+        let stem = url.deletingPathExtension().lastPathComponent
+        let output = TransformOutputNaming.uniqueFile(stem: stem, suffix: " \(suffix)", extension: "png", in: parent)
         guard let destination = CGImageDestinationCreateWithURL(
             output as CFURL, UTType.png.identifier as CFString, 1, nil
         ) else { throw TransformError.exportFailed }
@@ -164,7 +159,7 @@ enum ImageTransform {
 
     @discardableResult
     static func resize(_ url: URL, to target: CGSize, mode: ResizeMode, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
             let image = try load(url)
             let original = CGSize(width: image.width, height: image.height)
@@ -194,12 +189,12 @@ enum ImageTransform {
             let output = try writePNG(rendered, from: url, folder: folder, suffix: "resized")
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("%lld×%lld · %@", Int(outputSize.width), Int(outputSize.height), mode.title))
-        }.value
+        }
     }
 
     @discardableResult
     static func rotate(_ url: URL, degrees: Int, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
             let image = try load(url)
             let angle = normalizedDegrees(degrees)
@@ -222,6 +217,6 @@ enum ImageTransform {
             let output = try writePNG(rendered, from: url, folder: folder, suffix: "rotated \(angle)°")
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("Rotated %lld°", angle))
-        }.value
+        }
     }
 }

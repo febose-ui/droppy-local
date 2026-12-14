@@ -1,0 +1,18 @@
+{
+  "generated": "2026-12-09T08:58:41+00:00",
+  "island_open_latency_ms": null,
+  "island_open_note": "unmeasured: no island-opened event in this log",
+  "label": "relay4-baseline",
+  "scope": "One launch per log file. Startup is measured from process start by the app itself. Keyboard/pointer input was not driven by this script.",
+  "source": "relay4-baseline-launch.events.jsonl",
+  "startup_menu_ready_ms": null,
+  "startup_ready_ms": {
+    "max": 84.58104167948477,
+    "median": 84.58104167948477,
+    "min": 84.58104167948477,
+    "n": 1,
+    "values": [
+      84.58104167948477
+    ]
+  }
+}

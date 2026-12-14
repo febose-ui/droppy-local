@@ -302,13 +302,14 @@ final class BugHistoryAndInvariantProofsTests: XCTestCase {
         // Now enforce a tight limit = 20 and import 1 more clip — triggers trimming 2,481 items at once
         defaults.set(false, forKey: SettingsKey.noEntryLimit)
         defaults.set(20, forKey: SettingsKey.historyLimit)
-        let start = CFAbsoluteTimeGetCurrent()
-        service.addItem(ClipboardItem(type: .code, text: "trigger-trim"))
-        let elapsed = CFAbsoluteTimeGetCurrent() - start
+        let elapsed = PerfBudget.measureThreadCPUMs {
+            service.addItem(ClipboardItem(type: .code, text: "trigger-trim"))
+        } / 1_000
 
         XCTAssertEqual(service.items.count, 20)
         XCTAssertEqual(service.items.first?.text, "trigger-trim")
-        XCTAssertLessThan(elapsed, 0.5, "Trimming 2,481 clips took \(elapsed)s; expected fast O(N log N)")
+        print(String(format: "CLIPBOARD_TRIM_2500_CPU_MS %.2f", elapsed * 1_000))
+        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(8) / 1_000, "Trimming 2,481 clips took \(elapsed)s CPU; expected fast O(N log N)")
     }
 
     // MARK: - 7. CalendarEntry display stripping & FilePreviewWindow PDF fullscreen invariants
@@ -370,12 +371,13 @@ final class BugHistoryAndInvariantProofsTests: XCTestCase {
         XCTAssertTrue(ClipboardService.searchText("Résumé — Draft", contains: "resume"))
         XCTAssertFalse(ClipboardService.searchText("Alpha Beta", contains: "gamma"))
         let corpus = (0..<2000).map { "Clipboard item #\($0) with some sample code" }
-        let start = CFAbsoluteTimeGetCurrent()
         var hits = 0
-        for line in corpus where ClipboardService.searchText(line, contains: "SAMPLE") { hits += 1 }
-        let elapsed = CFAbsoluteTimeGetCurrent() - start
+        let elapsed = PerfBudget.measureThreadCPUMs {
+            for line in corpus where ClipboardService.searchText(line, contains: "SAMPLE") { hits += 1 }
+        } / 1_000
         XCTAssertEqual(hits, 2000)
-        XCTAssertLessThan(elapsed, 0.25)
+        print(String(format: "CLIPBOARD_SEARCH_2000_CPU_MS %.2f", elapsed * 1_000))
+        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(3) / 1_000)
     }
 
     func testCalculatorAlgebraicLawsOverRandomIntegers() {

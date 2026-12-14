@@ -13,24 +13,39 @@ final class NowPlayingLockWindowController {
         if panel?.isVisible == true { hide() } else { show() }
     }
 
+    /// Builds the full-screen panel without ordering it. This lets lifecycle
+    /// tests close the real hosting tree without putting a screen-sized window
+    /// in front of a shared desktop.
+    @discardableResult
+    func preparePanel() -> NSPanel {
+        if let panel { return panel }
+        let panel = NSPanel(contentRect: NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1200, height: 800),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.backgroundColor = .black
+        panel.isOpaque = true
+        panel.hasShadow = false
+        panel.contentView = NSHostingView(rootView: NowPlayingLockView(close: { [weak self] in self?.hide() }))
+        self.panel = panel
+        return panel
+    }
+
     func show() {
-        if panel == nil {
-            let panel = NSPanel(contentRect: NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1200, height: 800),
-                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            panel.backgroundColor = .black
-            panel.isOpaque = true
-            panel.hasShadow = false
-            panel.contentView = NSHostingView(rootView: NowPlayingLockView(close: { [weak self] in self?.hide() }))
-            self.panel = panel
-        }
-        guard let panel, let screen = NotchDetector.screen(containing: NSEvent.mouseLocation) ?? NSScreen.main else { return }
+        let panel = preparePanel()
+        guard let screen = NotchDetector.screen(containing: NSEvent.mouseLocation) ?? NSScreen.main else { return }
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
     }
 
-    func hide() { panel?.orderOut(nil) }
+    func hide() {
+        panel?.orderOut(nil)
+        // This full-screen surface owns a large artwork/lyrics tree. Unlike a
+        // lightweight always-on notch panel it is transient, so hiding it must
+        // release the tree rather than retain it for the process lifetime.
+        panel?.contentView = nil
+        panel = nil
+    }
 }
 
 struct NowPlayingLockView: View {
@@ -66,9 +81,10 @@ struct NowPlayingLockView: View {
                         Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).padding(10)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.75))
                     .background(.white.opacity(0.12), in: Circle())
                     .keyboardShortcut(.escape, modifiers: [])
+                    .accessibilityLabel(L10n.s("Close"))
                 }
                 Spacer()
             }
@@ -84,8 +100,8 @@ struct NowPlayingLockView: View {
                 .frame(width: 250, height: 250)
                 .shadow(radius: 24, y: 10)
             VStack(spacing: 5) {
-                Text(player.trackName).font(.system(size: 28, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
-                Text(player.artistName).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                Text(player.trackName).font(DroppyUI.font(28, .bold)).lineLimit(2).multilineTextAlignment(.center)
+                Text(player.artistName).font(DroppyUI.font(17, .medium)).foregroundStyle(DroppyUI.whiteForeground(0.65)).lineLimit(1)
             }
             VStack(spacing: 8) {
                 GeometryReader { proxy in
@@ -106,20 +122,21 @@ struct NowPlayingLockView: View {
                     Spacer()
                     Text("-" + islandClock(max(0, player.duration - player.elapsed)))
                 }
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.55))
+                .font(DroppyUI.bodyFont(.medium).monospacedDigit())
+                .foregroundStyle(DroppyUI.whiteForeground(0.55))
             }
             HStack(spacing: 24) {
-                control("backward.fill") { player.previous() }
+                control("backward.fill", label: L10n.s("Previous track")) { player.previous() }
                 Button { player.playPause() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 25, weight: .bold))
+                        .font(DroppyUI.font(25, .bold))
                         .frame(width: 62, height: 62)
                         .background(.white, in: Circle())
                         .foregroundStyle(.black)
                 }
                 .buttonStyle(.plain)
-                control("forward.fill") { player.next() }
+                .accessibilityLabel(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
+                control("forward.fill", label: L10n.s("Next track")) { player.next() }
             }
             Toggle(L10n.s("Stay awake with lid closed"), isOn: Binding(
                 get: { awake.isLidClosedActive },
@@ -128,6 +145,9 @@ struct NowPlayingLockView: View {
             .toggleStyle(.switch)
             .controlSize(.small)
             .frame(maxWidth: 260)
+            // The switch's title is drawn by SwiftUI but the AX checkbox
+            // element otherwise exposes no label of its own.
+            .accessibilityLabel(L10n.s("Stay awake with lid closed"))
         }
         .frame(maxWidth: 360)
     }
@@ -135,13 +155,13 @@ struct NowPlayingLockView: View {
     private var lyricsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(L10n.s("Lyrics")).font(.system(size: 20, weight: .bold))
+                Text(L10n.s("Lyrics")).font(DroppyUI.font(20, .bold))
                 if lyrics.isApproximate { labelCapsule(L10n.s("Unsynced"), tint: DroppyUI.amber) }
                 Spacer()
             }
             if lyrics.lines.isEmpty {
                 Text(LyricsService.isEnabled ? L10n.s("No lyrics for this track") : L10n.s("Install Lyrics in the Droplet Store"))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
@@ -151,8 +171,8 @@ struct NowPlayingLockView: View {
                                 let active = index == activeLineIndex
                                 Button { seek(to: line.time) } label: {
                                     Text(line.text)
-                                        .font(.system(size: active ? 21 : 15, weight: active ? .bold : .medium))
-                                        .foregroundStyle(active ? .white : .white.opacity(0.43))
+                                        .font(DroppyUI.font(active ? 21 : 15, active ? .bold : .medium))
+                                        .foregroundStyle(active ? .white : DroppyUI.whiteForeground(0.43))
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
@@ -185,17 +205,18 @@ struct NowPlayingLockView: View {
         player.seek(toFraction: time / player.duration)
     }
 
-    private func control(_ symbol: String, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(0.82))
+        .foregroundStyle(DroppyUI.whiteForeground(0.82))
+        .accessibilityLabel(label)
     }
 
     private func labelCapsule(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(tint)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)

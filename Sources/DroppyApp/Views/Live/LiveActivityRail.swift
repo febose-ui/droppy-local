@@ -44,7 +44,7 @@ private struct LiveActivityPrimaryPill: View {
             .fixedSize()
 
             Text(activity.title)
-                .font(DroppyUI.font(9, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -65,7 +65,7 @@ private struct LiveActivitySidePill: View {
                 AgentToolTile(tool: tool, size: 11)
             } else {
                 Image(systemName: activity.symbol)
-                    .font(.system(size: 7, weight: .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(Color(hex: activity.tint))
             }
         }
@@ -96,7 +96,7 @@ struct LiveActivityActionButton: View {
             }
         } label: {
             Text(label)
-                .font(DroppyUI.font(9, .bold))
+                .font(DroppyUI.captionFont(.bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 7)
                 .frame(height: 16)

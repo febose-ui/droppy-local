@@ -28,7 +28,7 @@ final class ClipboardSync: ObservableObject {
     let folder: URL
     private let defaults: UserDefaults
     private var ticker: BackgroundTicker?
-    private var writeWork: DispatchWorkItem?
+    private var writeDebounceTask: Task<Void, Never>?
     private var itemsObserver: Any?
     private let storage: any ClipboardSyncStorage
     private var writeTask: Task<Void, Never>?
@@ -50,7 +50,7 @@ final class ClipboardSync: ObservableObject {
     }
 
     deinit {
-        writeWork?.cancel()
+        writeDebounceTask?.cancel()
         writeTask?.cancel()
         mergeTask?.cancel()
     }
@@ -80,8 +80,8 @@ final class ClipboardSync: ObservableObject {
             ticker?.cancel()
             ticker = nil
             itemsObserver = nil
-            writeWork?.cancel()
-            writeWork = nil
+            writeDebounceTask?.cancel()
+            writeDebounceTask = nil
             writeTask?.cancel()
             writeTask = nil
             mergeTask?.cancel()
@@ -96,12 +96,12 @@ final class ClipboardSync: ObservableObject {
     }
 
     private func scheduleWrite(_ clipboard: ClipboardService) {
-        writeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            Task { @MainActor in self?.writeOwn(clipboard.items) }
+        writeDebounceTask?.cancel()
+        writeDebounceTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            _ = self?.writeOwn(clipboard.items)
         }
-        writeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
     }
 
     /// New snapshots cancel queued older writes. Storage serializes the actual

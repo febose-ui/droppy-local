@@ -95,11 +95,11 @@ struct TextCaptureView: View {
             } else {
                 ScrollView {
                     Text(service.recognizedText)
-                        .font(DroppyUI.font(11.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                        .padding(10)
+                        .padding(DroppyUI.Space.m)
                 }
             }
         }

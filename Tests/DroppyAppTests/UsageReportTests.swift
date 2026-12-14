@@ -157,12 +157,52 @@ final class UsageReportTests: XCTestCase {
         XCTAssertTrue(markdown.contains("droppy"))
     }
 
+    /// Usage windows are cached per file so switching periods does not reparse
+    /// megabytes of logs. Once a file is older than even the widest 30-day
+    /// window, though, retaining its events for the rest of the app session is
+    /// pure memory growth: a future write updates its modification date and
+    /// correctly forces a reparse.
+    func testUsageTokenCacheExpiresFilesOlderThanTheWidestWindow() async throws {
+        let projectsDir = tempRoot.appendingPathComponent(".claude/projects/-Users-dev-shop", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
+        let file = projectsDir.appendingPathComponent("aging.jsonl")
+        let later = Date()
+        let now = later.addingTimeInterval(-32 * 86_400)
+        let timestamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-3600))
+        try [#"{"type":"assistant","cwd":"/Users/dev/shop","timestamp":"\#(timestamp)","message":{"id":"m1","model":"claude","usage":{"input_tokens":10,"output_tokens":2}}}"#]
+            .joined(separator: "\n")
+            .write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-3600)], ofItemAtPath: file.path)
+
+        let reader = UsageReader(
+            claudeRoots: { [self.tempRoot.appendingPathComponent(".claude")] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { [] },
+            lapsLoader: { _, _, _ in UsageReader.LapSources(hook: [], log: [], hosted: []) }
+        )
+        _ = await reader.report(window: .thirtyDays, now: now, forceRefresh: true)
+        let recent = await reader.cacheStatisticsForTesting()
+
+        // Simulate the app staying open while the log ages beyond the 30-day
+        // reporting window. It is skipped on disk, so its parsed events are dead weight.
+        _ = await reader.report(window: .thirtyDays, now: later, forceRefresh: true)
+        let aged = await reader.cacheStatisticsForTesting()
+        print("USAGE_TOKEN_CACHE recent_files=\(recent.fileCount) recent_events=\(recent.eventCount) aged_files=\(aged.fileCount) aged_events=\(aged.eventCount)")
+        XCTAssertEqual(recent.fileCount, 1)
+        XCTAssertEqual(aged.fileCount, 0)
+        XCTAssertEqual(aged.eventCount, 0)
+    }
+
     @MainActor
     func testCompactFormattingAndEmptyPaneRender() {
         XCTAssertEqual(UsageFormatting.compact(842), "842")
         XCTAssertEqual(UsageFormatting.compact(1_250), "1.3K")
         XCTAssertEqual(UsageFormatting.compact(12_000), "12K")
         XCTAssertEqual(UsageFormatting.compact(2_450_000), "2.5M")
+        XCTAssertEqual(UsageFormatting.compactTotalOrDash(TokenCounts()), "—")
+        var counts = TokenCounts()
+        counts.output = 842
+        XCTAssertEqual(UsageFormatting.compactTotalOrDash(counts), "842")
 
         let model = SettingsModel()
         let report = UsageReport.empty(window: .sevenDays)
@@ -202,5 +242,120 @@ final class UsageReportTests: XCTestCase {
         XCTAssertEqual(second.tokens, first.tokens)
         let parsesAfterSecond = await reader.parseCountForTesting
         XCTAssertEqual(parsesAfterSecond, fileCount)
+    }
+}
+
+extension UsageReportTests {
+    func testAggregationGroupsSortsAndPrecomputesPresentation() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let events = [
+            UsageReader.TokenEvent(timestamp: now, sessionKey: "s1", agent: "claude", model: "opus", projectPath: "/tmp/shop", tokens: TokenCounts(input: 100, cachedRead: 20, cacheWrite: 10, output: 5)),
+            UsageReader.TokenEvent(timestamp: now, sessionKey: "s2", agent: "claude", model: "opus", projectPath: "/tmp/shop", tokens: TokenCounts(input: 50, cachedRead: 0, cacheWrite: 0, output: 25)),
+            UsageReader.TokenEvent(timestamp: now, sessionKey: "s3", agent: "codex", model: "gpt", projectPath: "/tmp/api", tokens: TokenCounts(input: 10, cachedRead: 0, cacheWrite: 0, output: 5))
+        ]
+        let report = UsageReader.aggregate(
+            window: .sevenDays,
+            now: now,
+            events: events,
+            laps: [],
+            summary: .empty,
+            workspace: .empty,
+            hiddenFolderCount: 0
+        )
+        XCTAssertEqual(report.tokens.total, 225)
+        XCTAssertEqual(report.byAgent.map(\.name), ["claude", "codex"])
+        XCTAssertEqual(report.byAgent.first?.sessions, 2)
+        XCTAssertEqual(report.byModel.first?.name, "opus")
+        XCTAssertEqual(report.byModel.first?.tokens.total, 210)
+        XCTAssertEqual(report.byProject.first?.name, "shop")
+        XCTAssertEqual(report.presentation.modelPreview, report.byModel)
+        XCTAssertEqual(report.presentation.projectPreview, report.byProject)
+        XCTAssertEqual(report.presentation.compactTotalTokens, "225")
+    }
+
+    @MainActor
+    func testUsageAccountsAndAgentsEmptyStateRenderCleanlyAtXLargeType() {
+        defer { DroppyUI.updateTypeScale(.large) }
+        DroppyUI.updateTypeScale(.accessibility3)
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let usage = IslandUsageView(
+            cliProxy: .preview(snapshot: CLIProxySnapshot(
+                fetchedAt: now,
+                baseURL: "http://127.0.0.1:8317",
+                accounts: [
+                    CLIProxyAccountLimit(
+                        id: "claude",
+                        authIndex: "1",
+                        rawName: "",
+                        displayName: "ops@anthropic.local",
+                        provider: "Claude",
+                        plan: nil,
+                        status: .active,
+                        windows: [
+                            CLIProxyLimitWindow(id: "5h", label: "5h session", remainingFraction: 1.0, resetAt: now.addingTimeInterval(3 * 3600 + 1260), remainingSeconds: 12060),
+                            CLIProxyLimitWindow(id: "7d", label: "7d weekly", remainingFraction: 0.52, resetAt: now.addingTimeInterval(163052), remainingSeconds: 163052),
+                        ],
+                        quotaError: nil
+                    )
+                ],
+                proxyRequests: 12,
+                proxyTokens: 400_000
+            )),
+            previewReport: UsageReport(
+                window: .today,
+                generatedAt: now,
+                summary: AgentStatsSummary(agentMinutes: 48, handsOnMinutes: 6, stepIns: 4, commits: 3, sessions: 12),
+                tokens: TokenCounts(input: 45_000, cachedRead: 1_100_000, cacheWrite: 12_000, output: 83_000),
+                byAgent: [],
+                byModel: [],
+                byProject: [],
+                workspace: .empty,
+                hiddenFolderCount: 0,
+                presentation: .make(tokens: TokenCounts(input: 45_000, cachedRead: 1_100_000, cacheWrite: 12_000, output: 83_000), models: [], projects: [])
+            )
+        )
+        .environment(\.dynamicTypeSize, .accessibility3)
+
+        let usageHost = NSHostingView(rootView: usage)
+        let width = ShelfMetrics.schoolWidth
+        let height = ShelfMetrics.pageHeight(topInset: 32)
+        usageHost.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        usageHost.layoutSubtreeIfNeeded()
+        XCTAssertLessThanOrEqual(usageHost.fittingSize.width, width + 1)
+
+        let savedSessions = AgentMonitor.shared.sessions
+        defer { AgentMonitor.shared.seedForPreview(savedSessions) }
+        AgentMonitor.shared.seedForPreview([])
+
+        let agentsEmpty = IslandAgentsView()
+            .frame(width: width, height: height)
+            .environment(\.dynamicTypeSize, .accessibility3)
+        let agentsHost = NSHostingView(rootView: agentsEmpty)
+        agentsHost.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        agentsHost.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThanOrEqual(agentsHost.fittingSize.height, height - 1)
+    }
+
+    func testUsageReaderReportWarmCacheSkipsRedundantBuildsUntilForced() async {
+        let reader = UsageReader(
+            claudeRoots: { [] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { [] },
+            lapsLoader: { _, _, _ in UsageReader.LapSources(hook: [], log: [], hosted: []) }
+        )
+
+        let t0 = Date()
+        _ = await reader.report(window: .today, now: t0)
+        let afterFirst = await reader.reportBuildCountForTesting
+        XCTAssertEqual(afterFirst, 1)
+
+        _ = await reader.report(window: .today, now: t0.addingTimeInterval(2))
+        let afterWarm = await reader.reportBuildCountForTesting
+        XCTAssertEqual(afterWarm, 1, "warm live report within TTL should be reused without re-scanning")
+
+        _ = await reader.report(window: .today, now: t0.addingTimeInterval(2), forceRefresh: true)
+        let afterForced = await reader.reportBuildCountForTesting
+        XCTAssertEqual(afterForced, 2)
     }
 }

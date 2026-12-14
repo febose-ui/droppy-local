@@ -12,6 +12,31 @@ enum ImageDownsampler {
 
     static func image(from data: Data, maxPixels: Int) -> NSImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return thumbnail(from: source, maxPixels: maxPixels)
+    }
+
+    static func image(atPath path: String, maxPixels: Int) -> NSImage? {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return thumbnail(from: source, maxPixels: maxPixels)
+    }
+
+    /// Reads the original pixel dimensions and decodes a display-sized
+    /// thumbnail from a single `CGImageSource` so image cards pay one file open
+    /// and header parse instead of two.
+    static func imageAndPixelSize(atPath path: String, maxPixels: Int) -> (image: NSImage?, pixelSize: (width: Int, height: Int)?) {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+            return (nil, nil)
+        }
+        let pixelSize: (width: Int, height: Int)? = {
+            guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let width = properties[kCGImagePropertyPixelWidth] as? Int,
+                  let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+            return (width, height)
+        }()
+        return (thumbnail(from: source, maxPixels: maxPixels), pixelSize)
+    }
+
+    private static func thumbnail(from source: CGImageSource, maxPixels: Int) -> NSImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -22,17 +47,12 @@ enum ImageDownsampler {
         return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
 
-    static func image(atPath path: String, maxPixels: Int) -> NSImage? {
-        guard let data = FileManager.default.contents(atPath: path) else { return nil }
-        return image(from: data, maxPixels: maxPixels)
-    }
-
     /// Off the main thread.
     static func load(path: String, maxPixels: Int) async -> NSImage? {
-        await Task.detached(priority: .utility) { image(atPath: path, maxPixels: maxPixels) }.value
+        await StructuredOffMain.immediate(priority: .utility) { image(atPath: path, maxPixels: maxPixels) }
     }
 
     static func load(data: Data, maxPixels: Int) async -> NSImage? {
-        await Task.detached(priority: .utility) { image(from: data, maxPixels: maxPixels) }.value
+        await StructuredOffMain.immediate(priority: .utility) { image(from: data, maxPixels: maxPixels) }
     }
 }

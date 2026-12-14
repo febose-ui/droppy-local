@@ -133,6 +133,47 @@ final class MediaParityTests: XCTestCase {
         XCTAssertLessThanOrEqual(count, 3)
     }
 
+    func testInMemoryLyricsCacheIsBoundedAndDropsRawAfterBuilding() {
+        var cache = LyricsMemoryCache(limit: 3)
+        let raw = LyricsService.Fetched(synced: "[00:01]line", plain: nil)
+        let lines = [LyricsService.Line(time: 1, text: "line")]
+
+        cache.storeRaw(raw, for: "partial")
+        XCTAssertEqual(cache.entry(for: "partial")?.raw, raw,
+                       "a cancelled build can resume from the raw fetch")
+        cache.storeLines(lines, approximate: false, for: "partial")
+        XCTAssertNil(cache.entry(for: "partial")?.raw,
+                     "built lines replace the larger raw lyric payload")
+        XCTAssertEqual(cache.entry(for: "partial")?.lines, lines)
+
+        for index in 0..<3 {
+            cache.storeLines(lines, approximate: false, for: "song\(index)")
+        }
+        XCTAssertEqual(cache.count, 3)
+        XCTAssertNil(cache.entry(for: "partial"), "the oldest unheard entry leaves at the cap")
+        XCTAssertNotNil(cache.entry(for: "song0"))
+
+        _ = cache.entry(for: "song0")
+        cache.storeLines(lines, approximate: false, for: "song3")
+        XCTAssertNotNil(cache.entry(for: "song0"), "replaying a song makes it recently used")
+        XCTAssertNil(cache.entry(for: "song1"), "the never-replayed song is evicted first")
+        XCTAssertNotNil(cache.entry(for: "song2"))
+        XCTAssertNotNil(cache.entry(for: "song3"))
+    }
+
+    func testInMemoryLyricsCacheDefaultMatchesTheDiskCacheLimit() {
+        var cache = LyricsMemoryCache()
+        let lines = [LyricsService.Line(time: 0, text: "line")]
+        for index in 0..<200 {
+            cache.storeLines(lines, approximate: false, for: "track\(index)")
+        }
+        XCTAssertEqual(cache.count, LyricsCacheStore.defaultLimit,
+                       "a 200-track session retains only the bounded recent set, not every song")
+        XCTAssertNotNil(cache.entry(for: "track199"))
+        XCTAssertNil(cache.entry(for: "track149"),
+                     "entries older than the 50-track cache are gone")
+    }
+
     func testCacheDisableKeyIsRawOnByDefault() {
         let (_, defaults) = TestDefaults.make()
         XCTAssertEqual(LyricsService.cacheEnabledKey, "settings.media.lyrics.cache")
@@ -177,6 +218,19 @@ final class MediaParityTests: XCTestCase {
         XCTAssertEqual(OutputDeviceSupport.filtered(input, currentID: 99).map(\.id), [1, 2])
         XCTAssertTrue(OutputDeviceSupport.filtered([blank], currentID: nil).isEmpty)
         XCTAssertEqual(AudioOutput.symbol(name: "HomePod", transport: UInt32(kAudioDeviceTransportTypeAirPlay)), "homepod.fill")
+    }
+
+    func testOutputPickerListHeightHugsRowsAndScalesForLargeType() {
+        XCTAssertEqual(OutputDeviceSupport.rowHeight(scale: 1), 28, accuracy: 0.001)
+        XCTAssertEqual(OutputDeviceSupport.rowHeight(scale: 1.47), 36.4, accuracy: 0.001,
+                       "accessibility rows grow, capped at the floating-window scale")
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 3, scale: 1), 92, accuracy: 0.001,
+                       "three default rows hug their content instead of filling the island")
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 3, scale: 1.47), 117.2, accuracy: 0.001)
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 8, scale: 1), 176, accuracy: 0.001,
+                       "long hardware lists still scroll at the default size")
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 8, scale: 1.47), 228.8, accuracy: 0.001,
+                       "the scroll cap scales with the rows so the same number remain visible")
     }
 
     // MARK: - Queue notes stay wired to the honest strings

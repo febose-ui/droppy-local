@@ -1,0 +1,2718 @@
+{
+  "config": "release",
+  "finished": "2026-12-12T14:39:22+00:00",
+  "generated": "2026-12-12T14:23:34+00:00",
+  "git": "96176bebe2323aceaf30fa16872fd91fc470fd77",
+  "load_average_end": [
+    8.66,
+    14.38,
+    10.93
+  ],
+  "load_average_start": [
+    4.02,
+    4.4,
+    5.69
+  ],
+  "repetitions_requested": 3,
+  "scope": "Fresh isolated offscreen app per repetition; no input devices, real preferences or real pasteboards. External CPU/wakeups are whole-process proc_pid_rusage counters. Internal wakeups are main-run-loop afterWaiting events. Timer inventory covers app-registered Timer/BackgroundTicker instances; direct display links are zero, while SwiftUI animation cost appears as timer batches, commit passes, wakeups and CPU.",
+  "seconds_per_state": 30,
+  "states": {
+    "basket": {
+      "median": {
+        "billed_energy_delta": 643458.0,
+        "billed_energy_delta_spread": [
+          161077.0,
+          1583089.0
+        ],
+        "busy_ms_max": 0.861,
+        "busy_ms_max_spread": [
+          0.637,
+          3.873
+        ],
+        "busy_ms_total": 5.37,
+        "busy_ms_total_spread": [
+          3.593,
+          17.511
+        ],
+        "busy_turns_per_s": 0.965,
+        "busy_turns_per_s_spread": [
+          0.7318,
+          2.3924
+        ],
+        "commit_passes_per_s": 0.9983,
+        "commit_passes_per_s_spread": [
+          0.7651,
+          2.4256
+        ],
+        "cpu_percent_mean": 0.002,
+        "cpu_percent_mean_spread": [
+          0.00072,
+          0.00238
+        ],
+        "cpu_percent_median": 0.00079,
+        "cpu_percent_median_spread": [
+          0.0007,
+          0.00176
+        ],
+        "cpu_time_s": 0.0006,
+        "cpu_time_s_spread": [
+          0.00022,
+          0.00072
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.063,
+        "duration_s_spread": [
+          30.052,
+          30.095
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 46.626,
+        "footprint_mib_first_spread": [
+          46.36,
+          46.876
+        ],
+        "footprint_mib_last": 46.61,
+        "footprint_mib_last_spread": [
+          46.47,
+          46.735
+        ],
+        "footprint_mib_max": 46.626,
+        "footprint_mib_max_spread": [
+          46.47,
+          46.907
+        ],
+        "footprint_mib_mean": 46.597,
+        "footprint_mib_mean_spread": [
+          46.392,
+          46.85
+        ],
+        "footprint_mib_min": 46.548,
+        "footprint_mib_min_spread": [
+          46.36,
+          46.735
+        ],
+        "interrupt_wakeups_per_s": 1.2317,
+        "interrupt_wakeups_per_s_median": 1.1986,
+        "interrupt_wakeups_per_s_median_spread": [
+          1.1979,
+          1.1994
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.2314,
+          1.2983
+        ],
+        "interrupt_wakeups_total": 37.0,
+        "interrupt_wakeups_total_spread": [
+          37.0,
+          38.999
+        ],
+        "main_wakeups_per_s": 0.9983,
+        "main_wakeups_per_s_spread": [
+          0.7651,
+          2.4256
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.0666
+        ],
+        "resident_mib_last": 111.234,
+        "resident_mib_last_spread": [
+          104.078,
+          114.016
+        ],
+        "resident_mib_mean": 111.19,
+        "resident_mib_mean_spread": [
+          104.245,
+          114.002
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 1.2312,
+        "source_batches_per_s_spread": [
+          0.9646,
+          2.625
+        ],
+        "timer_batches_per_s": 1.2312,
+        "timer_batches_per_s_spread": [
+          0.9646,
+          2.625
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-basket.csv",
+          "external": {
+            "billed_energy_delta": 161077,
+            "cpu_percent_mean": 0.00072,
+            "cpu_percent_median": 0.0007,
+            "cpu_time_s": 0.00022,
+            "duration_s": 30.041,
+            "expected_samples": 6,
+            "footprint_mib_first": 46.876,
+            "footprint_mib_last": 46.735,
+            "footprint_mib_max": 46.907,
+            "footprint_mib_mean": 46.85,
+            "footprint_mib_min": 46.735,
+            "interrupt_wakeups_per_s": 1.2317,
+            "interrupt_wakeups_per_s_median": 1.1979,
+            "interrupt_wakeups_total": 37.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 104.078,
+            "resident_mib_mean": 104.245,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.637,
+            "busy_ms_total": 3.593,
+            "busy_turns_per_s": 0.7318,
+            "commit_passes_per_s": 0.7651,
+            "direct_display_links": 0.0,
+            "duration_s": 30.063,
+            "main_wakeups_per_s": 0.7651,
+            "source_batches_per_s": 0.9646,
+            "timer_batches_per_s": 0.9646,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-basket.csv",
+          "external": {
+            "billed_energy_delta": 1583089,
+            "cpu_percent_mean": 0.00238,
+            "cpu_percent_median": 0.00176,
+            "cpu_time_s": 0.00072,
+            "duration_s": 30.047,
+            "expected_samples": 6,
+            "footprint_mib_first": 46.36,
+            "footprint_mib_last": 46.47,
+            "footprint_mib_max": 46.47,
+            "footprint_mib_mean": 46.392,
+            "footprint_mib_min": 46.36,
+            "interrupt_wakeups_per_s": 1.2314,
+            "interrupt_wakeups_per_s_median": 1.1986,
+            "interrupt_wakeups_total": 37.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 111.234,
+            "resident_mib_mean": 111.19,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 3.873,
+            "busy_ms_total": 17.511,
+            "busy_turns_per_s": 2.3924,
+            "commit_passes_per_s": 2.4256,
+            "direct_display_links": 0.0,
+            "duration_s": 30.095,
+            "main_wakeups_per_s": 2.4256,
+            "source_batches_per_s": 2.625,
+            "timer_batches_per_s": 2.625,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-basket.csv",
+          "external": {
+            "billed_energy_delta": 643458,
+            "cpu_percent_mean": 0.002,
+            "cpu_percent_median": 0.00079,
+            "cpu_time_s": 0.0006,
+            "duration_s": 30.038,
+            "expected_samples": 6,
+            "footprint_mib_first": 46.626,
+            "footprint_mib_last": 46.61,
+            "footprint_mib_max": 46.626,
+            "footprint_mib_mean": 46.597,
+            "footprint_mib_min": 46.548,
+            "interrupt_wakeups_per_s": 1.2983,
+            "interrupt_wakeups_per_s_median": 1.1994,
+            "interrupt_wakeups_total": 38.999,
+            "package_idle_wakeups_per_s": 0.0666,
+            "resident_mib_last": 114.016,
+            "resident_mib_mean": 114.002,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.861,
+            "busy_ms_total": 5.37,
+            "busy_turns_per_s": 0.965,
+            "commit_passes_per_s": 0.9983,
+            "direct_display_links": 0.0,
+            "duration_s": 30.052,
+            "main_wakeups_per_s": 0.9983,
+            "source_batches_per_s": 1.2312,
+            "timer_batches_per_s": 1.2312,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "collapsed": {
+      "median": {
+        "billed_energy_delta": 4219.0,
+        "billed_energy_delta_spread": [
+          2005.0,
+          654982.0
+        ],
+        "busy_ms_max": 0.92,
+        "busy_ms_max_spread": [
+          0.711,
+          2.452
+        ],
+        "busy_ms_total": 3.176,
+        "busy_ms_total_spread": [
+          1.722,
+          10.626
+        ],
+        "busy_turns_per_s": 0.6313,
+        "busy_turns_per_s_spread": [
+          0.5596,
+          1.1636
+        ],
+        "commit_passes_per_s": 0.6645,
+        "commit_passes_per_s_spread": [
+          0.5926,
+          1.1968
+        ],
+        "cpu_percent_mean": 0.00066,
+        "cpu_percent_mean_spread": [
+          0.00041,
+          0.00079
+        ],
+        "cpu_percent_median": 0.00049,
+        "cpu_percent_median_spread": [
+          0.0004,
+          0.00056
+        ],
+        "cpu_time_s": 0.0002,
+        "cpu_time_s_spread": [
+          0.00012,
+          0.00024
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.097,
+        "duration_s_spread": [
+          30.08,
+          30.377
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 28.782,
+        "footprint_mib_first_spread": [
+          28.641,
+          28.782
+        ],
+        "footprint_mib_last": 28.735,
+        "footprint_mib_last_spread": [
+          28.626,
+          28.766
+        ],
+        "footprint_mib_max": 28.829,
+        "footprint_mib_max_spread": [
+          28.688,
+          28.829
+        ],
+        "footprint_mib_mean": 28.777,
+        "footprint_mib_mean_spread": [
+          28.641,
+          28.787
+        ],
+        "footprint_mib_min": 28.735,
+        "footprint_mib_min_spread": [
+          28.626,
+          28.766
+        ],
+        "interrupt_wakeups_per_s": 1.0982,
+        "interrupt_wakeups_per_s_median": 1.0979,
+        "interrupt_wakeups_per_s_median_spread": [
+          0.9991,
+          1.0983
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.0982,
+          1.1654
+        ],
+        "interrupt_wakeups_total": 33.0,
+        "interrupt_wakeups_total_spread": [
+          33.0,
+          35.0
+        ],
+        "main_wakeups_per_s": 0.6645,
+        "main_wakeups_per_s_spread": [
+          0.5926,
+          1.1968
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.1664
+        ],
+        "resident_mib_last": 93.234,
+        "resident_mib_last_spread": [
+          92.734,
+          93.328
+        ],
+        "resident_mib_mean": 93.276,
+        "resident_mib_mean_spread": [
+          93.156,
+          93.344
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 0.8971,
+        "source_batches_per_s_spread": [
+          0.8559,
+          1.4295
+        ],
+        "timer_batches_per_s": 0.8971,
+        "timer_batches_per_s_spread": [
+          0.8559,
+          1.4295
+        ],
+        "timers_registered": 4.0,
+        "timers_registered_spread": [
+          4.0,
+          4.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 2005,
+            "cpu_percent_mean": 0.00079,
+            "cpu_percent_median": 0.00056,
+            "cpu_time_s": 0.00024,
+            "duration_s": 30.049,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.641,
+            "footprint_mib_last": 28.626,
+            "footprint_mib_max": 28.688,
+            "footprint_mib_mean": 28.641,
+            "footprint_mib_min": 28.626,
+            "interrupt_wakeups_per_s": 1.0982,
+            "interrupt_wakeups_per_s_median": 1.0979,
+            "interrupt_wakeups_total": 33.0,
+            "package_idle_wakeups_per_s": 0.1664,
+            "resident_mib_last": 93.328,
+            "resident_mib_mean": 93.344,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.711,
+            "busy_ms_total": 3.176,
+            "busy_turns_per_s": 0.5596,
+            "commit_passes_per_s": 0.5926,
+            "direct_display_links": 0.0,
+            "duration_s": 30.377,
+            "main_wakeups_per_s": 0.5926,
+            "source_batches_per_s": 0.8559,
+            "timer_batches_per_s": 0.8559,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 4219,
+            "cpu_percent_mean": 0.00041,
+            "cpu_percent_median": 0.0004,
+            "cpu_time_s": 0.00012,
+            "duration_s": 30.049,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.782,
+            "footprint_mib_last": 28.735,
+            "footprint_mib_max": 28.829,
+            "footprint_mib_mean": 28.777,
+            "footprint_mib_min": 28.735,
+            "interrupt_wakeups_per_s": 1.0982,
+            "interrupt_wakeups_per_s_median": 0.9991,
+            "interrupt_wakeups_total": 33.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 93.234,
+            "resident_mib_mean": 93.276,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.92,
+            "busy_ms_total": 1.722,
+            "busy_turns_per_s": 0.6313,
+            "commit_passes_per_s": 0.6645,
+            "direct_display_links": 0.0,
+            "duration_s": 30.097,
+            "main_wakeups_per_s": 0.6645,
+            "source_batches_per_s": 0.8971,
+            "timer_batches_per_s": 0.8971,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 654982,
+            "cpu_percent_mean": 0.00066,
+            "cpu_percent_median": 0.00049,
+            "cpu_time_s": 0.0002,
+            "duration_s": 30.032,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.782,
+            "footprint_mib_last": 28.766,
+            "footprint_mib_max": 28.829,
+            "footprint_mib_mean": 28.787,
+            "footprint_mib_min": 28.766,
+            "interrupt_wakeups_per_s": 1.1654,
+            "interrupt_wakeups_per_s_median": 1.0983,
+            "interrupt_wakeups_total": 35.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 92.734,
+            "resident_mib_mean": 93.156,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.452,
+            "busy_ms_total": 10.626,
+            "busy_turns_per_s": 1.1636,
+            "commit_passes_per_s": 1.1968,
+            "direct_display_links": 0.0,
+            "duration_s": 30.08,
+            "main_wakeups_per_s": 1.1968,
+            "source_batches_per_s": 1.4295,
+            "timer_batches_per_s": 1.4295,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-agents": {
+      "median": {
+        "billed_energy_delta": 28699072.0,
+        "billed_energy_delta_spread": [
+          25514405.0,
+          67306216.0
+        ],
+        "busy_ms_max": 4.37,
+        "busy_ms_max_spread": [
+          2.059,
+          4.719
+        ],
+        "busy_ms_total": 1759.368,
+        "busy_ms_total_spread": [
+          1352.918,
+          3065.586
+        ],
+        "busy_turns_per_s": 62.6162,
+        "busy_turns_per_s_spread": [
+          62.4222,
+          62.6663
+        ],
+        "commit_passes_per_s": 62.6494,
+        "commit_passes_per_s_spread": [
+          62.4555,
+          62.6996
+        ],
+        "cpu_percent_mean": 0.14895,
+        "cpu_percent_mean_spread": [
+          0.11252,
+          0.25491
+        ],
+        "cpu_percent_median": 0.14911,
+        "cpu_percent_median_spread": [
+          0.11388,
+          0.28939
+        ],
+        "cpu_time_s": 0.04473,
+        "cpu_time_s_spread": [
+          0.0338,
+          0.07659
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.08,
+        "duration_s_spread": [
+          30.072,
+          30.101
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 38.329,
+        "footprint_mib_first_spread": [
+          38.235,
+          38.751
+        ],
+        "footprint_mib_last": 38.47,
+        "footprint_mib_last_spread": [
+          38.329,
+          38.907
+        ],
+        "footprint_mib_max": 38.47,
+        "footprint_mib_max_spread": [
+          38.329,
+          38.907
+        ],
+        "footprint_mib_mean": 38.384,
+        "footprint_mib_mean_spread": [
+          38.287,
+          38.819
+        ],
+        "footprint_mib_min": 38.329,
+        "footprint_mib_min_spread": [
+          38.235,
+          38.751
+        ],
+        "interrupt_wakeups_per_s": 60.7728,
+        "interrupt_wakeups_per_s_median": 60.7334,
+        "interrupt_wakeups_per_s_median_spread": [
+          60.4862,
+          61.1029
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          60.6387,
+          61.2617
+        ],
+        "interrupt_wakeups_total": 1825.008,
+        "interrupt_wakeups_total_spread": [
+          1822.01,
+          1839.995
+        ],
+        "main_wakeups_per_s": 62.6494,
+        "main_wakeups_per_s_spread": [
+          62.4555,
+          62.6996
+        ],
+        "package_idle_wakeups_per_s": 0.6659,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          21.4329
+        ],
+        "resident_mib_last": 103.922,
+        "resident_mib_last_spread": [
+          92.891,
+          104.031
+        ],
+        "resident_mib_mean": 105.846,
+        "resident_mib_mean_spread": [
+          100.315,
+          105.958
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 182.7607,
+        "source_batches_per_s_spread": [
+          182.649,
+          182.8128
+        ],
+        "timer_batches_per_s": 182.7607,
+        "timer_batches_per_s_spread": [
+          182.649,
+          182.8128
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-agents.csv",
+          "external": {
+            "billed_energy_delta": 67306216,
+            "cpu_percent_mean": 0.25491,
+            "cpu_percent_median": 0.28939,
+            "cpu_time_s": 0.07659,
+            "duration_s": 30.047,
+            "expected_samples": 6,
+            "footprint_mib_first": 38.235,
+            "footprint_mib_last": 38.329,
+            "footprint_mib_max": 38.329,
+            "footprint_mib_mean": 38.287,
+            "footprint_mib_min": 38.235,
+            "interrupt_wakeups_per_s": 60.6387,
+            "interrupt_wakeups_per_s_median": 60.4862,
+            "interrupt_wakeups_total": 1822.01,
+            "package_idle_wakeups_per_s": 21.4329,
+            "resident_mib_last": 104.031,
+            "resident_mib_mean": 105.958,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 4.719,
+            "busy_ms_total": 3065.586,
+            "busy_turns_per_s": 62.4222,
+            "commit_passes_per_s": 62.4555,
+            "direct_display_links": 0.0,
+            "duration_s": 30.101,
+            "main_wakeups_per_s": 62.4555,
+            "source_batches_per_s": 182.649,
+            "timer_batches_per_s": 182.649,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-agents.csv",
+          "external": {
+            "billed_energy_delta": 28699072,
+            "cpu_percent_mean": 0.11252,
+            "cpu_percent_median": 0.11388,
+            "cpu_time_s": 0.0338,
+            "duration_s": 30.035,
+            "expected_samples": 6,
+            "footprint_mib_first": 38.329,
+            "footprint_mib_last": 38.47,
+            "footprint_mib_max": 38.47,
+            "footprint_mib_mean": 38.384,
+            "footprint_mib_min": 38.329,
+            "interrupt_wakeups_per_s": 61.2617,
+            "interrupt_wakeups_per_s_median": 61.1029,
+            "interrupt_wakeups_total": 1839.995,
+            "package_idle_wakeups_per_s": 0.6659,
+            "resident_mib_last": 103.922,
+            "resident_mib_mean": 105.846,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 4.37,
+            "busy_ms_total": 1352.918,
+            "busy_turns_per_s": 62.6162,
+            "commit_passes_per_s": 62.6494,
+            "direct_display_links": 0.0,
+            "duration_s": 30.072,
+            "main_wakeups_per_s": 62.6494,
+            "source_batches_per_s": 182.7607,
+            "timer_batches_per_s": 182.7607,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-agents.csv",
+          "external": {
+            "billed_energy_delta": 25514405,
+            "cpu_percent_mean": 0.14895,
+            "cpu_percent_median": 0.14911,
+            "cpu_time_s": 0.04473,
+            "duration_s": 30.03,
+            "expected_samples": 6,
+            "footprint_mib_first": 38.751,
+            "footprint_mib_last": 38.907,
+            "footprint_mib_max": 38.907,
+            "footprint_mib_mean": 38.819,
+            "footprint_mib_min": 38.751,
+            "interrupt_wakeups_per_s": 60.7728,
+            "interrupt_wakeups_per_s_median": 60.7334,
+            "interrupt_wakeups_total": 1825.008,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 92.891,
+            "resident_mib_mean": 100.315,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.059,
+            "busy_ms_total": 1759.368,
+            "busy_turns_per_s": 62.6663,
+            "commit_passes_per_s": 62.6996,
+            "direct_display_links": 0.0,
+            "duration_s": 30.08,
+            "main_wakeups_per_s": 62.6996,
+            "source_batches_per_s": 182.8128,
+            "timer_batches_per_s": 182.8128,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-clipboard": {
+      "median": {
+        "billed_energy_delta": 5485392.0,
+        "billed_energy_delta_spread": [
+          291772.0,
+          60381186.0
+        ],
+        "busy_ms_max": 0.915,
+        "busy_ms_max_spread": [
+          0.608,
+          1.483
+        ],
+        "busy_ms_total": 4.457,
+        "busy_ms_total_spread": [
+          3.729,
+          6.974
+        ],
+        "busy_turns_per_s": 0.9981,
+        "busy_turns_per_s_spread": [
+          0.8302,
+          1.0305
+        ],
+        "commit_passes_per_s": 1.0314,
+        "commit_passes_per_s_spread": [
+          0.8634,
+          1.0637
+        ],
+        "cpu_percent_mean": 0.00253,
+        "cpu_percent_mean_spread": [
+          0.00146,
+          0.00506
+        ],
+        "cpu_percent_median": 0.00086,
+        "cpu_percent_median_spread": [
+          0.00065,
+          0.00123
+        ],
+        "cpu_time_s": 0.00076,
+        "cpu_time_s_spread": [
+          0.00044,
+          0.00152
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.082,
+        "duration_s_spread": [
+          30.057,
+          30.113
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 42.47,
+        "footprint_mib_first_spread": [
+          42.298,
+          42.938
+        ],
+        "footprint_mib_last": 42.47,
+        "footprint_mib_last_spread": [
+          42.329,
+          42.985
+        ],
+        "footprint_mib_max": 42.47,
+        "footprint_mib_max_spread": [
+          42.329,
+          42.985
+        ],
+        "footprint_mib_mean": 42.417,
+        "footprint_mib_mean_spread": [
+          42.272,
+          42.933
+        ],
+        "footprint_mib_min": 42.36,
+        "footprint_mib_min_spread": [
+          42.251,
+          42.892
+        ],
+        "interrupt_wakeups_per_s": 1.2315,
+        "interrupt_wakeups_per_s_median": 1.1982,
+        "interrupt_wakeups_per_s_median_spread": [
+          1.0991,
+          1.1991
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.1985,
+          1.2316
+        ],
+        "interrupt_wakeups_total": 37.0,
+        "interrupt_wakeups_total_spread": [
+          36.0,
+          37.0
+        ],
+        "main_wakeups_per_s": 1.0314,
+        "main_wakeups_per_s_spread": [
+          0.8634,
+          1.0637
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.0333
+        ],
+        "resident_mib_last": 104.359,
+        "resident_mib_last_spread": [
+          102.281,
+          107.125
+        ],
+        "resident_mib_mean": 104.271,
+        "resident_mib_mean_spread": [
+          102.206,
+          107.07
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 1.3641,
+        "source_batches_per_s_spread": [
+          1.1623,
+          1.3962
+        ],
+        "timer_batches_per_s": 1.3641,
+        "timer_batches_per_s_spread": [
+          1.1623,
+          1.3962
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-clipboard.csv",
+          "external": {
+            "billed_energy_delta": 60381186,
+            "cpu_percent_mean": 0.00146,
+            "cpu_percent_median": 0.00065,
+            "cpu_time_s": 0.00044,
+            "duration_s": 30.038,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.938,
+            "footprint_mib_last": 42.985,
+            "footprint_mib_max": 42.985,
+            "footprint_mib_mean": 42.933,
+            "footprint_mib_min": 42.892,
+            "interrupt_wakeups_per_s": 1.1985,
+            "interrupt_wakeups_per_s_median": 1.0991,
+            "interrupt_wakeups_total": 36.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 102.281,
+            "resident_mib_mean": 102.206,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.608,
+            "busy_ms_total": 3.729,
+            "busy_turns_per_s": 1.0305,
+            "commit_passes_per_s": 1.0637,
+            "direct_display_links": 0.0,
+            "duration_s": 30.082,
+            "main_wakeups_per_s": 1.0637,
+            "source_batches_per_s": 1.3962,
+            "timer_batches_per_s": 1.3962,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-clipboard.csv",
+          "external": {
+            "billed_energy_delta": 291772,
+            "cpu_percent_mean": 0.00253,
+            "cpu_percent_median": 0.00086,
+            "cpu_time_s": 0.00076,
+            "duration_s": 30.044,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.298,
+            "footprint_mib_last": 42.329,
+            "footprint_mib_max": 42.329,
+            "footprint_mib_mean": 42.272,
+            "footprint_mib_min": 42.251,
+            "interrupt_wakeups_per_s": 1.2315,
+            "interrupt_wakeups_per_s_median": 1.1991,
+            "interrupt_wakeups_total": 37.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 104.359,
+            "resident_mib_mean": 104.271,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.915,
+            "busy_ms_total": 4.457,
+            "busy_turns_per_s": 0.9981,
+            "commit_passes_per_s": 1.0314,
+            "direct_display_links": 0.0,
+            "duration_s": 30.057,
+            "main_wakeups_per_s": 1.0314,
+            "source_batches_per_s": 1.3641,
+            "timer_batches_per_s": 1.3641,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-clipboard.csv",
+          "external": {
+            "billed_energy_delta": 5485392,
+            "cpu_percent_mean": 0.00506,
+            "cpu_percent_median": 0.00123,
+            "cpu_time_s": 0.00152,
+            "duration_s": 30.042,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.47,
+            "footprint_mib_last": 42.47,
+            "footprint_mib_max": 42.47,
+            "footprint_mib_mean": 42.417,
+            "footprint_mib_min": 42.36,
+            "interrupt_wakeups_per_s": 1.2316,
+            "interrupt_wakeups_per_s_median": 1.1982,
+            "interrupt_wakeups_total": 37.0,
+            "package_idle_wakeups_per_s": 0.0333,
+            "resident_mib_last": 107.125,
+            "resident_mib_mean": 107.07,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.483,
+            "busy_ms_total": 6.974,
+            "busy_turns_per_s": 0.8302,
+            "commit_passes_per_s": 0.8634,
+            "direct_display_links": 0.0,
+            "duration_s": 30.113,
+            "main_wakeups_per_s": 0.8634,
+            "source_batches_per_s": 1.1623,
+            "timer_batches_per_s": 1.1623,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-files": {
+      "median": {
+        "billed_energy_delta": 341959.0,
+        "billed_energy_delta_spread": [
+          326981.0,
+          441359.0
+        ],
+        "busy_ms_max": 0.733,
+        "busy_ms_max_spread": [
+          0.391,
+          2.139
+        ],
+        "busy_ms_total": 3.407,
+        "busy_ms_total_spread": [
+          2.437,
+          6.117
+        ],
+        "busy_turns_per_s": 0.6324,
+        "busy_turns_per_s_spread": [
+          0.5986,
+          0.8309
+        ],
+        "commit_passes_per_s": 0.6657,
+        "commit_passes_per_s_spread": [
+          0.6319,
+          0.8642
+        ],
+        "cpu_percent_mean": 0.00209,
+        "cpu_percent_mean_spread": [
+          0.0009,
+          0.00225
+        ],
+        "cpu_percent_median": 0.00071,
+        "cpu_percent_median_spread": [
+          0.00065,
+          0.00071
+        ],
+        "cpu_time_s": 0.00063,
+        "cpu_time_s_spread": [
+          0.00027,
+          0.00068
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.069,
+        "duration_s_spread": [
+          30.043,
+          30.086
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 41.97,
+        "footprint_mib_first_spread": [
+          41.829,
+          42.423
+        ],
+        "footprint_mib_last": 41.985,
+        "footprint_mib_last_spread": [
+          41.782,
+          42.438
+        ],
+        "footprint_mib_max": 41.985,
+        "footprint_mib_max_spread": [
+          41.86,
+          42.438
+        ],
+        "footprint_mib_mean": 41.977,
+        "footprint_mib_mean_spread": [
+          41.829,
+          42.431
+        ],
+        "footprint_mib_min": 41.954,
+        "footprint_mib_min_spread": [
+          41.782,
+          42.423
+        ],
+        "interrupt_wakeups_per_s": 1.1986,
+        "interrupt_wakeups_per_s_median": 1.1987,
+        "interrupt_wakeups_per_s_median_spread": [
+          1.0984,
+          1.199
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.0982,
+          1.1988
+        ],
+        "interrupt_wakeups_total": 36.0,
+        "interrupt_wakeups_total_spread": [
+          33.0,
+          36.0
+        ],
+        "main_wakeups_per_s": 0.6657,
+        "main_wakeups_per_s_spread": [
+          0.6319,
+          0.8642
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.0
+        ],
+        "resident_mib_last": 103.281,
+        "resident_mib_last_spread": [
+          101.25,
+          106.234
+        ],
+        "resident_mib_mean": 103.305,
+        "resident_mib_mean_spread": [
+          101.242,
+          106.234
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 0.8647,
+        "source_batches_per_s_spread": [
+          0.8321,
+          1.0636
+        ],
+        "timer_batches_per_s": 0.8647,
+        "timer_batches_per_s_spread": [
+          0.8321,
+          1.0636
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-files.csv",
+          "external": {
+            "billed_energy_delta": 326981,
+            "cpu_percent_mean": 0.0009,
+            "cpu_percent_median": 0.00065,
+            "cpu_time_s": 0.00027,
+            "duration_s": 30.035,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.423,
+            "footprint_mib_last": 42.438,
+            "footprint_mib_max": 42.438,
+            "footprint_mib_mean": 42.431,
+            "footprint_mib_min": 42.423,
+            "interrupt_wakeups_per_s": 1.1986,
+            "interrupt_wakeups_per_s_median": 1.1987,
+            "interrupt_wakeups_total": 36.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 101.25,
+            "resident_mib_mean": 101.242,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.391,
+            "busy_ms_total": 2.437,
+            "busy_turns_per_s": 0.6324,
+            "commit_passes_per_s": 0.6657,
+            "direct_display_links": 0.0,
+            "duration_s": 30.043,
+            "main_wakeups_per_s": 0.6657,
+            "source_batches_per_s": 0.8321,
+            "timer_batches_per_s": 0.8321,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-files.csv",
+          "external": {
+            "billed_energy_delta": 441359,
+            "cpu_percent_mean": 0.00225,
+            "cpu_percent_median": 0.00071,
+            "cpu_time_s": 0.00068,
+            "duration_s": 30.031,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.829,
+            "footprint_mib_last": 41.782,
+            "footprint_mib_max": 41.86,
+            "footprint_mib_mean": 41.829,
+            "footprint_mib_min": 41.782,
+            "interrupt_wakeups_per_s": 1.1988,
+            "interrupt_wakeups_per_s_median": 1.199,
+            "interrupt_wakeups_total": 36.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 103.281,
+            "resident_mib_mean": 103.305,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.139,
+            "busy_ms_total": 6.117,
+            "busy_turns_per_s": 0.8309,
+            "commit_passes_per_s": 0.8642,
+            "direct_display_links": 0.0,
+            "duration_s": 30.086,
+            "main_wakeups_per_s": 0.8642,
+            "source_batches_per_s": 1.0636,
+            "timer_batches_per_s": 1.0636,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-files.csv",
+          "external": {
+            "billed_energy_delta": 341959,
+            "cpu_percent_mean": 0.00209,
+            "cpu_percent_median": 0.00071,
+            "cpu_time_s": 0.00063,
+            "duration_s": 30.05,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.97,
+            "footprint_mib_last": 41.985,
+            "footprint_mib_max": 41.985,
+            "footprint_mib_mean": 41.977,
+            "footprint_mib_min": 41.954,
+            "interrupt_wakeups_per_s": 1.0982,
+            "interrupt_wakeups_per_s_median": 1.0984,
+            "interrupt_wakeups_total": 33.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 106.234,
+            "resident_mib_mean": 106.234,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.733,
+            "busy_ms_total": 3.407,
+            "busy_turns_per_s": 0.5986,
+            "commit_passes_per_s": 0.6319,
+            "direct_display_links": 0.0,
+            "duration_s": 30.069,
+            "main_wakeups_per_s": 0.6319,
+            "source_batches_per_s": 0.8647,
+            "timer_batches_per_s": 0.8647,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-homework": {
+      "median": {
+        "billed_energy_delta": 196950.0,
+        "billed_energy_delta_spread": [
+          70677.0,
+          356821.0
+        ],
+        "busy_ms_max": 0.919,
+        "busy_ms_max_spread": [
+          0.597,
+          2.529
+        ],
+        "busy_ms_total": 5.113,
+        "busy_ms_total_spread": [
+          3.923,
+          8.72
+        ],
+        "busy_turns_per_s": 0.8318,
+        "busy_turns_per_s_spread": [
+          0.5648,
+          1.1969
+        ],
+        "commit_passes_per_s": 0.8651,
+        "commit_passes_per_s_spread": [
+          0.5981,
+          1.2301
+        ],
+        "cpu_percent_mean": 0.00189,
+        "cpu_percent_mean_spread": [
+          0.00119,
+          0.00351
+        ],
+        "cpu_percent_median": 0.00089,
+        "cpu_percent_median_spread": [
+          0.00076,
+          0.00105
+        ],
+        "cpu_time_s": 0.00057,
+        "cpu_time_s_spread": [
+          0.00036,
+          0.00105
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.079,
+        "duration_s_spread": [
+          30.055,
+          30.097
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 41.188,
+        "footprint_mib_first_spread": [
+          40.954,
+          41.501
+        ],
+        "footprint_mib_last": 41.032,
+        "footprint_mib_last_spread": [
+          40.829,
+          41.532
+        ],
+        "footprint_mib_max": 41.22,
+        "footprint_mib_max_spread": [
+          40.954,
+          41.532
+        ],
+        "footprint_mib_mean": 41.147,
+        "footprint_mib_mean_spread": [
+          40.842,
+          41.517
+        ],
+        "footprint_mib_min": 41.016,
+        "footprint_mib_min_spread": [
+          40.813,
+          41.501
+        ],
+        "interrupt_wakeups_per_s": 1.1317,
+        "interrupt_wakeups_per_s_median": 1.1976,
+        "interrupt_wakeups_per_s_median_spread": [
+          1.1976,
+          1.1992
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.1315,
+          1.2322
+        ],
+        "interrupt_wakeups_total": 34.0,
+        "interrupt_wakeups_total_spread": [
+          34.0,
+          37.0
+        ],
+        "main_wakeups_per_s": 0.8651,
+        "main_wakeups_per_s_spread": [
+          0.5981,
+          1.2301
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.1331
+        ],
+        "resident_mib_last": 103.578,
+        "resident_mib_last_spread": [
+          98.812,
+          110.406
+        ],
+        "resident_mib_mean": 103.682,
+        "resident_mib_mean_spread": [
+          99.026,
+          110.401
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 1.098,
+        "source_batches_per_s_spread": [
+          0.7974,
+          1.4628
+        ],
+        "timer_batches_per_s": 1.098,
+        "timer_batches_per_s_spread": [
+          0.7974,
+          1.4628
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-homework.csv",
+          "external": {
+            "billed_energy_delta": 70677,
+            "cpu_percent_mean": 0.00119,
+            "cpu_percent_median": 0.00076,
+            "cpu_time_s": 0.00036,
+            "duration_s": 30.049,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.501,
+            "footprint_mib_last": 41.532,
+            "footprint_mib_max": 41.532,
+            "footprint_mib_mean": 41.517,
+            "footprint_mib_min": 41.501,
+            "interrupt_wakeups_per_s": 1.1315,
+            "interrupt_wakeups_per_s_median": 1.1976,
+            "interrupt_wakeups_total": 34.0,
+            "package_idle_wakeups_per_s": 0.1331,
+            "resident_mib_last": 98.812,
+            "resident_mib_mean": 99.026,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.919,
+            "busy_ms_total": 3.923,
+            "busy_turns_per_s": 0.5648,
+            "commit_passes_per_s": 0.5981,
+            "direct_display_links": 0.0,
+            "duration_s": 30.097,
+            "main_wakeups_per_s": 0.5981,
+            "source_batches_per_s": 0.7974,
+            "timer_batches_per_s": 0.7974,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-homework.csv",
+          "external": {
+            "billed_energy_delta": 356821,
+            "cpu_percent_mean": 0.00351,
+            "cpu_percent_median": 0.00105,
+            "cpu_time_s": 0.00105,
+            "duration_s": 30.028,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.954,
+            "footprint_mib_last": 40.829,
+            "footprint_mib_max": 40.954,
+            "footprint_mib_mean": 40.842,
+            "footprint_mib_min": 40.813,
+            "interrupt_wakeups_per_s": 1.2322,
+            "interrupt_wakeups_per_s_median": 1.1992,
+            "interrupt_wakeups_total": 37.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 110.406,
+            "resident_mib_mean": 110.401,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.529,
+            "busy_ms_total": 8.72,
+            "busy_turns_per_s": 1.1969,
+            "commit_passes_per_s": 1.2301,
+            "direct_display_links": 0.0,
+            "duration_s": 30.079,
+            "main_wakeups_per_s": 1.2301,
+            "source_batches_per_s": 1.4628,
+            "timer_batches_per_s": 1.4628,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-homework.csv",
+          "external": {
+            "billed_energy_delta": 196950,
+            "cpu_percent_mean": 0.00189,
+            "cpu_percent_median": 0.00089,
+            "cpu_time_s": 0.00057,
+            "duration_s": 30.044,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.188,
+            "footprint_mib_last": 41.032,
+            "footprint_mib_max": 41.22,
+            "footprint_mib_mean": 41.147,
+            "footprint_mib_min": 41.016,
+            "interrupt_wakeups_per_s": 1.1317,
+            "interrupt_wakeups_per_s_median": 1.1976,
+            "interrupt_wakeups_total": 34.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 103.578,
+            "resident_mib_mean": 103.682,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.597,
+            "busy_ms_total": 5.113,
+            "busy_turns_per_s": 0.8318,
+            "commit_passes_per_s": 0.8651,
+            "direct_display_links": 0.0,
+            "duration_s": 30.055,
+            "main_wakeups_per_s": 0.8651,
+            "source_batches_per_s": 1.098,
+            "timer_batches_per_s": 1.098,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-notes": {
+      "median": {
+        "billed_energy_delta": 656590.0,
+        "billed_energy_delta_spread": [
+          294395.0,
+          22190029.0
+        ],
+        "busy_ms_max": 0.784,
+        "busy_ms_max_spread": [
+          0.592,
+          2.748
+        ],
+        "busy_ms_total": 7.297,
+        "busy_ms_total_spread": [
+          2.925,
+          9.257
+        ],
+        "busy_turns_per_s": 0.8316,
+        "busy_turns_per_s_spread": [
+          0.5656,
+          2.3612
+        ],
+        "commit_passes_per_s": 0.8649,
+        "commit_passes_per_s_spread": [
+          0.5989,
+          2.3945
+        ],
+        "cpu_percent_mean": 0.00161,
+        "cpu_percent_mean_spread": [
+          0.00106,
+          0.00227
+        ],
+        "cpu_percent_median": 0.00108,
+        "cpu_percent_median_spread": [
+          0.00055,
+          0.00154
+        ],
+        "cpu_time_s": 0.00048,
+        "cpu_time_s_spread": [
+          0.00032,
+          0.00068
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.062,
+        "duration_s_spread": [
+          30.055,
+          30.069
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 41.86,
+        "footprint_mib_first_spread": [
+          41.735,
+          42.392
+        ],
+        "footprint_mib_last": 41.938,
+        "footprint_mib_last_spread": [
+          41.782,
+          42.454
+        ],
+        "footprint_mib_max": 41.938,
+        "footprint_mib_max_spread": [
+          41.782,
+          42.454
+        ],
+        "footprint_mib_mean": 41.865,
+        "footprint_mib_mean_spread": [
+          41.72,
+          42.418
+        ],
+        "footprint_mib_min": 41.845,
+        "footprint_mib_min_spread": [
+          41.673,
+          42.392
+        ],
+        "interrupt_wakeups_per_s": 1.1979,
+        "interrupt_wakeups_per_s_median": 1.1976,
+        "interrupt_wakeups_per_s_median_spread": [
+          1.1972,
+          1.2975
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.1651,
+          1.2315
+        ],
+        "interrupt_wakeups_total": 36.001,
+        "interrupt_wakeups_total_spread": [
+          35.0,
+          37.0
+        ],
+        "main_wakeups_per_s": 0.8649,
+        "main_wakeups_per_s_spread": [
+          0.5989,
+          2.3945
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.0
+        ],
+        "resident_mib_last": 102.156,
+        "resident_mib_last_spread": [
+          100.875,
+          105.75
+        ],
+        "resident_mib_mean": 105.078,
+        "resident_mib_mean_spread": [
+          100.825,
+          105.646
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 1.0977,
+        "source_batches_per_s_spread": [
+          0.7985,
+          2.6273
+        ],
+        "timer_batches_per_s": 1.0977,
+        "timer_batches_per_s_spread": [
+          0.7985,
+          2.6273
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-notes.csv",
+          "external": {
+            "billed_energy_delta": 294395,
+            "cpu_percent_mean": 0.00106,
+            "cpu_percent_median": 0.00055,
+            "cpu_time_s": 0.00032,
+            "duration_s": 30.041,
+            "expected_samples": 6,
+            "footprint_mib_first": 42.392,
+            "footprint_mib_last": 42.454,
+            "footprint_mib_max": 42.454,
+            "footprint_mib_mean": 42.418,
+            "footprint_mib_min": 42.392,
+            "interrupt_wakeups_per_s": 1.1651,
+            "interrupt_wakeups_per_s_median": 1.1976,
+            "interrupt_wakeups_total": 35.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 100.875,
+            "resident_mib_mean": 100.825,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.592,
+            "busy_ms_total": 2.925,
+            "busy_turns_per_s": 0.5656,
+            "commit_passes_per_s": 0.5989,
+            "direct_display_links": 0.0,
+            "duration_s": 30.055,
+            "main_wakeups_per_s": 0.5989,
+            "source_batches_per_s": 0.7985,
+            "timer_batches_per_s": 0.7985,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-notes.csv",
+          "external": {
+            "billed_energy_delta": 22190029,
+            "cpu_percent_mean": 0.00161,
+            "cpu_percent_median": 0.00108,
+            "cpu_time_s": 0.00048,
+            "duration_s": 30.045,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.735,
+            "footprint_mib_last": 41.782,
+            "footprint_mib_max": 41.782,
+            "footprint_mib_mean": 41.72,
+            "footprint_mib_min": 41.673,
+            "interrupt_wakeups_per_s": 1.2315,
+            "interrupt_wakeups_per_s_median": 1.2975,
+            "interrupt_wakeups_total": 37.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 102.156,
+            "resident_mib_mean": 105.078,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.748,
+            "busy_ms_total": 7.297,
+            "busy_turns_per_s": 0.8316,
+            "commit_passes_per_s": 0.8649,
+            "direct_display_links": 0.0,
+            "duration_s": 30.062,
+            "main_wakeups_per_s": 0.8649,
+            "source_batches_per_s": 1.0977,
+            "timer_batches_per_s": 1.0977,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-notes.csv",
+          "external": {
+            "billed_energy_delta": 656590,
+            "cpu_percent_mean": 0.00227,
+            "cpu_percent_median": 0.00154,
+            "cpu_time_s": 0.00068,
+            "duration_s": 30.052,
+            "expected_samples": 6,
+            "footprint_mib_first": 41.86,
+            "footprint_mib_last": 41.938,
+            "footprint_mib_max": 41.938,
+            "footprint_mib_mean": 41.865,
+            "footprint_mib_min": 41.845,
+            "interrupt_wakeups_per_s": 1.1979,
+            "interrupt_wakeups_per_s_median": 1.1972,
+            "interrupt_wakeups_total": 36.001,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 105.75,
+            "resident_mib_mean": 105.646,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.784,
+            "busy_ms_total": 9.257,
+            "busy_turns_per_s": 2.3612,
+            "commit_passes_per_s": 2.3945,
+            "direct_display_links": 0.0,
+            "duration_s": 30.069,
+            "main_wakeups_per_s": 2.3945,
+            "source_batches_per_s": 2.6273,
+            "timer_batches_per_s": 2.6273,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-shelf": {
+      "median": {
+        "billed_energy_delta": 705661.0,
+        "billed_energy_delta_spread": [
+          274818.0,
+          1117626.0
+        ],
+        "busy_ms_max": 1.411,
+        "busy_ms_max_spread": [
+          1.301,
+          2.487
+        ],
+        "busy_ms_total": 9.33,
+        "busy_ms_total_spread": [
+          5.556,
+          9.781
+        ],
+        "busy_turns_per_s": 1.0639,
+        "busy_turns_per_s_spread": [
+          0.5326,
+          2.1296
+        ],
+        "commit_passes_per_s": 1.0972,
+        "commit_passes_per_s_spread": [
+          0.5658,
+          2.1628
+        ],
+        "cpu_percent_mean": 0.00174,
+        "cpu_percent_mean_spread": [
+          0.00138,
+          0.00219
+        ],
+        "cpu_percent_median": 0.00102,
+        "cpu_percent_median_spread": [
+          0.00089,
+          0.00135
+        ],
+        "cpu_time_s": 0.00052,
+        "cpu_time_s_spread": [
+          0.00041,
+          0.00066
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.053,
+        "duration_s_spread": [
+          30.044,
+          30.077
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 45.892,
+        "footprint_mib_first_spread": [
+          45.735,
+          46.298
+        ],
+        "footprint_mib_last": 45.923,
+        "footprint_mib_last_spread": [
+          45.766,
+          46.251
+        ],
+        "footprint_mib_max": 45.923,
+        "footprint_mib_max_spread": [
+          45.766,
+          46.345
+        ],
+        "footprint_mib_mean": 45.918,
+        "footprint_mib_mean_spread": [
+          45.75,
+          46.298
+        ],
+        "footprint_mib_min": 45.892,
+        "footprint_mib_min_spread": [
+          45.735,
+          46.251
+        ],
+        "interrupt_wakeups_per_s": 1.1319,
+        "interrupt_wakeups_per_s_median": 1.0988,
+        "interrupt_wakeups_per_s_median_spread": [
+          0.9993,
+          1.1977
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.0656,
+          1.1649
+        ],
+        "interrupt_wakeups_total": 34.0,
+        "interrupt_wakeups_total_spread": [
+          32.0,
+          35.0
+        ],
+        "main_wakeups_per_s": 1.0972,
+        "main_wakeups_per_s_spread": [
+          0.5658,
+          2.1628
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.0333
+        ],
+        "resident_mib_last": 109.969,
+        "resident_mib_last_spread": [
+          102.812,
+          112.578
+        ],
+        "resident_mib_mean": 109.982,
+        "resident_mib_mean_spread": [
+          102.773,
+          112.573
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 1.2967,
+        "source_batches_per_s_spread": [
+          0.7655,
+          2.3625
+        ],
+        "timer_batches_per_s": 1.2967,
+        "timer_batches_per_s_spread": [
+          0.7655,
+          2.3625
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-shelf.csv",
+          "external": {
+            "billed_energy_delta": 1117626,
+            "cpu_percent_mean": 0.00174,
+            "cpu_percent_median": 0.00135,
+            "cpu_time_s": 0.00052,
+            "duration_s": 30.046,
+            "expected_samples": 6,
+            "footprint_mib_first": 46.298,
+            "footprint_mib_last": 46.251,
+            "footprint_mib_max": 46.345,
+            "footprint_mib_mean": 46.298,
+            "footprint_mib_min": 46.251,
+            "interrupt_wakeups_per_s": 1.1649,
+            "interrupt_wakeups_per_s_median": 1.1977,
+            "interrupt_wakeups_total": 35.0,
+            "package_idle_wakeups_per_s": 0.0333,
+            "resident_mib_last": 102.812,
+            "resident_mib_mean": 102.773,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.301,
+            "busy_ms_total": 9.33,
+            "busy_turns_per_s": 2.1296,
+            "commit_passes_per_s": 2.1628,
+            "direct_display_links": 0.0,
+            "duration_s": 30.053,
+            "main_wakeups_per_s": 2.1628,
+            "source_batches_per_s": 2.3625,
+            "timer_batches_per_s": 2.3625,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-shelf.csv",
+          "external": {
+            "billed_energy_delta": 705661,
+            "cpu_percent_mean": 0.00138,
+            "cpu_percent_median": 0.00102,
+            "cpu_time_s": 0.00041,
+            "duration_s": 30.037,
+            "expected_samples": 6,
+            "footprint_mib_first": 45.735,
+            "footprint_mib_last": 45.766,
+            "footprint_mib_max": 45.766,
+            "footprint_mib_mean": 45.75,
+            "footprint_mib_min": 45.735,
+            "interrupt_wakeups_per_s": 1.1319,
+            "interrupt_wakeups_per_s_median": 1.0988,
+            "interrupt_wakeups_total": 34.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 109.969,
+            "resident_mib_mean": 109.982,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.487,
+            "busy_ms_total": 9.781,
+            "busy_turns_per_s": 1.0639,
+            "commit_passes_per_s": 1.0972,
+            "direct_display_links": 0.0,
+            "duration_s": 30.077,
+            "main_wakeups_per_s": 1.0972,
+            "source_batches_per_s": 1.2967,
+            "timer_batches_per_s": 1.2967,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-shelf.csv",
+          "external": {
+            "billed_energy_delta": 274818,
+            "cpu_percent_mean": 0.00219,
+            "cpu_percent_median": 0.00089,
+            "cpu_time_s": 0.00066,
+            "duration_s": 30.03,
+            "expected_samples": 6,
+            "footprint_mib_first": 45.892,
+            "footprint_mib_last": 45.923,
+            "footprint_mib_max": 45.923,
+            "footprint_mib_mean": 45.918,
+            "footprint_mib_min": 45.892,
+            "interrupt_wakeups_per_s": 1.0656,
+            "interrupt_wakeups_per_s_median": 0.9993,
+            "interrupt_wakeups_total": 32.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 112.578,
+            "resident_mib_mean": 112.573,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.411,
+            "busy_ms_total": 5.556,
+            "busy_turns_per_s": 0.5326,
+            "commit_passes_per_s": 0.5658,
+            "direct_display_links": 0.0,
+            "duration_s": 30.044,
+            "main_wakeups_per_s": 0.5658,
+            "source_batches_per_s": 0.7655,
+            "timer_batches_per_s": 0.7655,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-today": {
+      "median": {
+        "billed_energy_delta": 249055.0,
+        "billed_energy_delta_spread": [
+          66527.0,
+          2276990.0
+        ],
+        "busy_ms_max": 2.391,
+        "busy_ms_max_spread": [
+          2.208,
+          2.621
+        ],
+        "busy_ms_total": 12.389,
+        "busy_ms_total_spread": [
+          11.641,
+          20.561
+        ],
+        "busy_turns_per_s": 0.7307,
+        "busy_turns_per_s_spread": [
+          0.6649,
+          2.2934
+        ],
+        "commit_passes_per_s": 0.764,
+        "commit_passes_per_s_spread": [
+          0.6982,
+          2.3267
+        ],
+        "cpu_percent_mean": 0.00224,
+        "cpu_percent_mean_spread": [
+          0.00196,
+          0.00269
+        ],
+        "cpu_percent_median": 0.00114,
+        "cpu_percent_median_spread": [
+          0.00113,
+          0.00169
+        ],
+        "cpu_time_s": 0.00067,
+        "cpu_time_s_spread": [
+          0.00059,
+          0.00081
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.086,
+        "duration_s_spread": [
+          30.078,
+          30.106
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 40.61,
+        "footprint_mib_first_spread": [
+          40.282,
+          40.985
+        ],
+        "footprint_mib_last": 40.579,
+        "footprint_mib_last_spread": [
+          40.329,
+          41.063
+        ],
+        "footprint_mib_max": 40.626,
+        "footprint_mib_max_spread": [
+          40.329,
+          41.063
+        ],
+        "footprint_mib_mean": 40.597,
+        "footprint_mib_mean_spread": [
+          40.313,
+          41.003
+        ],
+        "footprint_mib_min": 40.579,
+        "footprint_mib_min_spread": [
+          40.282,
+          40.985
+        ],
+        "interrupt_wakeups_per_s": 1.1983,
+        "interrupt_wakeups_per_s_median": 1.1979,
+        "interrupt_wakeups_per_s_median_spread": [
+          1.1976,
+          1.1982
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          1.1643,
+          1.2318
+        ],
+        "interrupt_wakeups_total": 36.0,
+        "interrupt_wakeups_total_spread": [
+          34.999,
+          37.0
+        ],
+        "main_wakeups_per_s": 0.764,
+        "main_wakeups_per_s_spread": [
+          0.6982,
+          2.3267
+        ],
+        "package_idle_wakeups_per_s": 0.0666,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.1996
+        ],
+        "resident_mib_last": 101.016,
+        "resident_mib_last_spread": [
+          96.312,
+          108.453
+        ],
+        "resident_mib_mean": 104.284,
+        "resident_mib_mean_spread": [
+          101.034,
+          108.461
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 1.229,
+        "source_batches_per_s_spread": [
+          1.1636,
+          2.7588
+        ],
+        "timer_batches_per_s": 1.229,
+        "timer_batches_per_s_spread": [
+          1.1636,
+          2.7588
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-today.csv",
+          "external": {
+            "billed_energy_delta": 66527,
+            "cpu_percent_mean": 0.00196,
+            "cpu_percent_median": 0.00113,
+            "cpu_time_s": 0.00059,
+            "duration_s": 30.06,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.985,
+            "footprint_mib_last": 41.063,
+            "footprint_mib_max": 41.063,
+            "footprint_mib_mean": 41.003,
+            "footprint_mib_min": 40.985,
+            "interrupt_wakeups_per_s": 1.1643,
+            "interrupt_wakeups_per_s_median": 1.1976,
+            "interrupt_wakeups_total": 34.999,
+            "package_idle_wakeups_per_s": 0.1996,
+            "resident_mib_last": 96.312,
+            "resident_mib_mean": 104.284,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.621,
+            "busy_ms_total": 12.389,
+            "busy_turns_per_s": 0.7307,
+            "commit_passes_per_s": 0.764,
+            "direct_display_links": 0.0,
+            "duration_s": 30.106,
+            "main_wakeups_per_s": 0.764,
+            "source_batches_per_s": 1.229,
+            "timer_batches_per_s": 1.229,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-today.csv",
+          "external": {
+            "billed_energy_delta": 2276990,
+            "cpu_percent_mean": 0.00224,
+            "cpu_percent_median": 0.00169,
+            "cpu_time_s": 0.00067,
+            "duration_s": 30.042,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.282,
+            "footprint_mib_last": 40.329,
+            "footprint_mib_max": 40.329,
+            "footprint_mib_mean": 40.313,
+            "footprint_mib_min": 40.282,
+            "interrupt_wakeups_per_s": 1.1983,
+            "interrupt_wakeups_per_s_median": 1.1982,
+            "interrupt_wakeups_total": 36.0,
+            "package_idle_wakeups_per_s": 0.0666,
+            "resident_mib_last": 108.453,
+            "resident_mib_mean": 108.461,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.208,
+            "busy_ms_total": 20.561,
+            "busy_turns_per_s": 2.2934,
+            "commit_passes_per_s": 2.3267,
+            "direct_display_links": 0.0,
+            "duration_s": 30.086,
+            "main_wakeups_per_s": 2.3267,
+            "source_batches_per_s": 2.7588,
+            "timer_batches_per_s": 2.7588,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-today.csv",
+          "external": {
+            "billed_energy_delta": 249055,
+            "cpu_percent_mean": 0.00269,
+            "cpu_percent_median": 0.00114,
+            "cpu_time_s": 0.00081,
+            "duration_s": 30.036,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.61,
+            "footprint_mib_last": 40.579,
+            "footprint_mib_max": 40.626,
+            "footprint_mib_mean": 40.597,
+            "footprint_mib_min": 40.579,
+            "interrupt_wakeups_per_s": 1.2318,
+            "interrupt_wakeups_per_s_median": 1.1979,
+            "interrupt_wakeups_total": 37.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 101.016,
+            "resident_mib_mean": 101.034,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 2.391,
+            "busy_ms_total": 11.641,
+            "busy_turns_per_s": 0.6649,
+            "commit_passes_per_s": 0.6982,
+            "direct_display_links": 0.0,
+            "duration_s": 30.078,
+            "main_wakeups_per_s": 0.6982,
+            "source_batches_per_s": 1.1636,
+            "timer_batches_per_s": 1.1636,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    },
+    "page-usage": {
+      "median": {
+        "billed_energy_delta": 22032602.0,
+        "billed_energy_delta_spread": [
+          17260195.0,
+          24143033.0
+        ],
+        "busy_ms_max": 3.107,
+        "busy_ms_max_spread": [
+          3.005,
+          3.855
+        ],
+        "busy_ms_total": 1376.219,
+        "busy_ms_total_spread": [
+          1267.338,
+          2039.007
+        ],
+        "busy_turns_per_s": 60.9853,
+        "busy_turns_per_s_spread": [
+          60.653,
+          61.1354
+        ],
+        "commit_passes_per_s": 61.0185,
+        "commit_passes_per_s_spread": [
+          60.6863,
+          61.1686
+        ],
+        "cpu_percent_mean": 0.11613,
+        "cpu_percent_mean_spread": [
+          0.10686,
+          0.17248
+        ],
+        "cpu_percent_median": 0.11689,
+        "cpu_percent_median_spread": [
+          0.10629,
+          0.17637
+        ],
+        "cpu_time_s": 0.03489,
+        "cpu_time_s_spread": [
+          0.0321,
+          0.05182
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.081,
+        "duration_s_spread": [
+          30.056,
+          30.089
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 40.501,
+        "footprint_mib_first_spread": [
+          40.423,
+          40.891
+        ],
+        "footprint_mib_last": 40.47,
+        "footprint_mib_last_spread": [
+          40.423,
+          40.813
+        ],
+        "footprint_mib_max": 40.501,
+        "footprint_mib_max_spread": [
+          40.438,
+          40.891
+        ],
+        "footprint_mib_mean": 40.462,
+        "footprint_mib_mean_spread": [
+          40.428,
+          40.831
+        ],
+        "footprint_mib_min": 40.438,
+        "footprint_mib_min_spread": [
+          40.423,
+          40.813
+        ],
+        "interrupt_wakeups_per_s": 60.1777,
+        "interrupt_wakeups_per_s_median": 60.1202,
+        "interrupt_wakeups_per_s_median_spread": [
+          60.077,
+          60.3277
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          60.0421,
+          60.3312
+        ],
+        "interrupt_wakeups_total": 1807.977,
+        "interrupt_wakeups_total_spread": [
+          1804.025,
+          1811.986
+        ],
+        "main_wakeups_per_s": 61.0185,
+        "main_wakeups_per_s_spread": [
+          60.6863,
+          61.1686
+        ],
+        "package_idle_wakeups_per_s": 15.5097,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          18.4731
+        ],
+        "resident_mib_last": 107.734,
+        "resident_mib_last_spread": [
+          99.969,
+          108.203
+        ],
+        "resident_mib_mean": 107.935,
+        "resident_mib_mean_spread": [
+          99.987,
+          108.248
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 180.9949,
+        "source_batches_per_s_spread": [
+          180.6614,
+          181.1787
+        ],
+        "timer_batches_per_s": 180.9949,
+        "timer_batches_per_s_spread": [
+          180.6614,
+          181.1787
+        ],
+        "timers_registered": 2.0,
+        "timers_registered_spread": [
+          2.0,
+          2.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep1-page-usage.csv",
+          "external": {
+            "billed_energy_delta": 17260195,
+            "cpu_percent_mean": 0.17248,
+            "cpu_percent_median": 0.17637,
+            "cpu_time_s": 0.05182,
+            "duration_s": 30.044,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.423,
+            "footprint_mib_last": 40.423,
+            "footprint_mib_max": 40.438,
+            "footprint_mib_mean": 40.428,
+            "footprint_mib_min": 40.423,
+            "interrupt_wakeups_per_s": 60.1777,
+            "interrupt_wakeups_per_s_median": 60.1202,
+            "interrupt_wakeups_total": 1807.977,
+            "package_idle_wakeups_per_s": 18.4731,
+            "resident_mib_last": 108.203,
+            "resident_mib_mean": 108.248,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 3.005,
+            "busy_ms_total": 2039.007,
+            "busy_turns_per_s": 60.653,
+            "commit_passes_per_s": 60.6863,
+            "direct_display_links": 0.0,
+            "duration_s": 30.056,
+            "main_wakeups_per_s": 60.6863,
+            "source_batches_per_s": 180.6614,
+            "timer_batches_per_s": 180.6614,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep2-page-usage.csv",
+          "external": {
+            "billed_energy_delta": 22032602,
+            "cpu_percent_mean": 0.11613,
+            "cpu_percent_median": 0.11689,
+            "cpu_time_s": 0.03489,
+            "duration_s": 30.046,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.501,
+            "footprint_mib_last": 40.47,
+            "footprint_mib_max": 40.501,
+            "footprint_mib_mean": 40.462,
+            "footprint_mib_min": 40.438,
+            "interrupt_wakeups_per_s": 60.0421,
+            "interrupt_wakeups_per_s_median": 60.077,
+            "interrupt_wakeups_total": 1804.025,
+            "package_idle_wakeups_per_s": 15.5097,
+            "resident_mib_last": 107.734,
+            "resident_mib_mean": 107.935,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 3.855,
+            "busy_ms_total": 1376.219,
+            "busy_turns_per_s": 61.1354,
+            "commit_passes_per_s": 61.1686,
+            "direct_display_links": 0.0,
+            "duration_s": 30.081,
+            "main_wakeups_per_s": 61.1686,
+            "source_batches_per_s": 181.1787,
+            "timer_batches_per_s": 181.1787,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-r7h1v6ry/idle-rep3-page-usage.csv",
+          "external": {
+            "billed_energy_delta": 24143033,
+            "cpu_percent_mean": 0.10686,
+            "cpu_percent_median": 0.10629,
+            "cpu_time_s": 0.0321,
+            "duration_s": 30.034,
+            "expected_samples": 6,
+            "footprint_mib_first": 40.891,
+            "footprint_mib_last": 40.813,
+            "footprint_mib_max": 40.891,
+            "footprint_mib_mean": 40.831,
+            "footprint_mib_min": 40.813,
+            "interrupt_wakeups_per_s": 60.3312,
+            "interrupt_wakeups_per_s_median": 60.3277,
+            "interrupt_wakeups_total": 1811.986,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 99.969,
+            "resident_mib_mean": 99.987,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 3.107,
+            "busy_ms_total": 1267.338,
+            "busy_turns_per_s": 60.9853,
+            "commit_passes_per_s": 61.0185,
+            "direct_display_links": 0.0,
+            "duration_s": 30.089,
+            "main_wakeups_per_s": 61.0185,
+            "source_batches_per_s": 180.9949,
+            "timer_batches_per_s": 180.9949,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1
+            },
+            "timers_registered": 2.0
+          },
+          "repetition": 3
+        }
+      ]
+    }
+  },
+  "workdir": "/tmp/swarm-perf-energy-runtime-r7h1v6ry"
+}

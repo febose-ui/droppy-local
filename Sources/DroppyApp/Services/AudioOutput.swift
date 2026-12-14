@@ -12,10 +12,6 @@ enum AudioOutput {
         var symbol: String { AudioOutput.symbol(name: name, transport: transport) }
     }
 
-    static func currentDeviceName() -> String? {
-        currentDeviceID().flatMap(name(of:))
-    }
-
     static func currentDevice() -> Device? {
         currentDeviceID().flatMap(device)
     }
@@ -33,20 +29,51 @@ enum AudioOutput {
     /// Output devices and the current one, read on a utility task so a view's
     /// appearance never waits on Core Audio IPC.
     static func snapshotOffMain() async -> ([Device], Device?) {
-        await Task.detached(priority: .userInitiated) { (devices(), currentDevice()) }.value
+        await StructuredOffMain.immediate(priority: .userInitiated) { (devices(), currentDevice()) }
+    }
+
+    /// One scanner for the whole app. Because it is an actor, concurrent page
+    /// switches share a single in-flight enumeration instead of waking Core
+    /// Audio once each, and callers never hold a lock across an await.
+    private actor SnapshotCache {
+        static let shared = SnapshotCache()
+        private var cached: (at: Date, devices: [Device], current: Device?)?
+        private var inFlight: Task<([Device], Device?), Never>?
+
+        func snapshot(ttl: TimeInterval) async -> ([Device], Device?) {
+            if let cached, Date().timeIntervalSince(cached.at) < ttl {
+                return (cached.devices, cached.current)
+            }
+            if let inFlight { return await inFlight.value }
+            let task = Task { await AudioOutput.snapshotOffMain() }
+            inFlight = task
+            let value = await task.value
+            cached = (Date(), value.0, value.1)
+            inFlight = nil
+            return value
+        }
+    }
+
+    /// A short-lived snapshot for rapidly repeated appearances such as island
+    /// page switches. Hardware enumeration is asynchronous already, but doing
+    /// it on every transition still wakes Core Audio and then republishes the
+    /// same state into SwiftUI. Ten seconds is deliberately small: the picker
+    /// stays current without making page navigation pay for a hardware scan.
+    static func cachedSnapshotOffMain(ttl: TimeInterval = 10) async -> ([Device], Device?) {
+        await SnapshotCache.shared.snapshot(ttl: ttl)
     }
 
     /// The current output device, read on a utility task. Tooltips and view
     /// bodies must use this rather than `currentDevice()`: Core Audio property
     /// reads are synchronous IPC and can occasionally cost many frames.
     static func currentDeviceOffMain() async -> Device? {
-        await Task.detached(priority: .utility) { currentDevice() }.value
+        await StructuredOffMain.immediate(priority: .utility) { currentDevice() }
     }
 
     /// Switches the default output off the caller's actor for the same reason.
     @discardableResult
     static func setDefaultOffMain(_ id: AudioDeviceID) async -> Bool {
-        await Task.detached(priority: .userInitiated) { setDefault(id) }.value
+        await StructuredOffMain.immediate(priority: .userInitiated) { setDefault(id) }
     }
 
     static func devices() -> [Device] {

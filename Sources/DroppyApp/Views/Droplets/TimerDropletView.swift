@@ -85,7 +85,7 @@ struct TimerDropletContent: View {
         let selected = self.phase == phase
         return Button { actions.selectPhase(phase) } label: {
             Text(phase.label)
-                .font(DroppyUI.font(10, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.87)
@@ -128,16 +128,16 @@ struct TimerDropletContent: View {
             Button { actions.toggle() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: primaryAction.symbol)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                     Text(primaryAction.title)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.87)
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 34)
-                .background(DroppyUI.accent.opacity(0.9), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(DroppyUI.accent.opacity(0.9), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityElement(children: .ignore)
@@ -146,20 +146,20 @@ struct TimerDropletContent: View {
             Button { actions.reset() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                     Text(L10n.s("Reset"))
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(DroppyUI.text)
                 .padding(.horizontal, 11)
                 .frame(minWidth: 74, minHeight: 34)
-                .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.11), lineWidth: 1)
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityElement(children: .ignore)

@@ -156,6 +156,29 @@ final class ClipboardParityTests: XCTestCase {
         XCTAssertNil(defaults.data(forKey: "droppy.clipboard.v1.encrypted"))
     }
 
+
+    func testCorruptPlaintextHistoryIsKeptAsideInsteadOfOverwritten() throws {
+        let defaults = TestDefaults.make().defaults
+        let corrupt = Data("{not valid clipboard json".utf8)
+        defaults.set(corrupt, forKey: "droppy.clipboard.v1")
+
+        let first = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        XCTAssertTrue(first.historyUnavailable)
+        XCTAssertTrue(first.items.isEmpty)
+        XCTAssertEqual(defaults.data(forKey: ClipboardService.corruptedStorageKey), corrupt)
+        XCTAssertNil(defaults.data(forKey: "droppy.clipboard.v1"))
+
+        first.addItem(ClipboardItem(type: .all, text: "new copy"))
+        XCTAssertEqual(defaults.data(forKey: ClipboardService.corruptedStorageKey), corrupt)
+        let saved = try XCTUnwrap(defaults.data(forKey: "droppy.clipboard.v1"))
+        XCTAssertEqual(try JSONDecoder().decode([ClipboardItem].self, from: saved).map(\.text), ["new copy"])
+
+        let second = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        XCTAssertFalse(second.historyUnavailable)
+        XCTAssertEqual(second.items.map(\.text), ["new copy"])
+        XCTAssertEqual(defaults.data(forKey: ClipboardService.corruptedStorageKey), corrupt)
+    }
+
     func testLostKeyKeepsCiphertextAndShowsUnavailable() {
         let defaults = TestDefaults.make().defaults
         let key = SymmetricKey(size: .bits256)

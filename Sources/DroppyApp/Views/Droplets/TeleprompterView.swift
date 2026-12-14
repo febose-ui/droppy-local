@@ -64,7 +64,7 @@ struct TeleprompterView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(L10n.s("Speed"))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                     Spacer()
                     Text(L10n.f("%lld words/min", service.wordsPerMinute))
@@ -124,7 +124,7 @@ struct TeleprompterView: View {
                     axis: .vertical
                 )
                 .textFieldStyle(.plain)
-                .font(DroppyUI.font(11.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.text)
                 .lineLimit(2...4)
                 .accessibilityLabel(Text(L10n.s("Paste a script here")))

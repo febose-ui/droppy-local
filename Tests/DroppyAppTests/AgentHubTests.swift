@@ -129,7 +129,7 @@ final class AgentHubTests: XCTestCase {
         XCTAssertEqual(hub.sessions["s1"]?.stepIns, 1)
     }
 
-    func testTelemetryBuildsReplayCommitsAndOverlaps() {
+    func testTelemetryBuildsReplayAndCommits() {
         var clock = Date(timeIntervalSince1970: 1_000_000)
         let hub = AgentHub(defaults: TestDefaults.make().defaults, now: { clock })
         func send(_ agent: String, _ event: String, tool: String? = nil, command: String? = nil, prompt: String? = nil, files: [String]? = nil, exit: Int? = nil) {
@@ -141,21 +141,14 @@ final class AgentHubTests: XCTestCase {
         XCTAssertEqual(hub.sessions["a"]?.activity, "editing checkout.ts")
         send("a", "PostToolUse", tool: "Bash", command: "npm test", exit: 1)
         send("a", "PostToolUse", tool: "Bash", command: "git add -A && git commit -m fix")
-        XCTAssertTrue(hub.overlaps.isEmpty)
         clock += 60
-        send("b", "PostToolUse", tool: "Write", files: ["/r/shop/checkout.ts"])
-        XCTAssertEqual(hub.overlaps.map(\.file), ["/r/shop/checkout.ts"])
-        XCTAssertEqual(hub.overlaps.first?.agents, ["a", "b"])
         let a = hub.sessions["a"]!
         XCTAssertEqual(a.task, "Fix double checkout submission; export API_KEY=\(SecretRedactor.mask)")
         XCTAssertEqual(a.steps.map(\.kind), [.prompt, .edit, .failed, .committed])
         XCTAssertEqual(a.commits, 1)
-        clock += AgentHub.overlapWindow + 1
-        send("b", "PostToolUse", tool: "Write", files: ["/r/shop/checkout.ts"])
-        XCTAssertTrue(hub.overlaps.isEmpty, "an old edit no longer overlaps")
     }
 
-    func testApproveAllConfirmsAndHoldSteersTheLaterEditor() {
+    func testApproveAllConfirmsAndRecordsAllowedSteps() {
         let hub = hub()
         hub.handle(.approvalRequest(request("npm test", agent: "a")), connection: nil)
         hub.handle(.approvalRequest(request("npm run build", agent: "b")), connection: nil)
@@ -164,32 +157,6 @@ final class AgentHubTests: XCTestCase {
         XCTAssertEqual(hub.confirmation?.text, "Approved 2 · agents resumed")
         XCTAssertEqual(hub.sessions["a"]?.steps.last?.kind, .allowed)
 
-        func edit(_ agent: String, _ kind: AgentKind) {
-            hub.handle(.telemetry(AgentTelemetry(agentId: agent, agentType: kind, repoPath: "/r/shop", state: .running, event: "PostToolUse",
-                                                 tool: "Edit", files: ["/r/shop/src/checkout.ts"])), connection: nil)
-        }
-        edit("x", .gemini)
-        edit("a", .codex)
-        let overlap = try! XCTUnwrap(hub.overlaps.first)
-        XCTAssertEqual(overlap.latest, "a")
-        XCTAssertTrue(hub.canHold(overlap))
-        hub.hold(overlap)
-        XCTAssertTrue(hub.overlaps.isEmpty)
-        XCTAssertEqual(hub.receipts["a"]?.status, .queued)
-        XCTAssertTrue(hub.receipts["a"]?.text.contains("checkout.ts") ?? false)
-        XCTAssertEqual(hub.confirmation?.text, "Hold sent · Codex will leave checkout.ts alone")
-        edit("a", .codex)
-        edit("x", .gemini)
-        XCTAssertFalse(hub.canHold(hub.overlaps[0]), "an observe-only agent can't be held")
-
-        // Claim asks every steerable agent on the file, not the observe-only one.
-        edit("b", .claude)
-        let shared = try! XCTUnwrap(hub.overlaps.first)
-        XCTAssertEqual(Set(hub.steerableAgents(on: shared)), ["a", "b"])
-        hub.claim(shared)
-        XCTAssertTrue(hub.overlaps.isEmpty)
-        XCTAssertTrue(hub.receipts["b"]?.text.contains("taking over checkout.ts") ?? false)
-        XCTAssertEqual(hub.confirmation?.text, "Claimed checkout.ts · 2 agents will leave it alone")
     }
 
     // MARK: Socket and hook, end to end

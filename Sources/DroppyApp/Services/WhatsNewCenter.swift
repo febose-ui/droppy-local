@@ -19,7 +19,7 @@ enum WhatsNewCenter {
 }
 
 @MainActor
-final class WhatsNewWindowController {
+final class WhatsNewWindowController: NSObject, NSWindowDelegate {
     static let shared = WhatsNewWindowController()
     private var panel: NSPanel?
 
@@ -40,20 +40,47 @@ final class WhatsNewWindowController {
         )
     }
 
-    func show(version: String) {
-        if panel == nil {
-            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300),
-                                styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    /// Builds the panel without ordering it onscreen; the close path is then
+    /// testable as a real window-owner lifecycle rather than a visible flash.
+    @discardableResult
+    func prepare(version: String) -> NSPanel {
+        let panel: NSPanel
+        if let existing = self.panel {
+            panel = existing
+        } else {
+            panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300),
+                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = L10n.s("What’s New")
             panel.isFloatingPanel = true
-            panel.contentView = NSHostingView(rootView: WhatsNewView(version: version, close: { [weak self] in
-                WhatsNewCenter.markSeen(version)
-                self?.panel?.close()
-            }))
+            panel.delegate = self
             self.panel = panel
         }
-        panel?.center()
-        panel?.makeKeyAndOrderFront(nil)
+        let hosting = NSHostingView(rootView: WhatsNewView(version: version, close: { [weak self] in
+            WhatsNewCenter.markSeen(version)
+            self?.panel?.close()
+        }))
+        panel.contentView = hosting
+        // The view grows with Dynamic Type (fixed fonts used to make that
+        // impossible); a fixed 300pt window would clip scaled content, so
+        // the panel takes the size the content actually needs.
+        panel.setContentSize(hosting.fittingSize)
+        return panel
+    }
+
+    func show(version: String) {
+        let panel = prepare(version: version)
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    func close() {
+        panel?.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSPanel === panel else { return }
+        panel?.contentView = nil
+        panel = nil
     }
 }
 
@@ -61,35 +88,49 @@ struct WhatsNewView: View {
     let version: String
     let close: () -> Void
 
-    private let entries: [(String, String)] = [
-        ("sparkles", "Motion polish and two-sided Live Activities"),
-        ("tray.full", "Multi-select tray actions, Zip/Unzip/Pack and local share links"),
-        ("hand.draw", "Music → Files → Clipboard swipe navigation"),
-        ("lock.display", "Lock-style Now Playing with synced lyrics"),
-        ("arrow.uturn.backward", "Undo for clearing tray and clipboard"),
-    ]
+    private var entries: [(String, String)] {
+        [
+            ("sparkles", L10n.s("Motion polish and two-sided Live Activities")),
+            ("tray.full", L10n.s("Multi-select tray actions, Zip/Unzip/Pack and local share links")),
+            ("hand.draw", L10n.s("Music → Files → Clipboard swipe navigation")),
+            ("lock.display", L10n.s("Lock-style Now Playing with synced lyrics")),
+            ("arrow.uturn.backward", L10n.s("Undo for clearing tray and clipboard")),
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L10n.s("What’s new in Droppy Local"))
-                .font(.system(size: 20, weight: .bold))
+                .font(DroppyUI.font(20, .bold))
+                .fixedSize(horizontal: false, vertical: true)
             Text(version)
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .font(DroppyUI.font(10, .medium).monospacedDigit())
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(entries, id: \.1) { symbol, text in
                     Label(text, systemImage: symbol)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.font(11, .medium))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer()
             HStack {
                 Spacer()
-                Button(L10n.s("Continue"), action: close)
-                    .keyboardShortcut(.defaultAction)
+                Button(action: close) {
+                    Text(L10n.s("Continue"))
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
+                        .background(.white, in: Capsule())
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.s("Continue"))
             }
         }
         .padding(20)
-        .frame(width: 380, height: 300)
+        .frame(width: 380)
+        .frame(minHeight: 300)
     }
 }

@@ -54,7 +54,7 @@ public struct ScreenshotHUDView: View {
     private var preview: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(hex: 0x1E1E22))
+                .fill(DroppyUI.Palette.hudSurface)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
@@ -85,7 +85,7 @@ public struct ScreenshotHUDView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(L10n.s("Screenshot"))
-                    .font(DroppyUI.font(13, .bold))
+                    .font(DroppyUI.emphasisFont(.bold))
                     .foregroundStyle(.white)
                     .fixedSize()
                     .layoutPriority(2)
@@ -93,7 +93,7 @@ public struct ScreenshotHUDView: View {
                 // A long file name, or copied text, gives way to the title
                 // instead of pushing the actions or the close button aside.
                 Text(detail)
-                    .font(DroppyUI.font(9))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(detailTint)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -213,8 +213,8 @@ public struct ScreenshotHUDView: View {
             }
         } label: {
             Image(systemName: "camera.viewfinder")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(DroppyUI.bodyFont(.bold))
+                .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .frame(width: 28, height: 28)
                 .contentShape(Circle())
         }
@@ -234,7 +234,7 @@ public struct ScreenshotHUDView: View {
         } label: {
             if showsTitle {
                 Text(L10n.s("Copy"))
-                    .font(DroppyUI.font(10, .bold))
+                    .font(DroppyUI.bodyFont(.bold))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 14)
                     .frame(height: 28)
@@ -242,7 +242,7 @@ public struct ScreenshotHUDView: View {
                     .contentShape(Capsule())
             } else {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(DroppyUI.bodyFont(.bold))
                     .foregroundStyle(.black)
                     .frame(width: 28, height: 28)
                     .background(Color.white, in: Circle())
@@ -272,8 +272,8 @@ public struct ScreenshotHUDView: View {
     private func iconActionButton(_ systemName: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(DroppyUI.bodyFont(.bold))
+                .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .frame(width: 28, height: 28)
                 .background(Color.white.opacity(0.1), in: Circle())
                 .contentShape(Circle())
@@ -283,13 +283,16 @@ public struct ScreenshotHUDView: View {
     }
 
     private func annotate() {
-        guard let image = monitor.latestScreenshot?.image else { return }
-        MarkupEditorWindowController.shared.show(
-            image: image,
-            suggestedName: monitor.latestScreenshot?.filename ?? "Screenshot"
-        ) { annotated in
-            let url = monitor.saveAnnotatedCopy(annotated)
-            monitor.acceptAnnotation(annotated, url: url)
+        guard let item = monitor.latestScreenshot else { return }
+        Task { @MainActor in
+            guard let image = await monitor.fullResolutionImage(for: item) else { return }
+            MarkupEditorWindowController.shared.show(
+                image: image,
+                suggestedName: item.filename
+            ) { annotated in
+                let url = monitor.saveAnnotatedCopy(annotated)
+                monitor.acceptAnnotation(annotated, url: url)
+            }
         }
     }
 
@@ -301,8 +304,8 @@ public struct ScreenshotHUDView: View {
     private func pillButton(_ title: String, accessibilityLabel: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(DroppyUI.font(9.5, .medium))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(DroppyUI.captionFont(.medium))
+                .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(height: 28)

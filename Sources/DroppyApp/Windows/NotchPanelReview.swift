@@ -21,7 +21,7 @@ enum IslandReview {
         }
         func previewSize(_ value: String?) {
             var arguments = oldArguments
-            if let value { arguments["settings.shelf.size"] = value }
+            if let value { arguments[SettingsKey.shelfSize] = value }
             UserDefaults.droppy.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
             NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: UserDefaults.droppy)
         }
@@ -31,7 +31,10 @@ enum IslandReview {
         var last = ""
         let start = Date()
         let log = Timer(timeInterval: 0.02, repeats: true) { _ in
-            onMain {
+            // The timer is added to the main run loop below, so this is already
+            // the main actor; assuming it avoids an asynchronous hop that would
+            // capture the mutable line state across executor boundaries.
+            MainActor.assumeIsolated {
                 let line = "\(Int(panel.frame.width))x\(Int(panel.frame.height)) expanded=\(panel.island.isExpanded) mounted=\(panel.island.isPanelMounted)"
                 if line != last {
                     print(String(format: "%.2f ", Date().timeIntervalSince(start)) + line)
@@ -42,8 +45,8 @@ enum IslandReview {
         }
         RunLoop.main.add(log, forMode: .common)
 
-        func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }
+        func after(_ delay: TimeInterval, _ work: @escaping @MainActor @Sendable () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated { work() } }
         }
         after(1.0) {
             panel.setExpanded(true)

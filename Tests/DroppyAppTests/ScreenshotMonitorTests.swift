@@ -171,6 +171,57 @@ final class ScreenshotMonitorTests: XCTestCase {
         XCTAssertNil(ScreenshotMonitorService.decodePreviewImage(truncated))
     }
 
+    /// The HUD preview is 96 px wide. Retaining the original screenshot in
+    /// `latestScreenshot` costs millions of pixels for days until another
+    /// screenshot arrives; the folder decoder must therefore hand the card a
+    /// bounded thumbnail and leave full-resolution reads to explicit actions.
+    func testPreviewDecoderReturnsABoundedThumbnailNotTheOriginalBitmap() throws {
+        let folder = try makeFixtureFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2400, pixelsHigh: 1600,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        memset(bitmap.bitmapData!, 180, bitmap.bytesPerRow * bitmap.pixelsHigh)
+        let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        let url = folder.appendingPathComponent("large.png")
+        try data.write(to: url)
+
+        let image = try XCTUnwrap(ScreenshotMonitorService.decodePreviewImage(url))
+        let originalBytes = 2400 * 1600 * 4
+        let thumbnailBytes = Int(image.size.width * image.size.height * 4)
+        print("SCREENSHOT_PREVIEW_PIXELS original_bytes=\(originalBytes) preview=\(image.size.width)x\(image.size.height) preview_bytes=\(thumbnailBytes)")
+        XCTAssertLessThanOrEqual(image.size.width, 96)
+        XCTAssertLessThanOrEqual(image.size.height, 96)
+        XCTAssertLessThan(thumbnailBytes, originalBytes / 100)
+    }
+
+    /// Copy and Annotate must still operate on the original capture even
+    /// though the visible card now keeps only its thumbnail.
+    @MainActor
+    func testExplicitActionsResolveTheOriginalFromAPreviewBackedItem() async throws {
+        let folder = try makeFixtureFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1200, pixelsHigh: 800,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        memset(bitmap.bitmapData!, 90, bitmap.bytesPerRow * bitmap.pixelsHigh)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            .write(to: folder.appendingPathComponent("large.png"))
+        let url = folder.appendingPathComponent("large.png")
+        let preview = try XCTUnwrap(ScreenshotMonitorService.decodePreviewImage(url))
+        let item = ScreenshotItem(filename: url.lastPathComponent, url: url, image: preview, imageIsPreview: true)
+
+        let monitor = ScreenshotMonitorService(startMonitoring: false, defaults: TestDefaults.make("Screenshot.fullResolution").defaults)
+        guard let full = await monitor.fullResolutionImage(for: item) else {
+            return XCTFail("explicit action must resolve the original screenshot")
+        }
+        print("SCREENSHOT_ACTION_PIXELS preview=\(preview.size.width)x\(preview.size.height) action=\(full.size.width)x\(full.size.height)")
+        XCTAssertEqual(full.size.width, 1200)
+        XCTAssertEqual(full.size.height, 800)
+        XCTAssertEqual(ScreenshotMonitorService.fullCGImageForOCR(url)?.width, 1200)
+        XCTAssertEqual(ScreenshotMonitorService.fullCGImageForOCR(url)?.height, 800)
+    }
+
     func testPreviewDecoderAcceptsCompleteSyntheticScreenshotFormats() throws {
         let folder = try makeFixtureFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -384,7 +435,7 @@ final class ScreenshotMonitorTests: XCTestCase {
     /// first open happens only after the same explicit opt-in the tile and the
     /// Settings row use.
     @MainActor
-    func testFolderIsNotOpenedUntilWatchingIsExplicitlyEnabled() {
+    func testFolderIsNotOpenedUntilWatchingIsExplicitlyEnabled() async {
         let (_, defaults) = TestDefaults.make("ScreenshotMonitorTests.optIn")
         let folder = URL(fileURLWithPath: "/tmp/DroppyScreenshotMonitorOptIn", isDirectory: true)
         let recorder = OpenRecorder()
@@ -407,7 +458,7 @@ final class ScreenshotMonitorTests: XCTestCase {
         monitor.setFolderWatching(true)
         let deadline = Date().addingTimeInterval(1)
         while recorder.paths.isEmpty, Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.01)
+            try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(recorder.paths, [folder.path])
         XCTAssertTrue(ScreenshotMonitorService.shouldWatchFolder(defaults: defaults))

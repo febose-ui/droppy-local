@@ -64,7 +64,7 @@ private struct BatteryRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(device.name)
-                            .font(DroppyUI.font(12, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
                         Spacer(minLength: 6)

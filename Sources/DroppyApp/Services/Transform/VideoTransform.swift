@@ -39,7 +39,7 @@ enum VideoTransform {
             start: CMTime(seconds: range.start, preferredTimescale: 600),
             duration: CMTime(seconds: range.end - range.start, preferredTimescale: 600)
         )
-        let output = FileConverter.uniqueDestination(for: url, extension: "mp4", in: folder)
+        let output = TransformOutputNaming.uniqueFile(stem: url.deletingPathExtension().lastPathComponent, extension: "mp4", in: folder ?? url.deletingLastPathComponent())
         guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
             throw TransformError.exportFailed
         }
@@ -47,7 +47,10 @@ enum VideoTransform {
         session.outputFileType = .mp4
         session.timeRange = timeRange
         await session.exportReportingProgress(progress)
-        guard session.status == .completed else { throw TransformError.exportFailed }
+        guard session.status == .completed else {
+            try? FileManager.default.removeItem(at: output)
+            throw TransformError.exportFailed
+        }
         return TransformResult.single(
             output,
             note: L10n.f("%.1f s–%.1f s", range.start, range.end)

@@ -31,6 +31,10 @@ final class LauncherCenter: ObservableObject {
     /// A plain-English reason when the chosen shortcut is refused or known
     /// to collide. Nil while the key is cleanly ours.
     @Published private(set) var registrationFailure: String?
+    /// Why the last activation failed, in user language. Stays set until the
+    /// next successful action or keystroke — the panel does not close on
+    /// failure, because a failure the user cannot see never happened.
+    @Published private(set) var actionFailure: String?
     /// Carbon's latest answer to our registration attempt; `.inactive`
     /// while Pulse is off, the recorder is open, or an isolated review runs.
     @Published private(set) var hotkeyRegistration: HotKeyRegistration = .inactive
@@ -59,9 +63,10 @@ final class LauncherCenter: ObservableObject {
     private let appRecordsLoader: @Sendable () -> [LauncherAppRecord]
     private var searchTask: Task<Void, Never>?
     private var searchGeneration = 0
-    private var appCache: [LauncherAppRecord] = []
+    private var indexedAppCandidates: [LauncherCandidate] = []
     private var appRefreshGeneration = 0
     private var isRecordingHotkey = false
+    private var previewSearchDisabled = false
     private lazy var panel = LauncherPanel(center: self)
 
     init(defaults: UserDefaults = .droppy,
@@ -186,6 +191,16 @@ final class LauncherCenter: ObservableObject {
         refreshApps()
     }
 
+    /// Runtime-memory probes need the real panel and content lifecycle but
+    /// must never put a keyboard launcher on the owner's desktop. This path is
+    /// compiled inert unless the isolated runtime probe is active.
+    func presentOffscreenForRuntimeProbe() {
+        guard RuntimeEnergyProbe.isActive else { return }
+        panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        panel.orderFrontRegardless()
+        isOpen = true
+    }
+
     func close() {
         guard isOpen else { return }
         panel.orderOut(nil)
@@ -200,6 +215,7 @@ final class LauncherCenter: ObservableObject {
 
     func setQuery(_ text: String) {
         query = text
+        guard !previewSearchDisabled else { return }
         searchGeneration += 1
         let generation = searchGeneration
         searchTask?.cancel()
@@ -211,6 +227,7 @@ final class LauncherCenter: ObservableObject {
             selectedID = nil
             return
         }
+        actionFailure = nil
         searchTask = Task { @MainActor in
             // A short dwell keeps a fast typist from launching a query per key.
             try? await Task.sleep(nanoseconds: searchDwell)
@@ -252,7 +269,7 @@ final class LauncherCenter: ObservableObject {
 
     private func localCandidates(for text: String) -> [LauncherCandidate] {
         var candidates: [LauncherCandidate] = []
-        candidates += LauncherSources.appCandidates(appCache)
+        candidates += indexedAppCandidates
         candidates += LauncherSources.settingsCandidates(routes: SettingsRoute.allCases)
         candidates += LauncherSources.snippetCandidates(LauncherSnippets.load(from: defaults))
         candidates += LauncherSources.clipCandidates(LauncherSources.clipRecords(clipItems()))
@@ -264,17 +281,31 @@ final class LauncherCenter: ObservableObject {
         appRefreshGeneration += 1
         let generation = appRefreshGeneration
         let loader = appRecordsLoader
-        let discovery = Task.detached(priority: .utility) { loader() }
         Task { [weak self] in
-            let records = await discovery.value
+            let candidates = await StructuredOffMain.immediate(priority: .utility) {
+                let records = loader()
+                return LauncherSources.appCandidates(records)
+            }
             guard let self, self.appRefreshGeneration == generation else { return }
-            self.appCache = records
+            self.indexedAppCandidates = candidates
             let activeQuery = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
             if self.isOpen, !activeQuery.isEmpty { self.setQuery(self.query) }
         }
     }
 
     var flatItems: [LauncherItem] { sections.flatMap(\.items) }
+
+    /// Snapshot fixtures: publish a fixed result set without a search, so the
+    /// render never asks Spotlight or the real clipboard for anything. A
+    /// `TextField` can write its binding back on focus, which would otherwise
+    /// start a real search and replace these rows.
+    func seedForPreview(sections: [LauncherSection], query: String = "dro") {
+        self.query = query
+        self.sections = sections
+        self.selectedID = sections.first?.items.first?.id
+        previewSearchDisabled = true
+        resultsVersion += 1
+    }
 
     // MARK: Keyboard navigation and activation
 
@@ -296,22 +327,38 @@ final class LauncherCenter: ObservableObject {
     func activate(_ item: LauncherItem) {
         switch item.payload {
         case .app(let path), .file(let path):
-            NSWorkspace.shared.open(URL(fileURLWithPath: path))
+            let url = URL(fileURLWithPath: path)
+            guard FileManager.default.fileExists(atPath: path) else {
+                return fail(L10n.f("%@ isn't there any more — it may have been moved or deleted. Search again to refresh the results.", item.title))
+            }
+            if !NSWorkspace.shared.open(url) {
+                return fail(L10n.f("macOS couldn't open %@. Try opening it from Finder instead.", item.title))
+            }
         case .settingsPane(let raw):
             guard let route = SettingsRoute(rawValue: raw) else { return }
             NotificationCenter.default.post(name: .droppyOpenSettings, object: route)
         case .clip(let id):
-            guard let clip = ClipboardService.shared.items.first(where: { $0.id.uuidString == id }) else { return }
+            guard let clip = ClipboardService.shared.items.first(where: { $0.id.uuidString == id }) else {
+                return fail(L10n.s("That clip isn't in your history any more — it may have expired. Search again to refresh the results."))
+            }
             copy(clip.text)
         case .snippet(let id):
-            guard let snippet = LauncherSnippets.load(from: defaults).first(where: { $0.id == id }) else { return }
+            guard let snippet = LauncherSnippets.load(from: defaults).first(where: { $0.id == id }) else {
+                return fail(L10n.s("That snippet was deleted. Search again to refresh the results."))
+            }
             copy(snippet.text)
         case .window(let owner):
-            NSWorkspace.shared.runningApplications
-                .first { $0.localizedName == owner }?
-                .activate(options: [.activateAllWindows])
+            guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == owner }) else {
+                return fail(L10n.f("%@ isn't running any more. Search again to refresh the results.", owner))
+            }
+            app.activate(options: [.activateAllWindows])
         }
+        actionFailure = nil
         close()
+    }
+
+    private func fail(_ message: String) {
+        actionFailure = message
     }
 
     func copyEvaluation() {

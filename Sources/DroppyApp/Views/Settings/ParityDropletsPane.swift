@@ -43,7 +43,7 @@ struct ParityDropletsPane: View {
             }
             if let notice {
                 Text(notice)
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .padding(.horizontal, 29)
             }
@@ -70,19 +70,19 @@ struct ParityDropletsPane: View {
         SCard {
             HStack(spacing: DroppyUI.Space.m) {
                 Image(systemName: row.symbol)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(row.available ? DroppyUI.accent : DroppyUI.textTertiary)
                     .frame(width: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(row.title).font(DroppyUI.font(12, .semibold)).foregroundStyle(DroppyUI.text)
+                    Text(row.title).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(DroppyUI.text)
                     Text(row.summary)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !row.available {
                         Text(L10n.s("Coming later — not available on this Mac"))
-                            .font(DroppyUI.font(9)).foregroundStyle(DroppyUI.amber)
+                            .font(DroppyUI.captionFont()).foregroundStyle(DroppyUI.amber)
                     }
                 }
                 Spacer(minLength: 4)

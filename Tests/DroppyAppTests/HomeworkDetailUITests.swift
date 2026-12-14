@@ -109,7 +109,7 @@ final class HomeworkDetailUITests: XCTestCase {
     }
 
     func testWrappedRowsKeepMetadataAndCompletionWithTheirOwnRow() throws {
-        let view = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
+        let view = try homeworkViewSource()
         guard let titleStart = view.range(of: "Text(item.homeworkDisplayTitle)") else {
             return XCTFail("homework title missing")
         }
@@ -121,12 +121,48 @@ final class HomeworkDetailUITests: XCTestCase {
         XCTAssertTrue(view.contains("HomeworkBoard.rowUrgency(isDone: isDone, due: item.start, now: now)"))
     }
 
+    func testComposerStacksOnlyAtAccessibilityTypeSizes() throws {
+        XCTAssertFalse(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .large)))
+        XCTAssertFalse(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .xxLarge)))
+        XCTAssertTrue(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .accessibility1)))
+        XCTAssertTrue(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .accessibility3)))
+
+        let view = try homeworkViewSource()
+        XCTAssertTrue(view.contains("if Self.composerStacks()"), "the accessibility-size branch must be wired into the composer")
+        XCTAssertTrue(view.contains(".frame(minHeight: 30)"), "the composer may grow with scaled type instead of clipping at 30 pt")
+    }
+
+    func testAssignmentBriefIsANativeKeyboardButtonRatherThanATapOnlyTextArea() throws {
+        let view = try homeworkViewSource()
+        XCTAssertTrue(view.contains("Button { toggleBrief(item) } label: {"),
+                      "a row with a Canvas brief must be reachable and activated by keyboard focus")
+        XCTAssertTrue(view.contains("titleAndDetail(item: item, subject: subject, isDone: isDone, showsBrief: showsBrief)"),
+                      "the enabled and plain text states must share one identical title/metadata layout")
+        XCTAssertFalse(view.contains(".onTapGesture { if hasBrief { toggleBrief(item) } }"),
+                       "a tap-only text area is invisible to keyboard focus even when VoiceOver is offered a custom action")
+    }
+
     func testCompactHomeworkActionsKeepRealHitTargetsAndReuseExistingActions() throws {
-        let view = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
+        let view = try homeworkViewSource()
         XCTAssertTrue(view.contains("L10n.s(\"Show all homework\")"), "the filter-empty exit should be visible")
         XCTAssertTrue(view.contains("setTonightFilter(false)"), "the exit reuses the existing filter semantics")
         XCTAssertTrue(view.contains(".frame(minHeight: 28)"), "compact controls need a real hit height")
         XCTAssertTrue(view.contains(".frame(width: 28, height: 28)"), "row completion/delete controls keep 28 pt hit frames")
+    }
+
+    /// Wiring invariants scan the whole split family rather than rewarding a
+    /// single consolidated file.
+    private func homeworkViewSource() throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let views = root.appendingPathComponent("Sources/DroppyApp/Views")
+        let base = views.appendingPathComponent("IslandHomeworkView.swift")
+        let siblings = ((try? FileManager.default.contentsOfDirectory(at: views, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("IslandHomeworkView+") && $0.pathExtension == "swift" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return try ([base] + siblings).map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
     }
 
     private func source(_ relative: String) throws -> String {
@@ -283,5 +319,67 @@ final class HomeworkDetailUITests: XCTestCase {
             }
         }
         return litSamples > 100
+    }
+}
+
+extension HomeworkDetailUITests {
+    /// A term's worth of assignments must not make the Homework page's first
+    /// layout expensive; the list is the one island list built from a plain
+    /// VStack inside its ScrollView.
+    func testHomeworkPageBuildsThreeHundredAssignmentsInsideAFrameBudget() async throws {
+        let now = evidenceNow
+        var items: [CalendarEntry] = []
+        for index in 0..<300 {
+            items.append(homework("bulk-\(index)", title: "Assignment \(index) for the geography fieldwork",
+                                  due: due(now, days: index % 9 + 1, hour: 17), subject: "Geography"))
+        }
+        let (_, defaults) = TestDefaults.make("HomeworkBulk-\(UUID().uuidString)")
+        let store = DroppyStore(defaults: defaults)
+        let calendar = CalendarService()
+        calendar.seedForPreview(items)
+        let revision = RevisionService(source: RevisionSource(storagePaths: []))
+        revision.seedForPreview([])
+        let view = IslandHomeworkView(store: store, calendar: calendar, island: IslandState(),
+                                      revision: revision, fixedNow: now)
+            .padding(14)
+        let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28)
+
+        // Warm the one-time SwiftUI/font/hosting machinery with an empty page
+        // before timing the 300-row content. The regression this guards is
+        // per-row layout cost, not whichever test happens to pay process-wide
+        // first-render initialization while the host is busy.
+        calendar.seedForPreview([])
+        let (warmupWindow, warmupHosting) = hostOffscreen(view, size: size)
+        warmupHosting.layoutSubtreeIfNeeded()
+        warmupWindow.displayIfNeeded()
+        warmupWindow.close()
+
+        calendar.seedForPreview(items)
+        let startCPU = PerfBudget.threadCPUMilliseconds()
+        let (window, hosting) = hostOffscreen(view, size: size)
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let elapsed = PerfBudget.threadCPUMilliseconds() - startCPU
+        print(String(format: "HOMEWORK_BULK_LAYOUT_MS count=%d elapsed_cpu_ms=%.2f", items.count, elapsed))
+        XCTAssertLessThan(elapsed, PerfBudget.loadScaledMilliseconds(50), "300 assignments must lay out inside a few frames")
+
+        // The same page with no assignments isolates the page's own cost from
+        // the per-row cost.
+        calendar.seedForPreview([])
+        let emptyStart = Date()
+        let (emptyWindow, emptyHosting) = hostOffscreen(view, size: size)
+        emptyHosting.layoutSubtreeIfNeeded()
+        emptyWindow.displayIfNeeded()
+        let emptyElapsed = Date().timeIntervalSince(emptyStart) * 1000
+        print(String(format: "HOMEWORK_EMPTY_LAYOUT_MS elapsed_ms=%.2f", emptyElapsed))
+
+        // A realistic term's worth, for the per-row marginal cost.
+        calendar.seedForPreview(Array(items.prefix(50)))
+        let fiftyStart = Date()
+        let (fiftyWindow, fiftyHosting) = hostOffscreen(view, size: size)
+        fiftyHosting.layoutSubtreeIfNeeded()
+        fiftyWindow.displayIfNeeded()
+        let fiftyElapsed = Date().timeIntervalSince(fiftyStart) * 1000
+        print(String(format: "HOMEWORK_FIFTY_LAYOUT_MS elapsed_ms=%.2f", fiftyElapsed))
     }
 }

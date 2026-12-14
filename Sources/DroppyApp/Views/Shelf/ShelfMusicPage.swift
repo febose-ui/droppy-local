@@ -31,8 +31,9 @@ struct ShelfMusicPage: View {
     @State private var output: AudioOutput.Device?
     @State private var outputs: [AudioOutput.Device] = []
     /// The system output picker is an overlay inside the island, not a sheet
-    /// that would cover the menu bar.
-    @State private var showsOutputPicker = false
+    /// that would cover the menu bar. Its visibility is shared with the island
+    /// so Escape closes the picker before the island itself.
+    @ObservedObject var outputPicker = MusicOutputPickerState.shared
     /// Where the scrubber is being dragged to, so the bar and the times follow
     /// the pointer live; the seek itself happens on release.
     @State private var scrub: Double?
@@ -93,14 +94,15 @@ struct ShelfMusicPage: View {
             .padding(.horizontal, ShelfMetrics.schoolInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            if showsOutputPicker {
+            if outputPicker.isOpen {
                 OutputPickerSheet(onClose: {
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsOutputPicker = false }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { outputPicker.isOpen = false }
                 })
                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: queue.isOpen)
+        .onDisappear { outputPicker.isOpen = false }
         .onChange(of: player.trackName) { _, _ in
             if queue.isOpen { player.refreshQueue() }
         }
@@ -135,20 +137,20 @@ struct ShelfMusicPage: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.trackName)
-                    .font(.system(size: queue.isOpen ? 15 : 19, weight: .semibold))
+                    .font(DroppyUI.font(queue.isOpen ? 15 : 19, .semibold))
                     .foregroundStyle(.white)
                     // With the queue open the artwork is 64 pt tall; a second
                     // title line would push the artist into the scrubber.
                     .lineLimit(queue.isOpen ? 1 : 2)
                 Text(player.artistName)
-                    .font(.system(size: 13))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
                 // With no source, the artist line already says "Open Music or
                 // Spotify"; a second line naming both apps would only repeat it.
                 if player.source != nil {
                     Text(sourceLine)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(.white.opacity(0.5))
                         .lineLimit(1)
                         .padding(.top, 3)
@@ -188,8 +190,8 @@ struct ShelfMusicPage: View {
             if let line = lyrics.line(at: player.elapsed) {
                 VStack(spacing: 3) {
                     Text(line)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
+                        .font(DroppyUI.titleFont(.medium))
+                        .foregroundStyle(DroppyUI.Palette.musicPink.opacity(0.9))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .id(line)
@@ -198,7 +200,7 @@ struct ShelfMusicPage: View {
                         // Plain lyrics have no timestamps; say so rather than
                         // passing an estimate off as synced.
                         Text(LyricsService.unsyncedLabel)
-                            .font(.system(size: 9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(.white.opacity(0.4))
                     }
                 }
@@ -214,7 +216,7 @@ struct ShelfMusicPage: View {
 
     private func caption(_ text: String) -> some View {
         Text(text)
-            .font(DroppyUI.font(9))
+            .font(DroppyUI.captionFont())
             .foregroundStyle(DroppyUI.textTertiary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -283,7 +285,7 @@ struct ShelfMusicPage: View {
             Text(hasTiming ? "-" + islandClock(max(0, player.duration - elapsed)) : "--:--")
                 .frame(minWidth: 38, alignment: .trailing)
         }
-        .font(.system(size: 11))
+        .font(DroppyUI.bodyFont())
         .monospacedDigit()
         .foregroundStyle(.white.opacity(canSeek ? 0.55 : 0.3))
         .allowsHitTesting(canSeek)
@@ -344,7 +346,7 @@ struct ShelfMusicPage: View {
             }
             Divider()
             Button(L10n.s("Choose audio output")) {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsOutputPicker = true }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { outputPicker.isOpen = true }
             }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
@@ -359,7 +361,7 @@ struct ShelfMusicPage: View {
         .accessibilityLabel(output.map { L10n.f("Sound output: %@", $0.name) } ?? L10n.s("Sound output"))
         .help(output.map { L10n.f("Playing on %@", $0.name) } ?? L10n.s("Sound output"))
         .task {
-            let (list, current) = await AudioOutput.snapshotOffMain()
+            let (list, current) = await AudioOutput.cachedSnapshotOffMain()
             outputs = list
             output = current
         }
@@ -415,12 +417,12 @@ struct PlayingNextList: View {
         VStack(alignment: .leading, spacing: 0) {
             if player.upNext.isEmpty {
                 Text(player.upNextNote ?? L10n.s("Looking for what's next…"))
-                    .font(.system(size: 12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
             } else {
                 Text(L10n.s("Playing Next"))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(.white.opacity(0.55))
                     .frame(height: 16)
                     .padding(.bottom, 6)
@@ -461,11 +463,11 @@ struct PlayingNextList: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text(track.name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(track.artist)
-                        .font(.system(size: 12))
+                        .font(DroppyUI.emphasisFont())
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }

@@ -2,11 +2,11 @@ import XCTest
 @testable import DroppyApp
 
 final class OptimiseResourceTests: XCTestCase {
-    func testDisplaySyncBacksOffAfterAStableMinute() {
+    func testDisplaySyncStopsAfterAStableMinute() {
         XCTAssertEqual(DisplaySyncSchedule.interval(stableChecks: 0), 5)
         XCTAssertEqual(DisplaySyncSchedule.interval(stableChecks: 11), 5)
-        XCTAssertEqual(DisplaySyncSchedule.interval(stableChecks: 12), 30)
-        XCTAssertEqual(DisplaySyncSchedule.interval(stableChecks: 120), 30)
+        XCTAssertNil(DisplaySyncSchedule.interval(stableChecks: 12))
+        XCTAssertNil(DisplaySyncSchedule.interval(stableChecks: 120))
     }
 
     func testDisplaySyncToleranceScalesWithCadence() {

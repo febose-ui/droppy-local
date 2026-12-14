@@ -1,0 +1,2783 @@
+{
+  "root": "Sources/DroppyApp",
+  "counts": {
+    "task_detached": 80,
+    "task_brace": 177,
+    "main_asyncAfter": 26,
+    "notification_addObserver": 22,
+    "unchecked_sendable": 35,
+    "try_bang": 30,
+    "timer_type": 45,
+    "dispatch_source": 9
+  },
+  "files450Plus": [
+    {
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "lines": 574
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Basket/QuickActionsBar.swift",
+      "lines": 456
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandClipboardView.swift",
+      "lines": 492
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandCompactPill.swift",
+      "lines": 547
+    },
+    {
+      "file": "Sources/DroppyApp/Views/NotchHUDView.swift",
+      "lines": 465
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift",
+      "lines": 495
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfPanel.swift",
+      "lines": 515
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipePreviewCard.swift",
+      "lines": 600
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeReceiptView.swift",
+      "lines": 493
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesSection.swift",
+      "lines": 471
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/TransformSheet.swift",
+      "lines": 514
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/FloatingPlayerPanel.swift",
+      "lines": 516
+    }
+  ],
+  "files350To449": [
+    {
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "lines": 382
+    },
+    {
+      "file": "Sources/DroppyApp/Design/DroppyDesign.swift",
+      "lines": 404
+    },
+    {
+      "file": "Sources/DroppyApp/Models/DroppyStore.swift",
+      "lines": 386
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Agents/AgentStoreReaders.swift",
+      "lines": 389
+    },
+    {
+      "file": "Sources/DroppyApp/Services/CLIProxyStore.swift",
+      "lines": 360
+    },
+    {
+      "file": "Sources/DroppyApp/Services/CalendarService.swift",
+      "lines": 391
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Capture/CaptureOverlayController.swift",
+      "lines": 447
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Capture/CaptureService.swift",
+      "lines": 423
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Capture/MarkupCanvas.swift",
+      "lines": 360
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Capture/ScreenRecorder.swift",
+      "lines": 389
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Droplets/BatteriesDroplet.swift",
+      "lines": 365
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherCenter.swift",
+      "lines": 366
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherEvaluator.swift",
+      "lines": 420
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "lines": 359
+    },
+    {
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "lines": 448
+    },
+    {
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService.swift",
+      "lines": 385
+    },
+    {
+      "file": "Sources/DroppyApp/Services/SystemStatsService.swift",
+      "lines": 384
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Transform/DropRecipe.swift",
+      "lines": 352
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Transform/DropRecipeHistory+Verification.swift",
+      "lines": 375
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Transform/DropRecipeReceipt+Batch.swift",
+      "lines": 410
+    },
+    {
+      "file": "Sources/DroppyApp/Views/AgentSessionSheet.swift",
+      "lines": 394
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Basket/BasketView.swift",
+      "lines": 384
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Capture/CaptureStudioView.swift",
+      "lines": 351
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Capture/MarkupEditorView.swift",
+      "lines": 376
+    },
+    {
+      "file": "Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift",
+      "lines": 373
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandAgentsView.swift",
+      "lines": 397
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandClipboardView+Cards.swift",
+      "lines": 356
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandTodayView.swift",
+      "lines": 366
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandUsageView.swift",
+      "lines": 360
+    },
+    {
+      "file": "Sources/DroppyApp/Views/MenuBarPopupView.swift",
+      "lines": 352
+    },
+    {
+      "file": "Sources/DroppyApp/Views/NotchKit.swift",
+      "lines": 382
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/DropletDetailSheet.swift",
+      "lines": 428
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/DropletStorePane.swift",
+      "lines": 379
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/SettingsClipboardPane.swift",
+      "lines": 360
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/SettingsLiveActivitiesPane.swift",
+      "lines": 433
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/SettingsSelectionRows.swift",
+      "lines": 410
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/SettingsUsagePane+Accounts.swift",
+      "lines": 377
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe+BasketRoundtripJobEvidence.swift",
+      "lines": 399
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe+SearchAndReceipt.swift",
+      "lines": 445
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession.swift",
+      "lines": 429
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSummaryCard.swift",
+      "lines": 402
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView+Recent.swift",
+      "lines": 434
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/FilePreviewWindow.swift",
+      "lines": 402
+    }
+  ],
+  "hits": [
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/AppDelegate+DisplayLifecycle.swift",
+      "line": 24,
+      "text": "let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate+DisplayLifecycle.swift",
+      "line": 25,
+      "text": "Task { @MainActor in self?.syncDisplays() }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/AppDelegate+DisplayLifecycle.swift",
+      "line": 50,
+      "text": "let timer = Timer(timeInterval: 60, repeats: true) { _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate+Menu.swift",
+      "line": 49,
+      "text": "Task { @MainActor in self?.hideMenu() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate+Menu.swift",
+      "line": 58,
+      "text": "Task { @MainActor in self?.hideMenu() }"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/AppDelegate+Menu.swift",
+      "line": 101,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak panel] in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/AppDelegate+Menu.swift",
+      "line": 126,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self, weak panel] in"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate+ProbeShortcuts.swift",
+      "line": 22,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate+ProbeShortcuts.swift",
+      "line": 55,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate+ProbeShortcuts.swift",
+      "line": 98,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/AppDelegate+Startup.swift",
+      "line": 8,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + Self.deferredMenuAndStatusDelay) { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate+Startup.swift",
+      "line": 9,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/AppDelegate+Startup.swift",
+      "line": 29,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate+Startup.swift",
+      "line": 30,
+      "text": "Task { @MainActor in await self?.startDeferredStartupServices() }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/AppDelegate+Startup.swift",
+      "line": 60,
+      "text": "return await Task.detached(priority: .userInitiated) { AgentCheckpoints.take(in: repo, label: label) }.value"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 164,
+      "text": "var displaySyncTimer: Timer?"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 244,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 250,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 256,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 262,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 268,
+      "text": "NotificationCenter.default.addObserver(forName: .droppyOpenPage, object: nil, queue: .main) { [weak self] note in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 270,
+      "text": "Task { @MainActor in self?.activeNotchPanel?.open(at: .page(tab)) }"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 275,
+      "text": "NotificationCenter.default.addObserver(forName: .droppyCommandCenterLaunch, object: nil, queue: .main) { _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 276,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 296,
+      "text": "settingsObserver = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 299,
+      "text": "Task { @MainActor in self?.applySettings() }"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 301,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/AppDelegate.swift",
+      "line": 304,
+      "text": "Task { @MainActor in self?.applySettings() }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Design/ImageDownsampler.swift",
+      "line": 52,
+      "text": "await Task.detached(priority: .utility) { image(atPath: path, maxPixels: maxPixels) }.value"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Design/ImageDownsampler.swift",
+      "line": 56,
+      "text": "await Task.detached(priority: .utility) { image(from: data, maxPixels: maxPixels) }.value"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Models/IslandNote.swift",
+      "line": 158,
+      "text": "private static let tagStripRegex = try! NSRegularExpression(pattern: #\"(?:^|(?<=\\s))#[\\p{L}\\p{N}][\\p{L}\\p{N}_-]*\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Models/IslandNote.swift",
+      "line": 159,
+      "text": "private static let tagCaptureRegex = try! NSRegularExpression(pattern: #\"(?:^|(?<=\\s))#([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/AgentActivityReader+ParsingSupport.swift",
+      "line": 13,
+      "text": "private static let codeFenceRegex = try! NSRegularExpression(pattern: #\"```[\\s\\S]*?```\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/AgentActivityReader+ParsingSupport.swift",
+      "line": 14,
+      "text": "private static let markdownNoiseRegex = try! NSRegularExpression(pattern: #\"[`*_#>]\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/AgentActivityReader+ParsingSupport.swift",
+      "line": 15,
+      "text": "private static let whitespaceRegex = try! NSRegularExpression(pattern: #\"\\s+\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/AgentActivityReader+ParsingSupport.swift",
+      "line": 16,
+      "text": "private static let xmlTagRegex = try! NSRegularExpression(pattern: #\"<([A-Za-z_][\\w-]*)[^>]*>[\\s\\S]*?</\\1>\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/AgentActivityReader+ParsingSupport.swift",
+      "line": 17,
+      "text": "private static let imageAttachmentRegex = try! NSRegularExpression(pattern: #\"\\[(Attached image|Image)[^\\]]*\\]\"#)"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/AgentActivityReader.swift",
+      "line": 53,
+      "text": "final class StoreCaches: @unchecked Sendable {"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Services/AgentMenuBarItem.swift",
+      "line": 29,
+      "text": "preferencesObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Services/AgentMenuBarItem.swift",
+      "line": 69,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak item] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/AgentMonitor.swift",
+      "line": 101,
+      "text": "loop = Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/AgentMonitor.swift",
+      "line": 136,
+      "text": "if loop == nil { Task { await refresh() } }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHookCenter.swift",
+      "line": 35,
+      "text": "Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHookCenter.swift",
+      "line": 52,
+      "text": "Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub+Approvals.swift",
+      "line": 46,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub+Approvals.swift",
+      "line": 67,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub+Approvals.swift",
+      "line": 108,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub+Approvals.swift",
+      "line": 109,
+      "text": "let safety = await Task.detached(priority: .userInitiated) { restore(checkpoint) }.value"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub+Away.swift",
+      "line": 24,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub+Telemetry.swift",
+      "line": 54,
+      "text": "private static let isCommitRegex = try! NSRegularExpression(pattern: #\"(^|[\\s;&|])git\\s+(-C\\s+\\S+\\s+)?commit\\b\"#)"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub.swift",
+      "line": 135,
+      "text": "Task.detached(priority: .utility) { AgentCheckpoints.discard(checkpoint) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub.swift",
+      "line": 188,
+      "text": "flush = Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Agents/AgentHub.swift",
+      "line": 200,
+      "text": "Task { for session in changed { await recorder.save(session) } }"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Agents/AgentIPCServer.swift",
+      "line": 6,
+      "text": "final class AgentConnection: @unchecked Sendable {"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/Agents/AgentIPCServer.swift",
+      "line": 29,
+      "text": "let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Agents/AgentIPCServer.swift",
+      "line": 91,
+      "text": "final class AgentIPCServer: @unchecked Sendable {"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/Agents/AgentIPCServer.swift",
+      "line": 142,
+      "text": "let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Agents/AgentStoreReaders.swift",
+      "line": 315,
+      "text": "private static let shellPrefixRegex = try! NSRegularExpression(pattern: #\"^(/bin/)?(ba|z)?sh\\s+-l?c\\s+\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Agents/AgentStoreReaders.swift",
+      "line": 316,
+      "text": "private static let subcommandRegex = try! NSRegularExpression(pattern: #\"^[a-z][a-z0-9:_-]*$\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Agents/AgentStoreReaders.swift",
+      "line": 317,
+      "text": "private static let shortPathRegex = try! NSRegularExpression(pattern: #\"(?:/[^/\\s]+)+/([^/\\s]+)\"#)"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Agents/LapRecorder.swift",
+      "line": 54,
+      "text": "private final class SQLiteHandle: @unchecked Sendable {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Agents/SessionLapModels.swift",
+      "line": 6,
+      "text": "private struct Formatters: @unchecked Sendable {"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Agents/SessionLapModels.swift",
+      "line": 257,
+      "text": "private static let isCommitRegex = try! NSRegularExpression(pattern: #\"(^|[;&|\\s])git(\\s+-C\\s+\\S+)?\\s+commit\\b\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Agents/SessionLapModels.swift",
+      "line": 258,
+      "text": "private static let commitHashRegex = try! NSRegularExpression(pattern: #\"\\[[^\\]\\s]+(?: \\([^)]*\\))? ([0-9a-f]{7,40})\\]\"#)"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/AudioOutput.swift",
+      "line": 32,
+      "text": "await Task.detached(priority: .userInitiated) { (devices(), currentDevice()) }.value"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/AudioOutput.swift",
+      "line": 48,
+      "text": "let task = Task { await AudioOutput.snapshotOffMain() }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/AudioOutput.swift",
+      "line": 70,
+      "text": "await Task.detached(priority: .utility) { currentDevice() }.value"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/AudioOutput.swift",
+      "line": 76,
+      "text": "await Task.detached(priority: .userInitiated) { setDefault(id) }.value"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/AwakeService.swift",
+      "line": 21,
+      "text": "private var expiryTimer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/AwakeService.swift",
+      "line": 22,
+      "text": "private var lidSafetyTimer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/AwakeService.swift",
+      "line": 67,
+      "text": "let timer = Timer(fire: endDate, interval: 0, repeats: false) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/AwakeService.swift",
+      "line": 68,
+      "text": "Task { @MainActor in self?.expireSession() }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/AwakeService.swift",
+      "line": 110,
+      "text": "let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/AwakeService.swift",
+      "line": 111,
+      "text": "Task { @MainActor in self?.checkLidSafety(minimumBattery: minimumBattery) }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/BrightnessSupport.swift",
+      "line": 32,
+      "text": "Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/CLIProxyPrivacy.swift",
+      "line": 55,
+      "text": "private static let emailPattern = try! NSRegularExpression("
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/CLIProxyPrivacy.swift",
+      "line": 59,
+      "text": "private static let jwtPattern = try! NSRegularExpression("
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/CLIProxyPrivacy.swift",
+      "line": 62,
+      "text": "private static let secretPrefixPattern = try! NSRegularExpression("
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/CLIProxyStore.swift",
+      "line": 94,
+      "text": "let present = await Task.detached(priority: .userInitiated) { load() != nil }.value"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/CLIProxyStore.swift",
+      "line": 222,
+      "text": "return await Task.detached(priority: .userInitiated) { load() }.value"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/CalendarService+EntryClassification.swift",
+      "line": 109,
+      "text": "private static let classCodeSuffixRegex = try! NSRegularExpression(pattern: #\"\\s*\\(\\d{1,2}[A-Za-z]*/[^)]*\\)\\s*$\"#)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/CalendarService.swift",
+      "line": 370,
+      "text": "request = Task { (try? await store.requestFullAccessToEvents()) ?? false }"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Services/Capture/CaptureOverlayController.swift",
+      "line": 319,
+      "text": "deactivateObserver = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Capture/CaptureService.swift",
+      "line": 296,
+      "text": "private struct LoadedSources: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Capture/ScreenRecorder.swift",
+      "line": 375,
+      "text": "tickTask = Task { [weak self] in"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/ClipboardCaptureReader.swift",
+      "line": 156,
+      "text": "private static let htmlScriptTagRegex = try! NSRegularExpression(pattern: #\"(?is)<script\\b[^>]*>.*?</script>|<script\\b[^>]*/?>\"#)"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/ClipboardCaptureReader.swift",
+      "line": 157,
+      "text": "private static let htmlRemoteImgRegex = try! NSRegularExpression(pattern: #\"(?is)<img\\b[^>]*\\bsrc\\s*=\\s*['\"]?https?://[^>]*>\"#)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardService+Capture.swift",
+      "line": 31,
+      "text": "Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardService+Retention.swift",
+      "line": 41,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardService+Retention.swift",
+      "line": 215,
+      "text": "if !paths.isEmpty { Task { await ClipThumbnailStore.shared.forget(paths: paths) } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardService+Retention.swift",
+      "line": 230,
+      "text": "if !removedPaths.isEmpty { Task { await ClipThumbnailStore.shared.forget(paths: removedPaths) } }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/ClipboardService+Retention.swift",
+      "line": 233,
+      "text": "let timer = Timer(timeInterval: 20, repeats: false) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardService+Retention.swift",
+      "line": 234,
+      "text": "Task { @MainActor in self?.expireClearUndo() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardService+Retention.swift",
+      "line": 329,
+      "text": "imageSweep = Task { await reader.sweep(folder: folder, inUse: inUse, generation: generation) }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/ClipboardService.swift",
+      "line": 111,
+      "text": "var clearUndoTimer: Timer?"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardService.swift",
+      "line": 169,
+      "text": "Task { @MainActor in self?.checkPasteboard() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardSync.swift",
+      "line": 76,
+      "text": "Task { @MainActor in self?.mergeOthers(into: clipboard) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardSync.swift",
+      "line": 100,
+      "text": "writeDebounceTask = Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardSync.swift",
+      "line": 116,
+      "text": "let task = Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ClipboardSync.swift",
+      "line": 144,
+      "text": "let task = Task { [weak self] in"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/BatteriesDroplet.swift",
+      "line": 177,
+      "text": "private var timer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/BatteriesDroplet.swift",
+      "line": 199,
+      "text": "let fresh = Timer(timeInterval: 20, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/BatteriesDroplet.swift",
+      "line": 228,
+      "text": "refreshTask = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Droplets/BatteriesDroplet.swift",
+      "line": 229,
+      "text": "let found = await Task.detached(priority: .utility) { Self.readDevices() }.value"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/BreatherDroplet.swift",
+      "line": 40,
+      "text": "private var timer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/BreatherDroplet.swift",
+      "line": 76,
+      "text": "timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/CleanerDroplet.swift",
+      "line": 117,
+      "text": "scanTask = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Droplets/CleanerDroplet.swift",
+      "line": 118,
+      "text": "let found = await Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/DropletRegistry.swift",
+      "line": 107,
+      "text": "DropletCapability(storeName: \"Timer\", settingsKey: DropletKeys.timer,"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/DropletRegistry.swift",
+      "line": 108,
+      "text": "title: L10n.s(\"Timer\"), symbol: \"timer\","
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Services/Droplets/DropletSurfaceWiring.swift",
+      "line": 142,
+      "text": "defaultsObserver = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/DropletSurfaceWiring.swift",
+      "line": 145,
+      "text": "Task { @MainActor in refreshTriggers() }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/TeleprompterDroplet.swift",
+      "line": 65,
+      "text": "private var timer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/TeleprompterDroplet.swift",
+      "line": 149,
+      "text": "let ticker = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 155,
+      "text": "work = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 159,
+      "text": "let fragments = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 200,
+      "text": "work = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 201,
+      "text": "let result = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 214,
+      "text": "work = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 215,
+      "text": "let fragments = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 226,
+      "text": "work = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 227,
+      "text": "let result = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 243,
+      "text": "work = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 244,
+      "text": "let fragments = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 252,
+      "text": "private struct DataBox: @unchecked Sendable { let data: Data }"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Droplets/TextCaptureDroplet.swift",
+      "line": 253,
+      "text": "private struct RectBox: @unchecked Sendable { let rect: CGRect }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/TimerDroplet.swift",
+      "line": 86,
+      "text": "private var ticker: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Droplets/TimerDroplet.swift",
+      "line": 205,
+      "text": "let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/WeatherService.swift",
+      "line": 205,
+      "text": "Task { await fetch(lat: coordinate.lat, lon: coordinate.lon) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Droplets/WeatherService.swift",
+      "line": 217,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/FileActions.swift",
+      "line": 76,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/FileActions.swift",
+      "line": 93,
+      "text": "case .convert: Task { await convert(urls) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/FileActions.swift",
+      "line": 94,
+      "text": "case .ocr: Task { await copyText(from: urls) }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/FileActions.swift",
+      "line": 138,
+      "text": "await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/FileActions.swift",
+      "line": 211,
+      "text": "return try await Task.detached(priority: .userInitiated) { try convertImage(url, settings: settings) }.value"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Integrations/DefaultMCPToolProvider.swift",
+      "line": 79,
+      "text": "return .json([\"id\": id], summary: \"Timer started.\")"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Integrations/DefaultMCPToolProvider.swift",
+      "line": 83,
+      "text": "return timers.stop(id: id) ? .text(\"Timer stopped.\") : .failure(\"No timer has that id.\")"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Integrations/IntegrationTimerStore.swift",
+      "line": 32,
+      "text": "entries[id] = Entry(label: text?.isEmpty == false ? text! : \"Timer\", deadline: now().addingTimeInterval(seconds))"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPEngine.swift",
+      "line": 5,
+      "text": "private final class OneShotApproval: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPEngine.swift",
+      "line": 39,
+      "text": "Task { [weak self] in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPLoopbackListener.swift",
+      "line": 7,
+      "text": "final class MCPLoopbackListener: @unchecked Sendable {"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPLoopbackListener.swift",
+      "line": 59,
+      "text": "let reader = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPLoopbackListener.swift",
+      "line": 103,
+      "text": "Task.detached(priority: .utility) { [self, handler] in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPProtocol.swift",
+      "line": 9,
+      "text": "struct MCPRequest: @unchecked Sendable {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPProtocol.swift",
+      "line": 30,
+      "text": "struct MCPToolResult: @unchecked Sendable {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPStdioTransport.swift",
+      "line": 10,
+      "text": "final class MCPStdioTransport: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPStdioTransport.swift",
+      "line": 64,
+      "text": "Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Integrations/MCPToolRegistry.swift",
+      "line": 5,
+      "text": "struct MCPToolDescriptor: @unchecked Sendable {"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Services/IslandMenuTracking.swift",
+      "line": 13,
+      "text": "observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/L10n.swift",
+      "line": 17,
+      "text": "final class L10n: ObservableObject, @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherCenter.swift",
+      "line": 221,
+      "text": "searchTask = Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherCenter.swift",
+      "line": 274,
+      "text": "let discovery = Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherCenter.swift",
+      "line": 278,
+      "text": "Task { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherSources.swift",
+      "line": 200,
+      "text": "let walked = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherSources.swift",
+      "line": 301,
+      "text": "NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Services/Launcher/LauncherSources.swift",
+      "line": 310,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak self] in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Live/DownloadObserver.swift",
+      "line": 60,
+      "text": "final class DownloadObserver: @unchecked Sendable {"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/Live/DownloadObserver.swift",
+      "line": 92,
+      "text": "let source = DispatchSource.makeFileSystemObjectSource("
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Audio.swift",
+      "line": 12,
+      "text": "Task.detached(priority: .utility) { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Audio.swift",
+      "line": 43,
+      "text": "Task { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Audio.swift",
+      "line": 44,
+      "text": "let snapshot = await Task.detached(priority: .utility) { LiveAudioHardware.snapshot() }.value"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Audio.swift",
+      "line": 80,
+      "text": "Task { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Audio.swift",
+      "line": 81,
+      "text": "let level = await Task.detached(priority: .utility) { LiveAudioHardware.volume(of: device) }.value"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Audio.swift",
+      "line": 97,
+      "text": "Task { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Audio.swift",
+      "line": 98,
+      "text": "let running = await Task.detached(priority: .utility) { LiveAudioHardware.isRunning(device) }.value"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Presentation.swift",
+      "line": 29,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Presentation.swift",
+      "line": 46,
+      "text": "Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Watchers.swift",
+      "line": 136,
+      "text": "Task { @MainActor in self?.networkChanged(summary) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Watchers.swift",
+      "line": 166,
+      "text": "Task { @MainActor in self?.capsLockChanged(on) }"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Watchers.swift",
+      "line": 175,
+      "text": "defaultsObserver = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Watchers.swift",
+      "line": 178,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter+Watchers.swift",
+      "line": 205,
+      "text": "Task { @MainActor in self?.capsLockChanged(on) }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter.swift",
+      "line": 118,
+      "text": "var brightnessTicker: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/LiveActivityCenter.swift",
+      "line": 139,
+      "text": "let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/LyricsService.swift",
+      "line": 104,
+      "text": "task = Task { [weak self] in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/MainRunLoopMonitor.swift",
+      "line": 177,
+      "text": "final class HangStackRecorder: @unchecked Sendable {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/MainRunLoopMonitor.swift",
+      "line": 225,
+      "text": "final class HangInstrumentation: @unchecked Sendable {"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/MainRunLoopMonitor.swift",
+      "line": 263,
+      "text": "let timer = DispatchSource.makeTimerSource(queue: queue)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/MarketService.swift",
+      "line": 103,
+      "text": "if enabled { Task { await fetch(force: true) } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/MarketService.swift",
+      "line": 116,
+      "text": "let current = Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Media/LyricsCacheStore.swift",
+      "line": 90,
+      "text": "await Task.detached(priority: .utility) { load(key: key, directory: directory) }.value"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Media/LyricsCacheStore.swift",
+      "line": 94,
+      "text": "await Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Media/OutputPickerSheet.swift",
+      "line": 40,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Media/OutputPickerSheet.swift",
+      "line": 128,
+      "text": "Task { _ = await AudioOutput.setDefaultOffMain(id) }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Meetings/CallDetector.swift",
+      "line": 135,
+      "text": "task = Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 42,
+      "text": "private static let inDurationRegex = try! NSRegularExpression(pattern: #\"\\bin\\s+(\\d{1,3}|an?)\\s*(m|mins?|minutes?|h|hrs?|hours?|d|days?|w|wks?|weeks?)\\b\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 43,
+      "text": "private static let relativeWordRegex = try! NSRegularExpression(pattern: #\"\\b(today|tonight|tomorrow|tmrw|tmr|next\\s+week)\\b\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 44,
+      "text": "private static let weekdayRegex = try! NSRegularExpression(pattern: #\"(?<!\\bthe\\s)\\b(?:on\\s+)?(next\\s+|this\\s+)?(\"# + weekdayAlt + #\")\\b\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 45,
+      "text": "private static let dayMonthRegex = try! NSRegularExpression(pattern: #\"\\b(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\b\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 46,
+      "text": "private static let monthDayRegex = try! NSRegularExpression(pattern: #\"\\b(?:on\\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 47,
+      "text": "private static let ampmTimeRegex = try! NSRegularExpression(pattern: #\"\\b(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 48,
+      "text": "private static let militaryTimeRegex = try! NSRegularExpression(pattern: #\"\\b(?:at\\s+)?([01]?\\d|2[0-3]):([0-5]\\d)\\b(?!\\s*(?:am|pm))\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 49,
+      "text": "private static let atHourRegex = try! NSRegularExpression(pattern: #\"\\bat\\s+(\\d{1,2})\\b(?!\\s*(?::|am|pm|\\d|%|st|nd|rd|th))\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Services/Notes/NoteDates.swift",
+      "line": 50,
+      "text": "private static let noonMidnightRegex = try! NSRegularExpression(pattern: #\"\\b(?:at\\s+)?(noon|midday|midnight)\\b\"#, options: [.caseInsensitive])"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Notes/NoteReminders.swift",
+      "line": 49,
+      "text": "private var timer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/Notes/NoteReminders.swift",
+      "line": 122,
+      "text": "let timer = Timer(fire: next.addingTimeInterval(0.5), interval: 0, repeats: false) { _ in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Notes/NotesDatabase.swift",
+      "line": 10,
+      "text": "final class NotesDatabase: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService+Artwork.swift",
+      "line": 20,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService+Artwork.swift",
+      "line": 44,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService+Queue.swift",
+      "line": 45,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService+Queue.swift",
+      "line": 107,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 47,
+      "text": "private var timer: Timer?"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 86,
+      "text": "Task { @MainActor in self?.playerLifecycleChanged(bundleIdentifier: bundleID) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 96,
+      "text": "Task { @MainActor in self?.refresh() }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 140,
+      "text": "let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 141,
+      "text": "Task { @MainActor in self?.refresh() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 209,
+      "text": "volumeUpdateTask = Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 244,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 422,
+      "text": "Task { @MainActor in completion() }"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 7,
+      "text": "final class BackgroundTicker: @unchecked Sendable {"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 17,
+      "text": "timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: label, qos: qos))"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 78,
+      "text": "final class MainThreadWatchdog: @unchecked Sendable {"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 99,
+      "text": "let timer = DispatchSource.makeTimerSource(queue: queue)"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 148,
+      "text": "final class TickerMemory<Value>: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 163,
+      "text": "Task { @MainActor in box.work() }"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 167,
+      "text": "private struct UncheckedWork: @unchecked Sendable {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 181,
+      "text": "final class OffMainValueLoader<Value: Sendable>: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 202,
+      "text": "let value = await Task.detached(priority: .utility) { work() }.value"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 210,
+      "text": "await Task.detached(priority: .utility) { work() }.value"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Services/ReviewTrayRoute.swift",
+      "line": 157,
+      "text": "activationObserver = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ReviewTrayRoute.swift",
+      "line": 193,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService+HUDActions.swift",
+      "line": 10,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService+HUDActions.swift",
+      "line": 19,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + Self.visibleDuration, execute: item)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService+HUDActions.swift",
+      "line": 39,
+      "text": "Task { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService+HUDActions.swift",
+      "line": 64,
+      "text": "let decoded = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService+HUDActions.swift",
+      "line": 121,
+      "text": "Task.detached(priority: .userInitiated) { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService+HUDActions.swift",
+      "line": 138,
+      "text": "Task.detached(priority: .userInitiated) { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService.swift",
+      "line": 163,
+      "text": "Task.detached(priority: .utility) { [weak self] in"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService.swift",
+      "line": 191,
+      "text": "let s = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: .write, queue: .main)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService.swift",
+      "line": 193,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService.swift",
+      "line": 291,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/ScreenshotMonitorService.swift",
+      "line": 323,
+      "text": "Task.detached(priority: .utility) { [weak self, decoder] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Share/LocalZipArchiver.swift",
+      "line": 28,
+      "text": "try await Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Share/ShareLinks.swift",
+      "line": 44,
+      "text": "let validation = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/SystemStatsService.swift",
+      "line": 234,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/SystemStatsService.swift",
+      "line": 263,
+      "text": "return Task { [weak self] in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Services/SystemStatsService.swift",
+      "line": 339,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/SystemStatsService.swift",
+      "line": 345,
+      "text": "private final class WeakStatsBox: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/SystemStatsService.swift",
+      "line": 368,
+      "text": "Task { @MainActor in box.service?.handlePowerChange() }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/TrackedFolders.swift",
+      "line": 53,
+      "text": "Task.detached(priority: .utility) { [weak self] in"
+    },
+    {
+      "kind": "dispatch_source",
+      "file": "Sources/DroppyApp/Services/TrackedFolders.swift",
+      "line": 69,
+      "text": "let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename], queue: .global(qos: .utility))"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/TrackedFolders.swift",
+      "line": 71,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/TrackedFolders.swift",
+      "line": 99,
+      "text": "Task.detached(priority: .utility) { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/ArchiveService.swift",
+      "line": 159,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/BackgroundRemover.swift",
+      "line": 23,
+      "text": "return try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Transform/DropRecipe.swift",
+      "line": 151,
+      "text": "private final class ProbeBox: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Services/Transform/DropRecipeHistory.swift",
+      "line": 271,
+      "text": "let task = Task { await storage.load() }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/ExportProgress.swift",
+      "line": 17,
+      "text": "let poller = Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Services/Transform/ExportProgress.swift",
+      "line": 36,
+      "text": "private struct ExportSessionBox: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/GifMaker.swift",
+      "line": 32,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/ImageTransform.swift",
+      "line": 162,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/ImageTransform.swift",
+      "line": 197,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/MediaCompress.swift",
+      "line": 72,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/MetadataStripper.swift",
+      "line": 54,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/MetadataStripper.swift",
+      "line": 83,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/PdfTransform.swift",
+      "line": 48,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/PdfTransform.swift",
+      "line": 73,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Services/Transform/PdfTransform.swift",
+      "line": 116,
+      "text": "try await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Basket/BasketDelivery+VerifiedOutputs.swift",
+      "line": 77,
+      "text": "let precheckStatuses = await Task.detached(priority: .userInitiated) { () -> [DropRecipeHistoryVerification.FileStatus] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Basket/BasketDelivery+VerifiedOutputs.swift",
+      "line": 91,
+      "text": "let currentSignets: [UUID: DropRecipeOutputSignet] = await Task.detached(priority: .userInitiated) { () -> [UUID: DropRecipeOutputSignet] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketView+Files.swift",
+      "line": 77,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketView+Files.swift",
+      "line": 118,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketView+Review.swift",
+      "line": 16,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 115,
+      "text": "Task { .changed }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 218,
+      "text": "Task { @MainActor in self?.setTucked(true) }"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 221,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + Self.idleDelay, execute: item)"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 284,
+      "text": "private var dragTimer: Timer?"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 317,
+      "text": "guard let self else { return Task { .changed } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 327,
+      "text": "Task { @MainActor in self.presentSlot(target, replacing: panel) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 392,
+      "text": "return Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 456,
+      "text": "Task { @MainActor in self?.checkForDrag() }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 523,
+      "text": "let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 524,
+      "text": "Task { @MainActor in self?.sampleDrag() }"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 547,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Basket/BasketWindow.swift",
+      "line": 548,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Capture/CaptureStudioView.swift",
+      "line": 211,
+      "text": "Task { await recorder.stop() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Capture/CaptureStudioView.swift",
+      "line": 232,
+      "text": "Task { await recorder.start(preferredDisplayID: selectedDisplayID, range: range) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Capture/CaptureStudioView.swift",
+      "line": 276,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Capture/CaptureStudioView.swift",
+      "line": 285,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/ClipArtwork.swift",
+      "line": 30,
+      "text": "return await Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ClipAvailability.swift",
+      "line": 155,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ClipAvailability.swift",
+      "line": 273,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ClipSourceIcons.swift",
+      "line": 168,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ClipSourceIcons.swift",
+      "line": 177,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/ClipThumbnails.swift",
+      "line": 48,
+      "text": "let task = Task.detached(priority: .utility) { ClipArtwork.loadSync(path: path) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ClipThumbnails.swift",
+      "line": 97,
+      "text": "Task { @MainActor in ClipArtworkMemo.forget(paths: paths) }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/CommandCenter/CommandCenterPerfReview.swift",
+      "line": 15,
+      "text": "private static var timer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/CommandCenter/CommandCenterPerfReview.swift",
+      "line": 30,
+      "text": "timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { active in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Views/CommandCenter/CommandCenterPerfReview.swift",
+      "line": 113,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + delay) {"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Views/CommandCenter/CommandCenterPerfReview.swift",
+      "line": 136,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles+Output.swift",
+      "line": 55,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles+Output.swift",
+      "line": 79,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Droplets/ActionRingOverlay.swift",
+      "line": 50,
+      "text": "Task { @MainActor in self?.sync(visible) }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/Droplets/TimerDropletView.swift",
+      "line": 67,
+      "text": "DropletHostView(title: L10n.s(\"Timer\"), symbol: \"timer\", subtitle: phase.label) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Droplets/TranslateDropletView.swift",
+      "line": 19,
+      "text": "Task { await service.translate() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Droplets/TranslateDropletView.swift",
+      "line": 24,
+      "text": "Task { await service.translate() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/IslandClipboardView+Actions.swift",
+      "line": 14,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/IslandCompactPill.swift",
+      "line": 183,
+      "text": ".accessibilityLabel(L10n.f(\"Timer %@\", timerPill.text))"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/IslandCompactPill.swift",
+      "line": 304,
+      "text": ".accessibilityLabel(L10n.f(\"Timer %@\", timerPill.text))"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/IslandFilesView+Rows.swift",
+      "line": 82,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/IslandFilesView.swift",
+      "line": 56,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/IslandHomeworkView.swift",
+      "line": 108,
+      "text": "Task { await calendar.refresh() }"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Views/IslandNotesView.swift",
+      "line": 159,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoBarSeconds) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/IslandTodayView.swift",
+      "line": 161,
+      "text": "Task { await calendar.refresh(weekContaining: selected) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/IslandTodayView.swift",
+      "line": 181,
+      "text": "Task { await calendar.refresh(weekContaining: selected) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/IslandUsageView.swift",
+      "line": 209,
+      "text": "Task {"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/Meetings/CallCard.swift",
+      "line": 16,
+      "text": "private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Views/NotchHUDView.swift",
+      "line": 229,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/NotchHUDView.swift",
+      "line": 262,
+      "text": "Task { await calendar.refreshIfAuthorized() }"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/Views/NoteEditorCard+Support.swift",
+      "line": 20,
+      "text": "private static let checklistRegex = try! NSRegularExpression(pattern: #\"^\\s*(?:[-*]\\s*)?\\[( |x|X)\\]\\s*(.+?)\\s*$\"#)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ScreenshotHUDView.swift",
+      "line": 205,
+      "text": "Task { await CaptureCoordinator.shared.captureAreaInteractive() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ScreenshotHUDView.swift",
+      "line": 208,
+      "text": "Task { await CaptureCoordinator.shared.captureWindowInteractive() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/ScreenshotHUDView.swift",
+      "line": 287,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Settings/BrowserPlaybackSettings.swift",
+      "line": 32,
+      "text": "Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/DropletDetailSheet.swift",
+      "line": 195,
+      "text": "Button(L10n.s(\"Refresh\")) { Task { await markets.fetch(force: true) } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/DropletDetailSheet.swift",
+      "line": 250,
+      "text": "Button(L10n.s(\"Refresh\")) { Task { await reload() } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/DropletDetailSheet.swift",
+      "line": 271,
+      "text": "Task { await useOutput(id) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/DropletDetailSheet.swift",
+      "line": 291,
+      "text": "if let failedOutput { Task { await useOutput(failedOutput) } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/DropletDetailSheet.swift",
+      "line": 364,
+      "text": "Button(L10n.s(\"Refresh\")) { Task { await reload() } }"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/Settings/DropletStorePane+Catalog.swift",
+      "line": 53,
+      "text": ".init(name: \"Timer\", blurb: \"Focus and break countdowns\", symbol: \"timer\", colors: dark, author: .droppy, kind: .utility, installs: 64),"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Views/Settings/DropletStorePane+Model.swift",
+      "line": 118,
+      "text": "observer = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/DropletStorePane+Model.swift",
+      "line": 121,
+      "text": "Task { @MainActor in self?.reload() }"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsArt.swift",
+      "line": 10,
+      "text": "private struct PixelBuffer: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsClipboardPane.swift",
+      "line": 248,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsDropletPanes.swift",
+      "line": 110,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsLiveActivitiesPane.swift",
+      "line": 58,
+      "text": "if on { Task { @MainActor in WifiReader.shared.userDidEnable() } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsModel.swift",
+      "line": 173,
+      "text": "toastTask = Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsUsagePane+RowsAndActions.swift",
+      "line": 309,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsUsagePane+Sections.swift",
+      "line": 56,
+      "text": "Task { await reload(window: window) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Settings/SettingsUsagePane.swift",
+      "line": 272,
+      "text": "Task { await cliProxy.refreshIfConfigured(force: true) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Share/ShareSheet.swift",
+      "line": 318,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Share/ShareSheet.swift",
+      "line": 333,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift",
+      "line": 340,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+Evidence.swift",
+      "line": 19,
+      "text": "await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+Identity.swift",
+      "line": 20,
+      "text": "await Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+Intake.swift",
+      "line": 33,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+ParkedEvidence.swift",
+      "line": 29,
+      "text": "let stale = await Task.detached(priority: .utility) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+ParkedEvidence.swift",
+      "line": 81,
+      "text": "let outcome: PrepareDragCopyOutcome = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+ParkedEvidence.swift",
+      "line": 182,
+      "text": "let captured = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+Recovery.swift",
+      "line": 36,
+      "text": "let timer = Timer(timeInterval: 20, repeats: false) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+Recovery.swift",
+      "line": 37,
+      "text": "Task { @MainActor in self?.expireClearUndo() }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore+Recovery.swift",
+      "line": 245,
+      "text": "startupSweep = Task.detached(priority: .background) {"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Views/Shelf/ShelfTrayStore.swift",
+      "line": 177,
+      "text": "var clearUndoTimer: Timer?"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Shelf/TrayFileTile.swift",
+      "line": 185,
+      "text": "Task { _ = await tray.reReviewParked(id: item.id) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Shelf/TrayFileTile.swift",
+      "line": 196,
+      "text": "Task { _ = await tray.prepareDragCopy(id: item.id) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Shelf/TrayFileTile.swift",
+      "line": 274,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Shelf/TrayShare.swift",
+      "line": 69,
+      "text": "let captured = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipePreviewCard.swift",
+      "line": 37,
+      "text": "self.onSaveDraft = { Task { await session.saveStagedBatchAsDraft(reviewing: batch.id) } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeReceiptView.swift",
+      "line": 428,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeReceiptView.swift",
+      "line": 431,
+      "text": "let snapshot = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeReceiptView.swift",
+      "line": 456,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView+BasketSelection.swift",
+      "line": 200,
+      "text": "signetCaptureTask = Task {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView+BasketSelection.swift",
+      "line": 201,
+      "text": "let captured = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView+BasketSelection.swift",
+      "line": 235,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView+JobScope.swift",
+      "line": 215,
+      "text": "case .draft(let draft): Task { await session.openDraft(draft) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView+JobScope.swift",
+      "line": 216,
+      "text": "case .transfer(let transfer, _): Task { await session.openTransfer(transfer) }"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView+Lifecycle.swift",
+      "line": 106,
+      "text": "let built = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView.swift",
+      "line": 314,
+      "text": "Task { await rebuildSearchIndex(for: target) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRecentSearchView.swift",
+      "line": 318,
+      "text": "Task { await rebuildSearchIndex(for: scope?.members ?? historyStore.batches) }"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe+BasketAdd.swift",
+      "line": 74,
+      "text": "final class FSBox: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe+BasketRoundtripJobEvidence.swift",
+      "line": 47,
+      "text": "snapshots[member.id] = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe+SearchAndReceipt.swift",
+      "line": 48,
+      "text": "final class FSBox: @unchecked Sendable {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe+SearchAndReceipt.swift",
+      "line": 164,
+      "text": "final class ReceiptFSBox: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe.swift",
+      "line": 49,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe.swift",
+      "line": 78,
+      "text": "final class Box: @unchecked Sendable {"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeRelaunchProbe.swift",
+      "line": 192,
+      "text": "final class FSProbeCounter: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession+BasketReview.swift",
+      "line": 50,
+      "text": "let work = Task.detached(priority: .userInitiated) { () -> (inputs: [DropRecipeInput], plan: DropRecipePlan)? in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession+BasketReview.swift",
+      "line": 177,
+      "text": "let work = Task.detached(priority: .userInitiated) { () -> (inputs: [DropRecipeInput], plan: DropRecipePlan)? in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession+Remainders.swift",
+      "line": 173,
+      "text": "let task = Task { [weak self] in"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession+Remainders.swift",
+      "line": 174,
+      "text": "let worker = Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession+Run.swift",
+      "line": 90,
+      "text": "let task = Task { [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession+Run.swift",
+      "line": 120,
+      "text": "Task { @MainActor [weak self] in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeSession+Staging.swift",
+      "line": 62,
+      "text": "let task = Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeStatusCards.swift",
+      "line": 54,
+      "text": "Task { await session.discardTransfer(expected: expected) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeStatusCards.swift",
+      "line": 93,
+      "text": "Button(L10n.s(\"Review Interrupted Part\")) { Task { await session.openTransfer(transfer) } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeStatusCards.swift",
+      "line": 138,
+      "text": "Button(L10n.s(\"Open Draft Preview\")) { Task { await session.openDraft(draft) } }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipeStatusCards.swift",
+      "line": 157,
+      "text": "Task { await session.discardDraft(expected: expected) }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView+Recent.swift",
+      "line": 47,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView+Recent.swift",
+      "line": 174,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView+Recent.swift",
+      "line": 396,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView+Recent.swift",
+      "line": 401,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView+Run.swift",
+      "line": 32,
+      "text": "onSaveRemaining: session.canSaveRemainingDraft ? { Task { await session.saveRemainingDraft(after: summary.id) } } : nil,"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView.swift",
+      "line": 140,
+      "text": "let issues = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView.swift",
+      "line": 153,
+      "text": "let snapshot = await Task.detached(priority: .userInitiated) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesQuickView.swift",
+      "line": 169,
+      "text": "Task {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesSection.swift",
+      "line": 459,
+      "text": "onSaveRemaining: session.canSaveRemainingDraft ? { Task { await session.saveRemainingDraft(after: summary.id) } } : nil,"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/DropRecipesWindowController.swift",
+      "line": 97,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/TransformRun.swift",
+      "line": 54,
+      "text": "return Task { [weak self] in"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Views/Transform/TransformRun.swift",
+      "line": 78,
+      "text": "private final class ProgressGate: @unchecked Sendable {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Views/Transform/TransformRun.swift",
+      "line": 83,
+      "text": "let task = Task { @MainActor in work() }"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/FilePreviewWindow.swift",
+      "line": 344,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Geometry.swift",
+      "line": 108,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + 0.23, execute: finishItem)"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Interaction.swift",
+      "line": 76,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + timing.unmountDelay, execute: item)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Interaction.swift",
+      "line": 107,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Interaction.swift",
+      "line": 224,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Interaction.swift",
+      "line": 231,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: item)"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Interaction.swift",
+      "line": 255,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Interaction.swift",
+      "line": 261,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Interaction.swift",
+      "line": 267,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 30,
+      "text": "let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 31,
+      "text": "Task { @MainActor in self?.pointerMoved() }"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 57,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 64,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + (delay ?? Self.hoverDwell), execute: item)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 73,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 80,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + max(0, until.timeIntervalSinceNow), execute: item)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 88,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 95,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, delay), execute: item)"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 313,
+      "text": "Task { @MainActor in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanel+Pointer.swift",
+      "line": 326,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 21,
+      "text": "var pointerTimer: Timer?"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 148,
+      "text": "defaultsObserver = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 151,
+      "text": "Task { @MainActor in self?.pointerMoved() }"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 176,
+      "text": "NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Windows/NotchPanelReview.swift",
+      "line": 33,
+      "text": "let log = Timer(timeInterval: 0.02, repeats: true) { _ in"
+    },
+    {
+      "kind": "main_asyncAfter",
+      "file": "Sources/DroppyApp/Windows/NotchPanelReview.swift",
+      "line": 46,
+      "text": "DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }"
+    },
+    {
+      "kind": "unchecked_sendable",
+      "file": "Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift",
+      "line": 99,
+      "text": "private final class WeakTimerBox: @unchecked Sendable {"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift",
+      "line": 100,
+      "text": "weak var timer: Timer?"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift",
+      "line": 103,
+      "text": "init(timer: Timer, label: String) {"
+    },
+    {
+      "kind": "timer_type",
+      "file": "Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift",
+      "line": 123,
+      "text": "func track(_ timer: Timer, label: String) {"
+    },
+    {
+      "kind": "task_brace",
+      "file": "Sources/DroppyApp/Windows/SettingsWindow.swift",
+      "line": 39,
+      "text": "enqueueOnMain: @escaping MainScheduler = { work in Task { @MainActor in work() } }) {"
+    },
+    {
+      "kind": "notification_addObserver",
+      "file": "Sources/DroppyApp/Windows/SettingsWindow.swift",
+      "line": 81,
+      "text": "closeObserver = NotificationCenter.default.addObserver("
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/main.swift",
+      "line": 4,
+      "text": "Task.detached {"
+    },
+    {
+      "kind": "try_bang",
+      "file": "Sources/DroppyApp/main.swift",
+      "line": 7,
+      "text": "let data = try! JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys])"
+    },
+    {
+      "kind": "task_detached",
+      "file": "Sources/DroppyApp/main.swift",
+      "line": 27,
+      "text": "Task.detached {"
+    }
+  ]
+}

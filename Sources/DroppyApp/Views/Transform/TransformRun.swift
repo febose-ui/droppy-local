@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import os
 
 /// Drives one transform for the sheet: the run's phase and live progress are
 /// published so both the view and a test can follow them — the test drives
@@ -62,7 +63,7 @@ final class TransformRun: ObservableObject {
                 await gate.flush()
                 self?.phase = .done(result)
                 LiveActivityCenter.shared.announce(
-                    L10n.s("Transform finished"), symbol: "wand.and.stars", tint: "#34D399"
+                    L10n.s("Transform finished"), symbol: "wand.and.stars", tint: DroppyUI.successHex
                 )
             } catch {
                 await gate.flush()
@@ -75,31 +76,28 @@ final class TransformRun: ObservableObject {
 /// Serializes progress hops to the main actor: each event runs its own
 /// task, in submission order, and `flush()` waits for all of them so a
 /// `.done`/`.failed` can never overtake the last in-flight report.
-private final class ProgressGate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var pending: [Task<Void, Never>] = []
+private final class ProgressGate: Sendable {
+    private struct State: Sendable { var pending: [Task<Void, Never>] = [] }
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     func enqueue(_ work: @escaping @MainActor () -> Void) {
-        let task = Task { @MainActor in work() }
+        // The closure is executed exactly once, on the main actor, inside
+        // the task below; the box only crosses the task creation boundary.
+        let workBox = UncheckedSendableBox(work)
+        let task = Task { @MainActor in workBox.value() }
         append(task)
     }
 
     private func append(_ task: Task<Void, Never>) {
-        lock.lock()
-        pending.append(task)
-        lock.unlock()
+        state.withLock { $0.pending.append(task) }
     }
 
     private func nextTask() -> Task<Void, Never>? {
-        lock.lock()
-        defer { lock.unlock() }
-        return pending.first
+        state.withLock { $0.pending.first }
     }
 
     private func removeFirstPending() {
-        lock.lock()
-        if !pending.isEmpty { pending.removeFirst() }
-        lock.unlock()
+        state.withLock { if !$0.pending.isEmpty { $0.pending.removeFirst() } }
     }
 
     func flush() async {

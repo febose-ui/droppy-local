@@ -29,33 +29,33 @@ final class NowPlayingService: ObservableObject {
     private var volumeRevision = 0
     @Published private(set) var scriptFailure: MediaScriptFailure?
     @Published private(set) var errorMessage: String?
-    @Published private(set) var artwork: NSImage?
-    @Published private(set) var artworkTint: Color?
+    @Published var artwork: NSImage?
+    @Published var artworkTint: Color?
     /// The tracks after this one, for Playing Next. Empty with `upNextNote`
     /// saying why when the player doesn't share them.
-    @Published private(set) var upNext: [QueuedTrack] = []
-    @Published private(set) var upNextNote: String?
+    @Published var upNext: [QueuedTrack] = []
+    @Published var upNextNote: String?
     /// Why a true upcoming queue is unavailable, when it is. The short label
     /// above is kept verbatim; this carries the honest explanation (e.g. that
     /// Spotify's real queue needs the account-free Web API this build omits).
-    @Published private(set) var queueDetail: String?
+    @Published var queueDetail: String?
     /// Set only for a browser tab: how the title was read and how sure we are.
     @Published private(set) var browserDetail: String?
-    @Published private(set) var upNextArtwork: [Int: NSImage] = [:]
-    private var queueRevision = 0
+    @Published var upNextArtwork: [Int: NSImage] = [:]
+    var queueRevision = 0
 
     private var timer: Timer?
     private(set) var scheduledPollInterval: TimeInterval?
     private var inFlight = false
     private var refreshPending = false
-    private var commandRevision = 0
-    private var artworkKey: String?
-    private var appIconCache: [String: NSImage] = [:]
+    var commandRevision = 0
+    var artworkKey: String?
+    private var appIconCache = BoundedCache<String, NSImage>(maximumEntries: 32)
     private var lifecycleObservers: [NSObjectProtocol] = []
     private var workspaceCenter: NotificationCenter?
 
-    typealias ScriptExecutor = (String, @escaping @MainActor (String?) -> Void) -> Void
-    typealias ResultExecutor = (String, @escaping @MainActor (Result<String?, MediaScriptFailure>) -> Void) -> Void
+    typealias ScriptExecutor = (String, @escaping @MainActor @Sendable (String?) -> Void) -> Void
+    typealias ResultExecutor = (String, @escaping @MainActor @Sendable (Result<String?, MediaScriptFailure>) -> Void) -> Void
     private let resultExecutor: ResultExecutor?
     private let scriptExecutor: ScriptExecutor?
     private let playersProvider: (() -> [String])?
@@ -99,7 +99,7 @@ final class NowPlayingService: ObservableObject {
         refresh()
     }
 
-    deinit {
+    isolated deinit {
         timer?.invalidate()
         if let workspaceCenter {
             lifecycleObservers.forEach { workspaceCenter.removeObserver($0) }
@@ -142,6 +142,7 @@ final class NowPlayingService: ObservableObject {
         }
         timer.tolerance = interval * 0.25
         RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.media.poll")
         self.timer = timer
     }
 
@@ -185,7 +186,7 @@ final class NowPlayingService: ObservableObject {
         }
         let icon = NSWorkspace.shared.icon(forFile: url.path)
         icon.size = NSSize(width: 32, height: 32)
-        appIconCache[source] = icon
+        appIconCache.insert(icon, forKey: source)
         return icon
     }
 
@@ -228,128 +229,6 @@ final class NowPlayingService: ObservableObject {
         commandRevision += 1
         let target = duration * min(1, max(0, fraction))
         run("tell application \"\(app)\" to set player position to \(target)") { [weak self] in self?.refresh() }
-    }
-
-    // MARK: Playing Next
-
-    /// Music only says which playlist it is in, not its Up Next queue, so this
-    /// is the next tracks of that playlist in order. With shuffle on that order
-    /// is not what will play, and Spotify shares nothing, so both say so.
-    func refreshQueue() {
-        queueRevision += 1
-        let revision = queueRevision
-        guard let app = source else { setQueue([], note: "Nothing playing"); return }
-        guard app == "Music" else {
-            setQueue([], note: "\(app) doesn't share what's next",
-                     detail: MediaSourceSupport.queueDetail(forSource: app))
-            return
-        }
-        execute(Self.queueScript(limit: 4), reportsErrors: false) { [weak self] output in
-            guard let self, self.queueRevision == revision else { return }
-            guard let output else {
-                self.setQueue([], note: "Music isn't sharing what's next",
-                              detail: MediaSourceSupport.genericQueueDetail)
-                return
-            }
-            if output == "shuffle" {
-                self.setQueue([], note: "Shuffle is on, so the order isn't known",
-                              detail: MediaSourceSupport.shuffleDetail)
-                return
-            }
-            let tracks = Self.parseQueue(output)
-            self.setQueue(tracks, note: tracks.isEmpty ? "Nothing queued after this" : nil)
-            self.loadQueueArtwork(tracks, revision: revision)
-        }
-    }
-
-    func play(_ track: QueuedTrack) {
-        guard source == "Music" else { return }
-        commandRevision += 1
-        run("tell application \"Music\" to play track \(track.id) of current playlist") { [weak self] in
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(250))
-                self?.refresh()
-                self?.refreshQueue()
-            }
-        }
-    }
-
-    private func setQueue(_ tracks: [QueuedTrack], note: String?, detail: String? = nil) {
-        if upNext != tracks {
-            let stable = Self.unchangedPositions(previous: upNext, next: tracks)
-            upNext = tracks
-            upNextArtwork = upNextArtwork.filter { stable.contains($0.key) }
-        }
-        if upNextNote != note { upNextNote = note }
-        if queueDetail != detail { queueDetail = detail }
-    }
-
-    /// Positions whose track is the same as before. Artwork is keyed by
-    /// playlist position, so a new playlist (or a new track at that position)
-    /// must not keep the previous track's picture.
-    static func unchangedPositions(previous: [QueuedTrack], next: [QueuedTrack]) -> Set<Int> {
-        Set(next.compactMap { previous.contains($0) ? $0.id : nil })
-    }
-
-    static func queueScript(limit: Int) -> String {
-        """
-        tell application "Music"
-            if player state is stopped then return ""
-            if shuffle enabled then return "shuffle"
-            set i to index of current track
-            set p to current playlist
-            set n to count of tracks of p
-            set out to ""
-            repeat with k from (i + 1) to (i + \(limit))
-                if k > n then exit repeat
-                set t to track k of p
-                set out to out & k & "|||" & (name of t) & "|||" & (artist of t) & linefeed
-            end repeat
-            return out
-        end tell
-        """
-    }
-
-    static func parseQueue(_ output: String) -> [QueuedTrack] {
-        output.split(whereSeparator: \.isNewline).compactMap { line in
-            let parts = line.components(separatedBy: "|||")
-            guard parts.count == 3, let index = Int(parts[0].trimmingCharacters(in: .whitespaces)), !parts[1].isEmpty else { return nil }
-            return QueuedTrack(id: index, name: parts[1], artist: parts[2])
-        }
-    }
-
-    private func loadQueueArtwork(_ tracks: [QueuedTrack], revision: Int) {
-        for track in tracks where upNextArtwork[track.id] == nil {
-            let path = (NSTemporaryDirectory() as NSString).appendingPathComponent("droppy-queue-\(UUID().uuidString).bin")
-            let script = """
-            tell application "Music"
-                set d to raw data of artwork 1 of track \(track.id) of current playlist
-                set fh to open for access POSIX file "\(path)" with write permission
-                set eof of fh to 0
-                write d to fh
-                close access fh
-                return "ok"
-            end tell
-            """
-            execute(script, reportsErrors: false) { [weak self] result in
-                guard let self, result == "ok", self.queueRevision == revision else {
-                    try? FileManager.default.removeItem(atPath: path)
-                    return
-                }
-                Task { @MainActor in
-                    let image = await ImageDownsampler.load(path: path, maxPixels: ImageDownsampler.queuePixels)
-                    try? FileManager.default.removeItem(atPath: path)
-                    guard let image, self.queueRevision == revision else { return }
-                    self.upNextArtwork[track.id] = image
-                }
-            }
-        }
-    }
-
-    /// Fixed queue for snapshots, so a render never asks a real player.
-    func seedQueueForPreview(_ tracks: [QueuedTrack], note: String? = nil) {
-        queueRevision += 1
-        setQueue(tracks, note: note)
     }
 
     /// Only Music and Spotify accept our transport AppleScript. A browser tab
@@ -399,10 +278,6 @@ final class NowPlayingService: ObservableObject {
         """
     }
 
-    private static func reportsPlaying(_ output: String?) -> Bool {
-        guard let parts = output?.components(separatedBy: "|||"), parts.count >= 3 else { return false }
-        return parts[2].lowercased() == "playing"
-    }
 
     private func poll(_ apps: [String], fallback: (app: String, output: String)?, revision: Int) {
         let app = apps[0]
@@ -436,27 +311,24 @@ final class NowPlayingService: ObservableObject {
             clearTrack(source: app)
             return
         }
-        let parts = output.components(separatedBy: "|||")
-        guard parts.count == 5 || parts.count == 6 else { clearTrack(source: app); return }
-        if parts.count == 6, volumeUpdateTask == nil {
-            let volume = min(1, Self.seconds(parts[5]) / 100)
+        guard let readout = Self.parseTrackReadout(output) else { clearTrack(source: app); return }
+        if let volumePercent = readout.volumePercent, volumeUpdateTask == nil {
+            let volume = min(1, volumePercent / 100)
             if self.volume != volume { self.volume = volume }
         }
-        let rawDuration = Self.seconds(parts[4])
         if source != app { source = app }
-        if trackName != parts[0] { trackName = parts[0] }
-        if artistName != parts[1] { artistName = parts[1] }
-        let playing = parts[2].lowercased() == "playing"
+        if trackName != readout.name { trackName = readout.name }
+        if artistName != readout.artist { artistName = readout.artist }
+        let playing = readout.state.lowercased() == "playing"
         if isPlaying != playing { isPlaying = playing }
-        let elapsed = Self.seconds(parts[3])
-        if self.elapsed != elapsed { self.elapsed = elapsed }
+        if self.elapsed != readout.positionSeconds { self.elapsed = readout.positionSeconds }
         // Spotify reports duration in milliseconds, Music in seconds.
-        let duration = app == "Spotify" ? rawDuration / 1000 : rawDuration
+        let duration = app == "Spotify" ? readout.rawDuration / 1000 : readout.rawDuration
         if self.duration != duration { self.duration = duration }
         if errorMessage != nil { errorMessage = nil }
         if browserDetail != nil { browserDetail = nil }
 
-        let key = "\(app)|\(parts[0])|\(parts[1])"
+        let key = "\(app)|\(readout.name)|\(readout.artist)"
         if key != artworkKey {
             artworkKey = key
             updateArtwork(nil)
@@ -464,10 +336,6 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
-    static func seconds(_ text: String) -> Double {
-        guard let value = Double(text.replacingOccurrences(of: ",", with: ".")), value.isFinite else { return 0 }
-        return max(0, value)
-    }
 
     private func clearTrack(source: String?) {
         if self.source != source {
@@ -539,50 +407,6 @@ final class NowPlayingService: ObservableObject {
                  detail: MediaSourceSupport.genericQueueDetail)
     }
 
-    private func updateArtwork(_ image: NSImage?) {
-        artwork = image
-        artworkTint = image.map { Color(nsColor: $0.droppyAverageColor) }
-    }
-
-    /// Spotify exposes an artwork URL. Music exposes raw image data, which is written to a temp file.
-    private func loadArtwork(app: String, key: String) {
-        if app == "Spotify" {
-            execute("tell application \"Spotify\" to return artwork url of current track", reportsErrors: false) { [weak self] urlString in
-                guard let self, self.artworkKey == key, let urlString, let url = URL(string: urlString) else { return }
-                Task { @MainActor in
-                    guard let result = try? await URLSession.shared.data(from: url),
-                          let image = await ImageDownsampler.load(data: result.0, maxPixels: ImageDownsampler.artworkPixels),
-                          self.artworkKey == key else { return }
-                    self.updateArtwork(image)
-                }
-            }
-        } else {
-            let path = (NSTemporaryDirectory() as NSString).appendingPathComponent("droppy-artwork-\(UUID().uuidString).bin")
-            let script = """
-            tell application "Music"
-                set d to raw data of artwork 1 of current track
-                set fh to open for access POSIX file "\(path)" with write permission
-                set eof of fh to 0
-                write d to fh
-                close access fh
-                return "ok"
-            end tell
-            """
-            execute(script, reportsErrors: false) { [weak self] result in
-                guard let self, result == "ok", self.artworkKey == key else {
-                    try? FileManager.default.removeItem(atPath: path)
-                    return
-                }
-                Task { @MainActor in
-                    let image = await ImageDownsampler.load(path: path, maxPixels: ImageDownsampler.artworkPixels)
-                    try? FileManager.default.removeItem(atPath: path)
-                    guard self.artworkKey == key else { return }
-                    self.updateArtwork(image)
-                }
-            }
-        }
-    }
-
     /// Supported players that are already running (never launches one).
     private func runningPlayers() -> [String] {
         if let playersProvider { return playersProvider() }
@@ -593,15 +417,15 @@ final class NowPlayingService: ObservableObject {
         return players
     }
 
-    private func run(_ script: String, completion: @escaping @MainActor () -> Void) {
+    func run(_ script: String, completion: @escaping @MainActor @Sendable () -> Void) {
         execute(script) { _ in
             Task { @MainActor in completion() }
         }
     }
 
-    private func execute(_ script: String, reportsErrors: Bool = true, completion: @escaping @MainActor (String?) -> Void) {
+    func execute(_ script: String, reportsErrors: Bool = true, completion: @escaping @MainActor @Sendable (String?) -> Void) {
         if let scriptExecutor { scriptExecutor(script, completion); return }
-        let finish: @MainActor (Result<String?, MediaScriptFailure>) -> Void = { [weak self] result in
+        let finish: @MainActor @Sendable (Result<String?, MediaScriptFailure>) -> Void = { [weak self] result in
             guard let self else { return }
             switch result {
             case .success(let output):

@@ -1,0 +1,152 @@
+{
+  "delta_after_minus_before_mean": {
+    "cpu_max_percent": -0.00773,
+    "cpu_mean_percent": -0.00064,
+    "footprint_drift_mib": 0.515,
+    "footprint_first_mib": -0.273,
+    "footprint_last_mib": 0.242,
+    "footprint_max_mib": -0.2655,
+    "footprint_min_mib": 0.2505,
+    "package_idle_wakeup_mean_s": 0.03145,
+    "resident_mean_mib": 7.2455,
+    "wakeup_max_s": -0.09645,
+    "wakeup_mean_s": 0.01495
+  },
+  "generated": "2026-12-09T05:40:40+00:00",
+  "mean_of_runs": {
+    "after": {
+      "cpu_max_percent": 0.01126,
+      "cpu_mean_percent": 0.00115,
+      "footprint_drift_mib": 0.0465,
+      "footprint_first_mib": 28.5715,
+      "footprint_last_mib": 28.618,
+      "footprint_max_mib": 28.696,
+      "footprint_min_mib": 28.556,
+      "package_idle_wakeup_mean_s": 0.03885,
+      "resident_mean_mib": 81.6875,
+      "wakeup_max_s": 1.9995,
+      "wakeup_mean_s": 1.11135
+    },
+    "before": {
+      "cpu_max_percent": 0.01899,
+      "cpu_mean_percent": 0.00179,
+      "footprint_drift_mib": -0.4685,
+      "footprint_first_mib": 28.8445,
+      "footprint_last_mib": 28.376,
+      "footprint_max_mib": 28.9615,
+      "footprint_min_mib": 28.3055,
+      "package_idle_wakeup_mean_s": 0.0074,
+      "resident_mean_mib": 74.442,
+      "wakeup_max_s": 2.09595,
+      "wakeup_mean_s": 1.0964
+    }
+  },
+  "method": "relay3-specific pairing: relay3 baseline before-5/6 at f25c50578 versus retry1 after-3/4 isolated offscreen release measurements. The generic idle-controlled-comparison.json glob mixes older after-1/2 runs and is not used for the relay3 verdict.",
+  "runs": {
+    "after": [
+      {
+        "file": "docs/measurements/idle-controlled-after-3.json",
+        "git_commit": "c6db40e92d9309e36766b6514f247ef4aabdf50c",
+        "operator_note": "relay3 isolated offscreen release app; parent shell keeps process alive for controlled sample",
+        "started": "2026-12-09T05:18:05+0000",
+        "summary": {
+          "cpu_ci95_high_percent": 0.00173,
+          "cpu_ci95_low_percent": 0.00081,
+          "cpu_max_percent": 0.01413,
+          "cpu_mean_percent": 0.00127,
+          "elapsed_s": 600.85,
+          "footprint_drift_mib": 0.015,
+          "footprint_first_mib": 28.298,
+          "footprint_last_mib": 28.313,
+          "footprint_max_mib": 28.407,
+          "footprint_min_mib": 28.267,
+          "package_idle_wakeup_mean_s": 0.0592,
+          "resident_mean_mib": 76.376,
+          "samples_used": 108,
+          "total_samples": 120,
+          "wakeup_max_s": 1.9991,
+          "wakeup_mean_s": 1.1059,
+          "warmup_discarded": 12
+        }
+      },
+      {
+        "file": "docs/measurements/idle-controlled-after-4.json",
+        "git_commit": "a40e3eed90e2a6f36171cd427ed1db43e404dfed",
+        "operator_note": "relay3 isolated offscreen release app; second repeated controlled sample",
+        "started": "2026-12-09T05:29:04+0000",
+        "summary": {
+          "cpu_ci95_high_percent": 0.00138,
+          "cpu_ci95_low_percent": 0.00068,
+          "cpu_max_percent": 0.00838,
+          "cpu_mean_percent": 0.00103,
+          "elapsed_s": 600.934,
+          "footprint_drift_mib": 0.078,
+          "footprint_first_mib": 28.845,
+          "footprint_last_mib": 28.923,
+          "footprint_max_mib": 28.985,
+          "footprint_min_mib": 28.845,
+          "package_idle_wakeup_mean_s": 0.0185,
+          "resident_mean_mib": 86.999,
+          "samples_used": 108,
+          "total_samples": 120,
+          "wakeup_max_s": 1.9999,
+          "wakeup_mean_s": 1.1168,
+          "warmup_discarded": 12
+        }
+      }
+    ],
+    "before": [
+      {
+        "file": "docs/measurements/idle-controlled-before-5.json",
+        "git_commit": "f25c505786243abe701a7a38e7453fec70b388df",
+        "operator_note": "relay3 baseline isolated release app; closed island; debug suite compiling/running concurrently; process metrics only",
+        "started": "2026-12-09T02:41:43+0000",
+        "summary": {
+          "cpu_ci95_high_percent": 0.00273,
+          "cpu_ci95_low_percent": 0.00135,
+          "cpu_max_percent": 0.02111,
+          "cpu_mean_percent": 0.00204,
+          "elapsed_s": 600.966,
+          "footprint_drift_mib": -0.031,
+          "footprint_first_mib": 28.907,
+          "footprint_last_mib": 28.876,
+          "footprint_max_mib": 29.032,
+          "footprint_min_mib": 28.735,
+          "package_idle_wakeup_mean_s": 0.0019,
+          "resident_mean_mib": 75.675,
+          "samples_used": 108,
+          "total_samples": 120,
+          "wakeup_max_s": 2.1953,
+          "wakeup_mean_s": 1.1019,
+          "warmup_discarded": 12
+        }
+      },
+      {
+        "file": "docs/measurements/idle-controlled-before-6.json",
+        "git_commit": "f25c505786243abe701a7a38e7453fec70b388df",
+        "operator_note": "relay3 baseline isolated release app; closed island; repeat run 2; optimized suite compiling/running concurrently; process metrics only",
+        "started": "2026-12-09T02:52:21+0000",
+        "summary": {
+          "cpu_ci95_high_percent": 0.00203,
+          "cpu_ci95_low_percent": 0.00103,
+          "cpu_max_percent": 0.01687,
+          "cpu_mean_percent": 0.00153,
+          "elapsed_s": 600.895,
+          "footprint_drift_mib": -0.906,
+          "footprint_first_mib": 28.782,
+          "footprint_last_mib": 27.876,
+          "footprint_max_mib": 28.891,
+          "footprint_min_mib": 27.876,
+          "package_idle_wakeup_mean_s": 0.0129,
+          "resident_mean_mib": 73.209,
+          "samples_used": 108,
+          "total_samples": 120,
+          "wakeup_max_s": 1.9966,
+          "wakeup_mean_s": 1.0909,
+          "warmup_discarded": 12
+        }
+      }
+    ]
+  },
+  "scope": "Observational per-process counters on one host. Isolated offscreen release app, closed island. Ordinary host activity is not suppressed; before runs had concurrent debug-suite work and are conservative as a baseline. Not a whole-app power claim."
+}

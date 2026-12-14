@@ -51,7 +51,7 @@ showed only its group name.
 
 Fix: `ShortcutsPane` now shows a "Shortcut conflict" row with
 `launcher.hotkeyAdvisories.first?.message`
-(`SettingsLockAndShortcutsPanes.swift:135-138`), and every all-shortcuts row
+(`SettingsLockPane.swift / SettingsShortcutsPane.swift:135-138`), and every all-shortcuts row
 uses the new pure `ShortcutCenter.rowSubtitle(for:combos:refused:)`
 (`ShortcutCenter.swift:249`, view at `:112`), which names the known rival on a
 proactive collision and the full refusal reason when Carbon said no. New

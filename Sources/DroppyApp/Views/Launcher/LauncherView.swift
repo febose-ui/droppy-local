@@ -5,7 +5,13 @@ import SwiftUI
 /// reachable without the pointer; every row has a real activation behind it.
 struct LauncherView: View {
     @ObservedObject var center: LauncherCenter
+    var onClose: (() -> Void)? = nil
     @ObservedObject private var l10n = L10n.shared
+
+    private func dismiss() {
+        onClose?()
+        center.close()
+    }
     @FocusState private var isSearching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -34,7 +40,7 @@ struct LauncherView: View {
         }
         .id(l10n.revision)
         .frame(width: Self.contentSize.width, height: Self.contentSize.height)
-        .background(Color(hex: "#0B0B0E"))
+        .background(DroppyUI.Palette.launcherBackground)
         .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
@@ -51,7 +57,7 @@ struct LauncherView: View {
         }
         .onChange(of: center.query) { _, _ in publishCount = 0 }
         .onChange(of: center.resultsVersion) { _, _ in publishCount += 1 }
-        .onExitCommand { center.close() }
+        .onExitCommand { dismiss() }
     }
 
     private var header: some View {
@@ -65,19 +71,21 @@ struct LauncherView: View {
                 set: { center.setQuery($0) }
             ))
             .textFieldStyle(.plain)
-            .font(DroppyUI.font(15))
+            .accessibilityLabel(L10n.s("Search Pulse"))
+            .font(DroppyUI.titleFont())
+            .frame(height: DroppyUI.scaled(18))
             .foregroundStyle(DroppyUI.text)
             .focused($isSearching)
             .onSubmit { submit() }
             .onKeyPress(.upArrow) { moveSelection(-1); return .handled }
             .onKeyPress(.downArrow) { moveSelection(1); return .handled }
             .onKeyPress(.return) { submit(); return .handled }
-            .onKeyPress(.escape) { center.close(); return .handled }
+            .onKeyPress(.escape) { dismiss(); return .handled }
             // A real target for the key cap: the glyph stays small, but the
             // click area is a full pointer-sized square.
-            Button { center.close() } label: {
+            Button { dismiss() } label: {
                 Text(L10n.s("esc"))
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
@@ -151,7 +159,7 @@ struct LauncherView: View {
                     .truncationMode(.tail)
                 if let detail {
                     Text(detail)
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -160,7 +168,7 @@ struct LauncherView: View {
             Spacer(minLength: 0)
             if !isError {
                 Text(L10n.s("↵ copy"))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize()
             }
@@ -218,7 +226,7 @@ struct LauncherView: View {
             Image(systemName: group.symbol)
                 .font(.system(size: 9))
             Text(group.title.uppercased())
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
             Spacer()
         }
         .foregroundStyle(DroppyUI.textTertiary)
@@ -241,13 +249,13 @@ struct LauncherView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)
-                        .font(DroppyUI.font(12.5, .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     if let subtitle = item.subtitle, !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(DroppyUI.font(9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -280,7 +288,7 @@ struct LauncherView: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .accessibilityHidden(true)
             Text(center.query.isEmpty ? L10n.s("Type to search with Pulse") : L10n.f("No matches for “%@”", center.query))
-                .font(DroppyUI.font(12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
@@ -288,7 +296,7 @@ struct LauncherView: View {
                 .frame(maxWidth: 420)
             if center.query.isEmpty {
                 Text(L10n.s("Try an app, a file, a setting, or maths like 12 * (3 + 4)."))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 360)
@@ -306,7 +314,7 @@ struct LauncherView: View {
             hint(L10n.s("esc"), L10n.s("close"))
             Spacer()
             Text(L10n.s("Pulse"))
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .accessibilityHidden(true)
         }
@@ -318,10 +326,10 @@ struct LauncherView: View {
     private func hint(_ key: String, _ label: String) -> some View {
         HStack(spacing: 4) {
             Text(key)
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
             Text(label)
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(DroppyUI.textTertiary)
         }
         .accessibilityElement(children: .combine)

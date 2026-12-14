@@ -81,7 +81,7 @@ struct ClipboardPane: View {
                     .opacity(noEntryLimit ? 0.45 : 1)
                     SToggleRow(L10n.s("No entry limit"), key: SettingsKey.noEntryLimit, help: L10n.s("Keep entries without a cap."))
                     SMenuRow(title: L10n.s("Keep entries for"), help: L10n.s("Delete entries older than this. Pinned clips stay."), key: "clipboard.keepFor", options: ["1 day", "1 week", "1 month", "∞ Forever"], selected: "∞ Forever")
-                    SRow(title: L10n.s("Size cap"), help: L10n.s("Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 turns the cap off.")) {
+                    SRow(title: L10n.s("Size cap"), help: L10n.s("Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 uses the 1,000 MB safety cap.")) {
                         HStack(spacing: 9) {
                             Stepper("", value: $sizeCapMB, in: 0...1000, step: 10)
                                 .labelsHidden()
@@ -89,11 +89,11 @@ struct ClipboardPane: View {
                                 .accessibilityLabel(L10n.s("Size cap"))
                                 .accessibilityValue(sizeCapText)
                             Text(sizeCapText)
-                                .font(.system(size: 13))
+                                .font(DroppyUI.emphasisFont())
                                 .fixedSize()
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, DroppyUI.Space.m)
                                 .frame(height: 26)
-                                .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: SettingsMetrics.chipRadius, style: .continuous))
                                 .accessibilityHidden(true)
                         }
                     }
@@ -151,7 +151,7 @@ struct ClipboardPane: View {
     }
 
     private var sizeCapText: String {
-        sizeCapMB == 0 ? L10n.s("Off") : L10n.f("%lld MB", sizeCapMB)
+        L10n.f("%lld MB", sizeCapMB == 0 ? ClipboardService.absoluteMaximumSizeCapMB : sizeCapMB)
     }
 
     /// Clearing keeps a 20-second undo in the service; the row appears only
@@ -271,80 +271,90 @@ struct SyncProblemNotice: View {
 /// when there is nothing behind it.
 struct ClipboardStatusNotice: View {
     var symbol = "exclamationmark.triangle.fill"
-    var tint = Color(hex: "#F0B249")
+    var tint = DroppyUI.caution
     let title: String
     let detail: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 15))
+                .font(DroppyUI.systemFont(.s15))
                 .foregroundStyle(tint)
                 .frame(width: 18)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                 Text(detail)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(DroppyUI.Space.ml)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.f("%@. %@", title, detail))
     }
 }
 
 struct ClipCardsMock: View {
+    /// The bleed past the banner's bottom edge is a default-type detail. Once
+    /// the labels scale with Dynamic Type, keeping it would push them outside
+    /// the blue banner and leave them floating on the pane, so they stay
+    /// inside instead.
+    static func bleedsBelowBanner(scale: CGFloat = DroppyUI.typeScale) -> Bool {
+        scale < 1.05
+    }
+
+    private var bleedsBelowBanner: Bool { Self.bleedsBelowBanner() }
+
     var body: some View {
         HStack(spacing: 7) {
-            card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
-                Image(systemName: "photo").font(.system(size: 26)).foregroundStyle(.white.opacity(0.4))
+            card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: DroppyUI.Palette.screenshotBlue) {
+                Image(systemName: "photo").font(DroppyUI.font(26)).foregroundStyle(DroppyUI.whiteForeground(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            card(kind: L10n.s("Text"), symbol: "minus", tint: Color(hex: "#FBBF24")) {
+            card(kind: L10n.s("Text"), symbol: "minus", tint: DroppyUI.caution) {
                 sample(L10n.s("Meeting moved to three, notes are in the shared folder."))
             }
-            card(kind: L10n.s("Work"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
+            card(kind: L10n.s("Work"), symbol: "circle.fill", tint: DroppyUI.Palette.screenshotBlue) {
                 sample(L10n.s("Back up the project before Friday and tag the release."))
             }
         }
         .padding(7)
-        .background(.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 12)
+        .background(.black, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
+        .padding(.horizontal, DroppyUI.Space.ml)
         .padding(.top, 50)
-        .padding(.bottom, -14)
+        .padding(.bottom, bleedsBelowBanner ? -14 : 8)
     }
 
     private func sample(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 9, weight: .medium))
+            .font(DroppyUI.captionFont(.medium))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(10)
+            .padding(DroppyUI.Space.m)
     }
 
     private func card<Content: View>(selected: Bool = false, kind: String, symbol: String, tint: Color, @ViewBuilder content: () -> Content) -> some View {
         ZStack(alignment: .bottom) {
             content()
             HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 6)).foregroundStyle(tint)
-                Text(kind).font(.system(size: 8, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: symbol).font(DroppyUI.captionFont()).foregroundStyle(tint)
+                Text(kind).font(DroppyUI.captionFont(.bold)).foregroundStyle(.white)
             }
-            .padding(.horizontal, 8)
-            .frame(height: 18)
+            .padding(.horizontal, DroppyUI.Space.sm)
+            .frame(minHeight: 18 * DroppyUI.typeScale)
             .background(.white.opacity(selected ? 0.12 : 0), in: Capsule())
-            .padding(.bottom, 4)
+            .padding(.bottom, DroppyUI.Space.xs)
         }
         .frame(maxWidth: .infinity)
-        .background(Color(hex: "#1A1A1A"), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(DroppyUI.Palette.recessedPanel, in: RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(selected ? .white.opacity(0.9) : .white.opacity(0.12), lineWidth: selected ? 2 : 1)
+            RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
+                .strokeBorder(selected ? .white.opacity(DroppyUI.Opacity.a90) : .white.opacity(DroppyUI.Opacity.a12), lineWidth: selected ? 2 : 1)
         }
     }
 }

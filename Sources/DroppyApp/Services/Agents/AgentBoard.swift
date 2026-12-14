@@ -20,11 +20,11 @@ enum AgentDisplayState: Int, Comparable, CaseIterable, Sendable {
     var tint: Color {
         switch self {
         case .waiting: DroppyUI.amber
-        case .errored: DroppyUI.test
-        case .stuck: Color(hex: "#FF8A65")
+        case .errored: DroppyUI.danger
+        case .stuck: DroppyUI.agentStuck
         // Working is a soft sky that breathes; green is kept for Done.
-        case .running: DroppyUI.rest
-        case .done: Color(hex: "#34D399")
+        case .running: DroppyUI.activity
+        case .done: DroppyUI.success
         case .observing: Color.white.opacity(0.42)
         }
     }

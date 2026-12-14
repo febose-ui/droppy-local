@@ -25,7 +25,7 @@ enum LocalZipArchiver {
     static func createArchive(for urls: [URL], at destination: URL) async throws {
         guard !urls.isEmpty else { throw Failure.emptySelection }
         let paths = urls.map(\.path)
-        try await Task.detached(priority: .utility) {
+        try await StructuredOffMain.immediate(priority: .utility) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
             process.arguments = ["-q", "-y", "-r", destination.path] + paths
@@ -41,6 +41,6 @@ enum LocalZipArchiver {
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 throw Failure.commandFailed(detail)
             }
-        }.value
+        }
     }
 }

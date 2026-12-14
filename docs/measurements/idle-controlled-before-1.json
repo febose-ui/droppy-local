@@ -1,17 +1,17 @@
 {
   "tag": "before-1",
-  "invocation": "scripts/measure-idle-controlled.sh run before-1 --note final build; closed island; Spotify running; host idle",
+  "invocation": "scripts/measure-idle-controlled.sh run before-1 --pid 58196 --force --note relay1 baseline; isolated offscreen review app; no island open; installed app untouched",
   "sampler": "scripts/idle-sample.c (proc_pid_rusage, CLOCK_MONOTONIC, 5 s cadence, read-only)",
   "sampler_exit_code": 0,
-  "pid": 44443,
-  "droppy_command": "/Applications/Droppy Local.app/Contents/MacOS/DroppyApp -settings.diagnostics.hangStacks 1",
+  "pid": 58196,
+  "droppy_command": ".build/release/DroppyApp",
   "build": {
-    "kind": "installed",
-    "app_path": "/Applications/Droppy Local.app",
-    "bundle_id": "local.febose.droppy",
-    "version": "1.0.0",
-    "git_commit": "7e5c39105133fa9d3cab521432c7f360d2b2c9a3",
-    "binary_sha256": "3fdb5af330eb42be397bbf0e971e5aa1081f033328f67deb6ab2e9214bd3e2be"
+    "kind": "other",
+    "app_path": "",
+    "bundle_id": "",
+    "version": "",
+    "git_commit": "240724c310cfa1fe3dbb09e964f429e53da3418c",
+    "binary_sha256": ""
   },
   "host": {
     "macos": "26.6.1", "build": "25G76",
@@ -21,11 +21,11 @@
   "context": {
     "other_players_running_before": {"Spotify": true, "Music": false},
     "other_players_running_after": {"Spotify": true, "Music": false},
-    "notable_process_counts_before": {"claude": 0, "codex": 0, "node": 17},
-    "notable_process_counts_after": {"claude": 0, "codex": 0, "node": 12},
+    "notable_process_counts_before": {"claude": 0, "codex": 0, "node": 7},
+    "notable_process_counts_after": {"claude": 0, "codex": 0, "node": 7},
     "apps_started_by_probe": [],
     "apps_quit_by_probe": [],
-    "operator_note": "final build; closed island; Spotify running; host idle"
+    "operator_note": "relay1 baseline; isolated offscreen review app; no island open; installed app untouched"
   },
   "protocol": {
     "requested_samples": 120,
@@ -34,7 +34,7 @@
     "warmup_samples_discarded": 12,
     "warmup_seconds_discarded": 60,
     "warmup_reason": "The first N samples absorb launch/settle effects, first-touch page faults and sampler startup; discarding them makes footprint_first a settled, comparable baseline across phases. Raw CSV keeps all samples.",
-    "started": "2026-11-17T09:42:58+0000", "finished": "2026-11-17T09:52:59+0000"
+    "started": "2026-12-08T20:08:01+0000", "finished": "2026-12-08T20:18:02+0000"
   },
   "valid": true,
   "validity_notes": "",
@@ -42,25 +42,25 @@
     "total_samples": 120,
     "warmup_discarded": 12,
     "samples_used": 108,
-    "elapsed_s": 600.410,
-    "cpu_mean_percent": 0.03120,
-    "cpu_max_percent": 0.13680,
-    "wakeup_mean_s": 19.1148,
-    "wakeup_max_s": 46.9866,
-    "package_idle_wakeup_mean_s": 1.3546,
-    "footprint_first_mib": 41.157,
-    "footprint_last_mib": 45.517,
-    "footprint_min_mib": 41.095,
-    "footprint_max_mib": 50.048,
-    "footprint_drift_mib": 4.360,
-    "resident_mean_mib": 60.208,
-    "cpu_ci95_low_percent": 0.02698,
-    "cpu_ci95_high_percent": 0.03542
+    "elapsed_s": 600.657,
+    "cpu_mean_percent": 0.00260,
+    "cpu_max_percent": 0.04785,
+    "wakeup_mean_s": 1.3004,
+    "wakeup_max_s": 1.7982,
+    "package_idle_wakeup_mean_s": 0.0832,
+    "footprint_first_mib": 28.126,
+    "footprint_last_mib": 28.345,
+    "footprint_min_mib": 28.126,
+    "footprint_max_mib": 28.485,
+    "footprint_drift_mib": 0.219,
+    "resident_mean_mib": 76.225,
+    "cpu_ci95_low_percent": 0.00154,
+    "cpu_ci95_high_percent": 0.00367
   },
   "confidence_interval_95": {
     "cpu_percent": {
-      "low": 0.02698,
-      "high": 0.03542
+      "low": 0.00154,
+      "high": 0.00367
     },
     "method": "mean +/- 1.96 * SEM over retained samples (sample SD / sqrt(n))",
     "caveat": "Five-second samples are autocorrelated, so this interval overstates precision. The primary confidence statement is the min/max across the two repeated runs in idle-controlled-comparison.json."

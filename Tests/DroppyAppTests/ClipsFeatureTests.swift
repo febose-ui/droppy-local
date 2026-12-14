@@ -92,16 +92,17 @@ final class ClipsFeatureTests: XCTestCase {
                        "the newcomer stays even though it alone exceeds the cap; older clips go")
     }
 
-    /// 0 means no cap, independent of the entry-count limit.
-    func testZeroCapDisablesEnforcement() {
+    /// 0 is the finite safety backstop, independent of the entry-count limit.
+    func testZeroCapUsesHardSafetyBackstop() {
         let (service, _) = makeService(capMB: 0)
         XCTAssertEqual(service.sizeCapMB, 0)
+        XCTAssertEqual(service.sizeCapBytes, Int64(ClipboardService.absoluteMaximumSizeCapMB) * 1_024 * 1_024)
         let now = Date()
         for index in 0..<4 {
             service.recordCapture(textClip(Character("\(index)"), bytes: 2 * 1024 * 1024,
                                            date: now.addingTimeInterval(Double(-index))))
         }
-        XCTAssertEqual(service.items.count, 4, "no cap means nothing is evicted")
+        XCTAssertEqual(service.items.count, 4, "small histories stay below the hard safety backstop")
     }
 
     /// Evicting a copied image must delete the cached file under ClipImages,

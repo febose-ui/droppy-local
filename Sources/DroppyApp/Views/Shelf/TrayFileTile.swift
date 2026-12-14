@@ -32,29 +32,27 @@ struct TrayFileTile: View {
         _notice = State(initialValue: notice)
     }
 
-    private var missing: Bool { item.isMissing() }
-    /// Parked through the reviewed flow and since altered: unusable until
-    /// re-reviewed, exactly like a missing file, but with its own label.
     private var stale: Bool { tray.staleEvidence.contains(item.id) }
-    private var unavailable: Bool { missing || stale }
     private var canRelink: Bool { tray.canRelink(item) }
 
     var body: some View {
+        let missing = item.isMissing()
+        let unavailable = missing || stale
         VStack(spacing: 4) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
+            Image(nsImage: ClipFileIcon.icon(forPath: item.path))
                 .resizable()
                 .frame(width: 44, height: 44)
                 .opacity(unavailable ? 0.45 : 1)
                 .overlay(alignment: .topLeading) {
                     if item.copyFailed {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(.orange)
                     }
                 }
             Text(item.name)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.white.opacity(unavailable ? 0.45 : 0.8))
+                .font(DroppyUI.captionFont(.medium))
+                .foregroundStyle(DroppyUI.whiteForeground(unavailable ? 0.45 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 66)
@@ -69,25 +67,25 @@ struct TrayFileTile: View {
                     .accessibilityHidden(notice.offersLocate)
             } else if item.preparedCopy != nil {
                 Text(L10n.s("Copy"))
-                    .font(.system(size: 7, weight: .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.accent)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, DroppyUI.Space.xs)
                     .padding(.vertical, 1)
                     .background(DroppyUI.accent.opacity(0.12), in: Capsule())
                     .help(L10n.s("Drag hands the prepared copy: the exact verified bytes, unaffected by later edits."))
             } else if stale {
                 Text(L10n.s("Changed"))
-                    .font(.system(size: 7, weight: .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.amber)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, DroppyUI.Space.xs)
                     .padding(.vertical, 1)
                     .background(DroppyUI.amber.opacity(0.12), in: Capsule())
                     .help(L10n.s("This file changed after it was reviewed. Review it again or remove it."))
             } else if missing {
                 Text(L10n.s("Missing"))
-                    .font(.system(size: 7, weight: .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.amber)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, DroppyUI.Space.xs)
                     .padding(.vertical, 1)
                     .background(DroppyUI.amber.opacity(0.12), in: Capsule())
             }
@@ -125,7 +123,7 @@ struct TrayFileTile: View {
                 // drag surface keeps working around it.
                 VStack(spacing: 4) {
                     Color.clear.frame(width: 44, height: 44)
-                    Text(item.name).font(.system(size: 9, weight: .medium)).lineLimit(1).hidden()
+                    Text(item.name).font(DroppyUI.captionFont(.medium)).lineLimit(1).hidden()
                     Button { locateFile(resuming: blockedAction) } label: { noticeLine(notice) }
                         .buttonStyle(DroppyPressStyle())
                         .help(notice.detail)
@@ -138,7 +136,7 @@ struct TrayFileTile: View {
         .overlay(alignment: .topLeading) {
             if isSelected {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 14))
+                    .font(DroppyUI.titleFont())
                     .foregroundStyle(.white, DroppyUI.accent)
                     .padding(3)
             }
@@ -149,7 +147,7 @@ struct TrayFileTile: View {
                     if canRelink {
                         Button { locateFile() } label: {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(.white.opacity(0.9))
                         }
                         .buttonStyle(DroppyPressStyle())
@@ -158,8 +156,8 @@ struct TrayFileTile: View {
                     }
                     Button { tray.togglePin(id: item.id) } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
-                            .font(.system(size: 11))
-                            .foregroundStyle(item.pinned ? DroppyUI.amber : .white.opacity(0.8))
+                            .font(DroppyUI.bodyFont())
+                            .foregroundStyle(item.pinned ? DroppyUI.amber : DroppyUI.whiteForeground(0.8))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(item.pinned ? L10n.s("Unpin · keep through retention") : L10n.s("Pin · keep through retention"))
@@ -167,8 +165,8 @@ struct TrayFileTile: View {
                     if hovering {
                         Button { tray.remove(item) } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .font(DroppyUI.emphasisFont())
+                                .foregroundStyle(DroppyUI.whiteForeground(0.8))
                         }
                         .buttonStyle(DroppyPressStyle())
                         .help(L10n.s("Remove from Basket"))
@@ -250,17 +248,17 @@ struct TrayFileTile: View {
         HStack(spacing: 2) {
             if notice.offersLocate {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: TrayTileNotice.fontSize, weight: .bold))
+                    .font(DroppyUI.font(TrayTileNotice.fontSize, .bold))
             }
             Text(notice.short)
         }
-            .font(.system(size: TrayTileNotice.fontSize, weight: .semibold))
-            .foregroundStyle(Color(hex: "#FF453A"))
+            .font(DroppyUI.font(TrayTileNotice.fontSize, .semibold))
+            .foregroundStyle(DroppyUI.Palette.missingFileRed)
             .lineLimit(1)
             .minimumScaleFactor(TrayTileNotice.minimumScale)
             .padding(.horizontal, notice.offersLocate ? TrayTileNotice.buttonPadding : 0)
             .padding(.vertical, notice.offersLocate ? 1 : 0)
-            .background(Color(hex: "#FF453A").opacity(notice.offersLocate ? 0.14 : 0), in: Capsule())
+            .background(DroppyUI.Palette.missingFileRed.opacity(notice.offersLocate ? 0.14 : 0), in: Capsule())
             .frame(width: TrayTileNotice.width)
     }
 
@@ -336,160 +334,3 @@ struct TrayFileTile: View {
 
 /// An AppKit drag rather than `.onDrag`, which can't say whether the file
 /// actually landed somewhere. Auto-remove needs to know.
-struct TrayDragSource: NSViewRepresentable {
-    /// Drags started here, so the Basket doesn't answer the app's own.
-    @MainActor static var activeDrags = 0
-
-    let url: URL
-    var additionalURLs: [URL] = []
-    var onClick: (() -> Void)? = nil
-    /// Called whenever a drag this view started ends, with the operation the
-    /// destination chose (`.none` when cancelled). Optional so every existing
-    /// caller keeps its current behaviour untouched.
-    var onDragEnded: ((NSDragOperation) -> Void)? = nil
-    /// False while the recorded file is missing: no drag, no Quick Look.
-    var fileAvailable = true
-    /// Fresh URL resolution at action time. When set, drag/Quick Look and
-    /// accessibility actions ask it *now* instead of trusting the
-    /// render-time `url`/`additionalURLs` snapshot — a file moved or
-    /// replaced on disk after the tile rendered must not be dispatched.
-    /// An empty result means "nothing may be dispatched".
-    var urlProvider: (() -> [URL])? = nil
-    /// Called once with the backing view so transient UI (the share
-    /// picker) can anchor to the tile itself.
-    var onSourceView: ((SourceView) -> Void)? = nil
-    /// The tray row this surface acts for, so transient UI never anchors
-    /// to a view armed for a different row.
-    var itemID: UUID? = nil
-    /// The tile's current notice, read as this surface's accessibility help
-    /// while it shows.
-    var noticeHelp: String? = nil
-    let onDelivered: () -> Void
-
-    /// A stable box the tile keeps in @State: the representable fires
-    /// `onSourceView` once, and storing the view here must not itself
-    /// trigger view updates.
-    final class SourceViewBox {
-        weak var view: SourceView?
-    }
-
-    func makeNSView(context: Context) -> SourceView {
-        let view = SourceView()
-        view.representedItemID = itemID
-        onSourceView?(view)
-        return view
-    }
-
-    func updateNSView(_ view: SourceView, context: Context) {
-        view.url = url
-        view.additionalURLs = additionalURLs
-        view.onClick = onClick
-        view.fileAvailable = fileAvailable
-        view.urlProvider = urlProvider
-        view.representedItemID = itemID
-        view.setAccessibilityRole(.button)
-        if additionalURLs.isEmpty {
-            view.setAccessibilityLabel(fileAvailable
-                                       ? L10n.f("Preview %@", url.lastPathComponent)
-                                       : L10n.f("Missing file %@", url.lastPathComponent))
-        } else {
-            view.setAccessibilityLabel(L10n.f("Copy %lld files", additionalURLs.count + 1))
-        }
-        view.setAccessibilityHelp(noticeHelp ?? (fileAvailable
-                                  ? L10n.s("Press Space for Quick Look. Drag to copy this file.")
-                                  : L10n.s("This file is missing. Choose Locate File… from the menu.")))
-        view.onDelivered = onDelivered
-        view.onDragEnded = onDragEnded
-    }
-
-    final class SourceView: NSView, NSDraggingSource {
-        var url: URL?
-        var additionalURLs: [URL] = []
-        var onClick: (() -> Void)?
-        var fileAvailable = true
-        var urlProvider: (() -> [URL])?
-        var representedItemID: UUID?
-        var onDelivered: (() -> Void)?
-        var onDragEnded: ((NSDragOperation) -> Void)?
-        private var mouseDown: NSEvent?
-        /// The island can collapse mid-drag; stay alive to hear how it ended.
-        private var keepAlive: SourceView?
-
-        /// The URLs an action may dispatch right now. A provider re-verifies
-        /// availability (and path) at the moment of the gesture instead of
-        /// trusting what the tile looked like when it last rendered; without
-        /// one, the render-time `fileAvailable`/URLs decide as before.
-        func actionURLs() -> [URL] {
-            if let urlProvider { return urlProvider() }
-            guard fileAvailable, let url else { return [] }
-            return [url] + additionalURLs
-        }
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override var acceptsFirstResponder: Bool { true }
-        override var needsPanelToBecomeKey: Bool { true }
-        override func mouseDown(with event: NSEvent) {
-            window?.makeFirstResponder(self)
-            mouseDown = event
-        }
-        override func mouseUp(with event: NSEvent) {
-            let clicked = mouseDown != nil && Self.isClick(in: bounds, at: convert(event.locationInWindow, from: nil))
-            mouseDown = nil
-            if clicked { onClick?() }
-        }
-
-        /// `bounds.contains` skips the rect's right column and top row (the
-        /// max-X and max-Y edges), so a release landing exactly there silently
-        /// did nothing. The shared `pointerHolds` is inclusive on every edge.
-        static func isClick(in bounds: NSRect, at point: NSPoint) -> Bool {
-            NotchPanel.pointerHolds(point, frame: bounds, margin: 0)
-        }
-        override func keyDown(with event: NSEvent) {
-            if event.keyCode == 36, let onClick { onClick() }
-            else if event.keyCode == 49, let url = actionURLs().first { FilePreviewWindow.shared.show(url) }
-            else { super.keyDown(with: event) }
-        }
-        override func accessibilityPerformPress() -> Bool {
-            if let onClick { onClick(); return true }
-            guard let url = actionURLs().first else { return false }
-            FilePreviewWindow.shared.show(url)
-            return true
-        }
-
-        override func mouseDragged(with event: NSEvent) {
-            let urls = actionURLs()
-            guard let start = mouseDown, !urls.isEmpty,
-                  hypot(event.locationInWindow.x - start.locationInWindow.x,
-                        event.locationInWindow.y - start.locationInWindow.y) > 3 else { return }
-            mouseDown = nil
-            let items = Self.draggingItems(urls: urls, bounds: bounds,
-                image: NSWorkspace.shared.icon(forFile: urls[0].path))
-            keepAlive = self
-            TrayDragSource.activeDrags += 1
-            let session = beginDraggingSession(with: items, event: event, source: self)
-            if items.count > 1 { session.draggingFormation = .stack }
-        }
-
-        /// One dragging item per distinct file, so a repeated path never drags twice.
-        static func draggingItems(urls: [URL], bounds: NSRect, image: NSImage) -> [NSDraggingItem] {
-            var seen = Set<URL>()
-            return urls.filter { seen.insert($0).inserted }.map { url in
-                let item = NSDraggingItem(pasteboardWriter: url as NSURL)
-                item.setDraggingFrame(NSRect(x: (bounds.width - 44) / 2, y: bounds.height - 48, width: 44, height: 44), contents: image)
-                return item
-            }
-        }
-
-        func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-            [.copy, .generic]
-        }
-
-        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-            if operation != [] { onDelivered?() }
-            // New callers can inspect the real operation; existing ones leave
-            // this nil, so their delivery behaviour is unchanged.
-            onDragEnded?(operation)
-            TrayDragSource.activeDrags -= 1
-            keepAlive = nil
-        }
-    }
-}

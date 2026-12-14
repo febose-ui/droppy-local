@@ -24,7 +24,7 @@ struct CallCard: View {
 
             if let lastResult {
                 Text(lastResult.statusLine)
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -52,13 +52,13 @@ struct CallCard: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title)
-                    .font(DroppyUI.font(12.5, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(session.title)
                 Text(session.providerName)
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -100,14 +100,14 @@ struct CallCard: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: control.symbolName)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                 Text(control.label)
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 if unavailable != nil {
                     Text(L10n.s("Not controllable"))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)

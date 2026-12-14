@@ -45,24 +45,18 @@ enum MetadataStripper {
 
     private static func uniqueOutput(for url: URL, ext: String, suffix: String, folder: URL?) -> URL {
         let parent = folder ?? url.deletingLastPathComponent()
-        let base = "\(url.deletingPathExtension().lastPathComponent) \(suffix)"
-        var candidate = parent.appendingPathComponent(base).appendingPathExtension(ext)
-        var number = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = parent.appendingPathComponent("\(base) \(number)").appendingPathExtension(ext)
-            number += 1
-        }
-        return candidate
+        let stem = url.deletingPathExtension().lastPathComponent
+        return TransformOutputNaming.uniqueFile(stem: stem, suffix: " \(suffix)", extension: ext, in: parent)
     }
 
     @discardableResult
     static func stripImage(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
                   let raw = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else {
-                throw TransformError.unreadable
+                throw TransformError.unreadableInput(url.lastPathComponent)
             }
             let present = Set(raw.keys)
             let removed = removedFields(present: present, target: .image)
@@ -81,14 +75,14 @@ enum MetadataStripper {
                 note: removed.isEmpty ? L10n.s("No metadata found") : L10n.f("Removed %@", removed.joined(separator: ", ")),
                 removedFields: removed
             )
-        }.value
+        }
     }
 
     @discardableResult
     static func stripPDF(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
-            guard let document = PDFDocument(url: url) else { throw TransformError.unreadable }
+            guard let document = PDFDocument(url: url) else { throw TransformError.unreadableInput(url.lastPathComponent) }
             var attributes = document.documentAttributes ?? [:]
             let present = Set(attributes.keys.compactMap { $0 as? String })
             let removed = removedFields(present: present, target: .pdf)
@@ -104,6 +98,6 @@ enum MetadataStripper {
                 note: removed.isEmpty ? L10n.s("No metadata found") : L10n.f("Removed %@", removed.joined(separator: ", ")),
                 removedFields: removed
             )
-        }.value
+        }
     }
 }

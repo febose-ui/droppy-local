@@ -153,14 +153,12 @@ enum RichTextClipboard {
         return RichCapture(plainText: text, rtfData: boundedRTFData(from: clean))
     }
 
-    private static let htmlScriptTagRegex = try! NSRegularExpression(pattern: #"(?is)<script\b[^>]*>.*?</script>|<script\b[^>]*/?>"#)
-    private static let htmlRemoteImgRegex = try! NSRegularExpression(pattern: #"(?is)<img\b[^>]*\bsrc\s*=\s*['"]?https?://[^>]*>"#)
 
     /// Drops scripts and remote image tags before Foundation parses the HTML,
     /// then removes any remaining attachments or unsafe links.
     static func sanitizedAttributedString(fromHTML html: String) -> NSAttributedString? {
-        var cleaned = strip(htmlScriptTagRegex, in: html)
-        cleaned = strip(htmlRemoteImgRegex, in: cleaned)
+        var cleaned = strip(StaticRegexes.htmlScriptTag, in: html)
+        cleaned = strip(StaticRegexes.htmlRemoteImage, in: cleaned)
         guard let data = cleaned.data(using: .utf8) else { return nil }
         return try? NSAttributedString(data: data, options: [
             .documentType: NSAttributedString.DocumentType.html,

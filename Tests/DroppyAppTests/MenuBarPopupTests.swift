@@ -64,13 +64,17 @@ final class MenuBarPopupTests: XCTestCase {
         XCTAssertTrue(source.contains(".accessibilityValue(noteText)"),
                       "the preview exposes the complete pinned note even when visually truncated")
         XCTAssertTrue(source.contains(#".accessibilityLabel(L10n.s("System status"))"#))
+        XCTAssertTrue(source.contains("DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: dynamicTypeSize))"),
+                      "the stats strip must split battery/CPU and memory rows at accessibility type sizes")
+        XCTAssertFalse(source.contains(".frame(height: 22)"),
+                       "a fixed 22 pt strip clips scaled battery, CPU and memory text")
         XCTAssertTrue(source.contains(#"accessibilityLabel: L10n.s("Open settings")"#))
         XCTAssertTrue(source.contains(#"accessibilityLabel: L10n.s("Quit Droppy Local")"#))
         XCTAssertTrue(source.contains(".lineLimit(2)"),
                       "long pinned notes receive a second line instead of collapsing to a few words")
         XCTAssertTrue(source.contains(".frame(minHeight: 28)"),
                       "secondary utility actions keep a pointer-sized hit target")
-        XCTAssertTrue(source.contains("DroppyUI.font(DroppyUI.TextSize.body"),
+        XCTAssertTrue(source.contains("DroppyUI.bodyFont"),
                       "launcher/status/utility chrome uses the shared native type scale")
     }
 
@@ -236,7 +240,11 @@ final class MenuBarPopupTests: XCTestCase {
         while directory.path != "/" {
             let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/MenuBarPopupView.swift")
             if FileManager.default.fileExists(atPath: candidate.path) {
-                return try String(contentsOf: candidate, encoding: .utf8)
+                let views = directory.appendingPathComponent("Sources/DroppyApp/Views")
+                let parts = ([candidate] + ((try? FileManager.default.contentsOfDirectory(at: views, includingPropertiesForKeys: nil)) ?? [])
+                    .filter { $0.lastPathComponent.hasPrefix("MenuBarPopupView+") && $0.pathExtension == "swift" }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent })
+                return try parts.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
             }
             directory = directory.deletingLastPathComponent()
         }

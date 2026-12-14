@@ -1,0 +1,69 @@
+{
+  "tag": "before-4",
+  "invocation": "scripts/measure-idle-controlled.sh run before-4 --pid 60620 --note relay2 baseline isolated offscreen release shell, island closed, run 2 --force",
+  "sampler": "scripts/idle-sample.c (proc_pid_rusage, CLOCK_MONOTONIC, 5 s cadence, read-only)",
+  "sampler_exit_code": 0,
+  "pid": 60620,
+  "droppy_command": ".build/release/DroppyApp",
+  "build": {
+    "kind": "other",
+    "app_path": "",
+    "bundle_id": "",
+    "version": "",
+    "git_commit": "294d29a548c618bfc8ec2ac0406a4faa75823e9f",
+    "binary_sha256": ""
+  },
+  "host": {
+    "macos": "26.6.1", "build": "25G76",
+    "arch": "arm64", "model": "Mac16,12",
+    "chip": "Apple M4"
+  },
+  "context": {
+    "other_players_running_before": {"Spotify": true, "Music": false},
+    "other_players_running_after": {"Spotify": true, "Music": false},
+    "notable_process_counts_before": {"claude": 0, "codex": 0, "node": 9},
+    "notable_process_counts_after": {"claude": 0, "codex": 0, "node": 18},
+    "apps_started_by_probe": [],
+    "apps_quit_by_probe": [],
+    "operator_note": "relay2 baseline isolated offscreen release shell, island closed, run 2"
+  },
+  "protocol": {
+    "requested_samples": 120,
+    "sample_seconds": 5,
+    "requested_monotonic_seconds": 600,
+    "warmup_samples_discarded": 12,
+    "warmup_seconds_discarded": 60,
+    "warmup_reason": "The first N samples absorb launch/settle effects, first-touch page faults and sampler startup; discarding them makes footprint_first a settled, comparable baseline across phases. Raw CSV keeps all samples.",
+    "started": "2026-12-09T01:04:31+0000", "finished": "2026-12-09T01:14:32+0000"
+  },
+  "valid": true,
+  "validity_notes": "",
+  "summary": {
+    "total_samples": 120,
+    "warmup_discarded": 12,
+    "samples_used": 108,
+    "elapsed_s": 600.966,
+    "cpu_mean_percent": 0.00201,
+    "cpu_max_percent": 0.01947,
+    "wakeup_mean_s": 1.2221,
+    "wakeup_max_s": 3.1940,
+    "package_idle_wakeup_mean_s": 0.0370,
+    "footprint_first_mib": 27.782,
+    "footprint_last_mib": 27.813,
+    "footprint_min_mib": 27.767,
+    "footprint_max_mib": 27.892,
+    "footprint_drift_mib": 0.031,
+    "resident_mean_mib": 59.850,
+    "cpu_ci95_low_percent": 0.00134,
+    "cpu_ci95_high_percent": 0.00269
+  },
+  "confidence_interval_95": {
+    "cpu_percent": {
+      "low": 0.00134,
+      "high": 0.00269
+    },
+    "method": "mean +/- 1.96 * SEM over retained samples (sample SD / sqrt(n))",
+    "caveat": "Five-second samples are autocorrelated, so this interval overstates precision. The primary confidence statement is the min/max across the two repeated runs in idle-controlled-comparison.json."
+  },
+  "scope": "Per-process counters for one DroppyApp process on one host. Island state is operator-set and recorded only in operator_note. Ordinary host input and other apps are not suppressed. Observational, not a controlled benchmark of the whole app. Do not compare footprint_first across builds with different warm-up or settle."
+}

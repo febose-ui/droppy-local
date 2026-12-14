@@ -143,6 +143,28 @@ final class ClipboardCaptureTests: XCTestCase {
         XCTAssertEqual(service.items.first?.fileURLs, [a, b])
     }
 
+
+    func testNoEntryLimitStillHasHardBackstop() {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        service.items = (0..<5_001).map { index in
+            ClipboardItem(type: .all, text: "clip \(index)", detail: nil, date: Date(timeIntervalSince1970: 10_000 - Double(index)))
+        }
+        service.trim()
+        XCTAssertEqual(service.items.count, 5_000, "even the owner's no-entry-limit mode needs a hard memory backstop")
+        XCTAssertEqual(service.items.first?.text, "clip 0", "the newest clip is kept")
+        XCTAssertFalse(service.items.contains(where: { $0.text == "clip 5000" }), "the oldest clip is evicted first")
+    }
+
+
+    func testSizeCapOffStillHasHardByteBackstop() {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(0, forKey: ClipboardService.sizeCapKey)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        XCTAssertEqual(service.sizeCapBytes, Int64(ClipboardService.absoluteMaximumSizeCapMB) * 1_024 * 1_024)
+    }
+
     func testLateCaptureCannotEvictNewerHistory() {
         let defaults = TestDefaults.make().defaults
         defaults.set(1, forKey: SettingsKey.historyLimit)

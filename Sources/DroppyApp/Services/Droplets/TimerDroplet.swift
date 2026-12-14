@@ -199,9 +199,16 @@ final class TimerDropletService: ObservableObject, DropletStartable {
 
     private func installTicker() {
         tickInvalidate()
-        ticker = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        // The pill and page render whole seconds, so four updates a second only
+        // redrew the same countdown. One tolerant tick a second is exact enough:
+        // `endDate` remains the source of truth, never accumulated timer drift.
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             onMain { self?.tick() }
         }
+        timer.tolerance = 0.2
+        RunLoop.main.add(timer, forMode: .common)
+        RuntimeTimerRegistry.shared.track(timer, label: "timer.droplet.timer")
+        ticker = timer
     }
 
     private func tickInvalidate() {

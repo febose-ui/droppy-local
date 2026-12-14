@@ -34,8 +34,8 @@ enum NotchMetrics {
 
 enum NotchType {
     /// Status tags, state lines and card titles: small, spaced, monospace.
-    static func caps(_ size: CGFloat = NotchMetrics.headerTagSize) -> Font { .system(size: size, weight: .regular, design: .monospaced) }
-    static func mono(_ size: CGFloat = 12, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .monospaced) }
+    static func caps(_ size: CGFloat = NotchMetrics.headerTagSize) -> Font { DroppyUI.mono(size) }
+    static func mono(_ size: CGFloat = 12, _ weight: Font.Weight = .regular) -> Font { DroppyUI.mono(size, weight) }
     static let capsTracking: CGFloat = 1.1
 }
 
@@ -83,10 +83,10 @@ enum OrbMood: Equatable {
     var tint: Color {
         switch self {
         case .idle: Color(hex: "#A9C4FF")
-        case .working: DroppyUI.rest
+        case .working: DroppyUI.activity
         case .waiting: DroppyUI.amber
-        case .error: DroppyUI.test
-        case .done: Color(hex: "#34D399")
+        case .error: DroppyUI.danger
+        case .done: DroppyUI.success
         }
     }
 }
@@ -193,7 +193,7 @@ struct AgentToolTile: View {
                         .frame(width: size, height: size)
                 } else {
                     Image(systemName: style.symbol)
-                        .font(.system(size: size * 0.48, weight: .semibold))
+                        .font(DroppyUI.font(size * 0.48, .semibold))
                         .foregroundStyle(style.ink)
                 }
             }
@@ -255,7 +255,7 @@ enum AgentAppIcons {
         ("t3", ["com.t3tools.t3code"]),
         ("cursor", ["com.todesktop.230313mzl4w4u92"]),
     ]
-    private static var cache: [String: NSImage?] = [:]
+    private static var cache = BoundedCache<String, NSImage?>(maximumEntries: 16)
 
     static func icon(for tool: String) -> NSImage? {
         let key = tool.lowercased()
@@ -265,7 +265,7 @@ enum AgentAppIcons {
             .compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
             .first
             .map { NSWorkspace.shared.icon(forFile: $0.path) }
-        cache[key] = .some(icon)
+        cache.insert(icon, forKey: key)
         return icon
     }
 }

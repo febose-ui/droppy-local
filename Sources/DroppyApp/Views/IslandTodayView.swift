@@ -92,25 +92,31 @@ struct IslandTodayView: View {
     /// Which way the last step went, so the day slides in from that side.
     @State private var forward = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
 
     /// `initialDay` lets snapshots open on another day; the island always starts on today.
     private let previewNow: Date?
+    private let initialDay: Date?
 
     init(store: DroppyStore, calendar: CalendarService, open: @escaping (NotchHUDView.Tab) -> Void, initialDay: Date? = nil, previewNow: Date? = nil) {
         self.store = store
         self.calendar = calendar
         self.open = open
         self.previewNow = previewNow
+        self.initialDay = initialDay
         _selected = State(initialValue: initialDay ?? previewNow ?? Date())
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            let now = previewNow ?? context.date
+            let now = snapshotNow ?? previewNow ?? context.date
             let isToday = Calendar.current.isDate(selected, inSameDayAs: now)
             let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
             let dueSoon = HomeworkBoard.dueSoonCount(pending, now: now)
+            let loadState = ScheduleLoadState(accessDenied: calendar.accessDenied,
+                                              isLoading: calendar.isLoading,
+                                              hasLoadedRange: calendar.loadedRange != nil)
 
             IslandPageTemplate(
                 icon: "calendar",
@@ -132,15 +138,19 @@ struct IslandTodayView: View {
                     }
                 },
                 card: {
-                    VStack(spacing: 8) {
-                        dayNavigationBar(now: now, isToday: isToday)
-                        weekStrip(now: now)
-                        ZStack {
-                            IslandDayList(store: store, calendar: calendar, day: selected, now: now,
-                                          filter: $filter, jump: { go(to: $0) })
-                                .id(Calendar.current.startOfDay(for: selected))
-                                .transition(ListMotion.slide(forward: forward))
+                    if loadState == .ready {
+                        VStack(spacing: 8) {
+                            dayNavigationBar(now: now, isToday: isToday)
+                            weekStrip(now: now)
+                            ZStack {
+                                IslandDayList(store: store, calendar: calendar, day: selected, now: now,
+                                              filter: $filter, jump: { go(to: $0) })
+                                    .id(Calendar.current.startOfDay(for: selected))
+                                    .transition(ListMotion.slide(forward: forward))
+                            }
                         }
+                    } else {
+                        scheduleStateCard(loadState)
                     }
                 }
             )
@@ -149,9 +159,36 @@ struct IslandTodayView: View {
         .task(id: CalendarService.islandWeekStart(containing: selected)) {
             await calendar.refresh(weekContaining: selected)
         }
+        .onAppear {
+            if initialDay == nil, let snapshotNow { selected = snapshotNow }
+        }
         .onChange(of: calendar.accessGranted) { _, granted in
             guard granted else { return }
             Task { await calendar.refresh(weekContaining: selected) }
+        }
+    }
+
+    @ViewBuilder
+    private func scheduleStateCard(_ state: ScheduleLoadState) -> some View {
+        switch state {
+        case .loading:
+            QuietLoadingState(title: L10n.s("Loading schedule…"))
+        case .permissionDenied:
+            EmptyState(
+                icon: "calendar.badge.exclamationmark",
+                title: L10n.s("Calendar access is off"),
+                subtitle: L10n.s("Droppy can't read your timetable or Calendar events. Turn access on, then retry."),
+                actionTitle: L10n.s("Open Permissions"),
+                action: {
+                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.permissions)
+                },
+                secondaryActionTitle: L10n.s("Retry"),
+                secondaryAction: {
+                    Task { await calendar.refresh(weekContaining: selected) }
+                }
+            )
+        case .ready:
+            EmptyView()
         }
     }
 
@@ -173,14 +210,14 @@ struct IslandTodayView: View {
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 if index > 0 {
                     Text("·")
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
                 HStack(spacing: 3) {
                     Image(systemName: segment.icon)
                         .font(.system(size: 8, weight: .bold))
                     Text(segment.text)
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                 }
                 .foregroundStyle(segment.kind == .overdue ? DroppyUI.test : DroppyUI.amber)
             }
@@ -196,7 +233,7 @@ struct IslandTodayView: View {
         HStack(spacing: ScheduleDayNavigationLayout.spacing) {
             dayStepButton("chevron.left", days: -1)
             Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .font(DroppyUI.font(12.5, .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(.white.opacity(0.95))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -216,8 +253,8 @@ struct IslandTodayView: View {
     private func todayReturnButton(now: Date, isToday: Bool) -> some View {
         if isToday {
             Text(L10n.s("Today"))
-                .font(DroppyUI.font(10.5, .medium))
-                .foregroundStyle(Color(hex: "#78A6FF").opacity(0.7))
+                .font(DroppyUI.bodyFont(.medium))
+                .foregroundStyle(DroppyUI.Palette.scheduleToday.opacity(0.7))
                 .lineLimit(1)
                 .frame(width: ScheduleDayNavigationLayout.returnTargetWidth,
                        height: ScheduleDayNavigationLayout.returnTargetHeight)
@@ -227,13 +264,13 @@ struct IslandTodayView: View {
                 go(to: now)
             } label: {
                 Text(L10n.s("Today"))
-                    .font(DroppyUI.font(10.5, .medium))
-                    .foregroundStyle(Color(hex: "#78A6FF"))
+                    .font(DroppyUI.bodyFont(.medium))
+                    .foregroundStyle(DroppyUI.Palette.scheduleToday)
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 9)
                     .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
-                    .background(Color(hex: "#5B8DEF").opacity(0.14), in: Capsule())
+                    .background(DroppyUI.Palette.scheduleBlue.opacity(0.14), in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(DroppyPressStyle())
@@ -264,24 +301,24 @@ struct IslandTodayView: View {
                     } label: {
                         VStack(spacing: 1.5) {
                             Text(weekdayLabel)
-                                .font(.system(size: 7.5, weight: .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .tracking(0.3)
                                 .foregroundStyle(
                                     isSelected ? Color.white.opacity(0.82)
-                                        : isToday ? Color(hex: "#78A6FF")
+                                        : isToday ? DroppyUI.Palette.scheduleToday
                                         : DroppyUI.textTertiary
                                 )
                             Text("\(dayNumber)")
                                 .font(DroppyUI.display(12, isSelected || isToday ? .semibold : .medium).monospacedDigit())
                                 .foregroundStyle(
                                     isSelected ? Color.white
-                                        : isToday ? Color(hex: "#8BB4FF")
+                                        : isToday ? DroppyUI.Palette.scheduleTodayText
                                         : hasEvents ? Color.white.opacity(0.86) : DroppyUI.textTertiary
                                 )
                             Circle()
                                 .fill(
                                     hasEvents
-                                        ? (isSelected ? Color.white.opacity(0.8) : (isToday ? Color(hex: "#5B8DEF") : Color.white.opacity(0.28)))
+                                        ? (isSelected ? Color.white.opacity(0.8) : (isToday ? DroppyUI.Palette.scheduleBlue : Color.white.opacity(0.28)))
                                         : Color.clear
                                 )
                                 .frame(width: 3, height: 3)
@@ -292,10 +329,10 @@ struct IslandTodayView: View {
                         .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(Color(hex: "#4C82F7"))
+                                    .fill(DroppyUI.Palette.scheduleSelection)
                             } else if isToday {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(Color(hex: "#5B8DEF").opacity(0.12))
+                                    .fill(DroppyUI.Palette.scheduleBlue.opacity(0.12))
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -323,7 +360,13 @@ struct IslandTodayView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
+        .keyboardShortcut(days < 0 ? .leftArrow : .rightArrow, modifiers: [])
         .accessibilityLabel(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
         .help(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
     }
+}
+
+extension IslandDayList {
+    static func lessonTimeColumnWidth(scale: CGFloat = DroppyUI.typeScale) -> CGFloat { 38 * scale }
+    static func doneStripHeight(scale: CGFloat = DroppyUI.typeScale) -> CGFloat { 44 * scale }
 }

@@ -73,9 +73,13 @@ enum NotchDetector {
     }
 
     static func geometry(for screen: NSScreen = NotchDetector.currentScreen()) -> NotchGeometry {
-        let leftArea = screen.auxiliaryTopLeftArea
-        let rightArea = screen.auxiliaryTopRightArea
-        let safeTop = screen.safeAreaInsets.top
+        // Snapshot-matrix override: render the no-notch layout on a notched
+        // host. Only read in the offscreen snapshot path; the running app
+        // always uses the real screen.
+        let forceNoNotch = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_NO_NOTCH"] == "1"
+        let leftArea = forceNoNotch ? nil : screen.auxiliaryTopLeftArea
+        let rightArea = forceNoNotch ? nil : screen.auxiliaryTopRightArea
+        let safeTop = forceNoNotch ? 0 : screen.safeAreaInsets.top
         let hasPhysicalNotch = safeTop > 0 && leftArea != nil && rightArea != nil
 
         let notchWidth: CGFloat

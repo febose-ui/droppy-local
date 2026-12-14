@@ -106,14 +106,17 @@ final class IslandFilesViewTests: XCTestCase {
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         var source = ""
         for _ in 0..<6 {
-            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/IslandFilesView.swift")
-            if FileManager.default.fileExists(atPath: candidate.path) {
-                source = try String(contentsOf: candidate, encoding: .utf8)
+            let viewDirectory = directory.appendingPathComponent("Sources/DroppyApp/Views")
+            if FileManager.default.fileExists(atPath: viewDirectory.appendingPathComponent("IslandFilesView.swift").path) {
+                let parts = try FileManager.default.contentsOfDirectory(atPath: viewDirectory.path)
+                    .filter { $0 == "IslandFilesView.swift" || ($0.hasPrefix("IslandFilesView+") && $0.hasSuffix(".swift")) }
+                    .sorted()
+                source = try parts.map { try String(contentsOf: viewDirectory.appendingPathComponent($0), encoding: .utf8) }.joined(separator: "\n")
                 break
             }
             directory = directory.deletingLastPathComponent()
         }
-        XCTAssertFalse(source.isEmpty, "missing IslandFilesView.swift")
+        XCTAssertFalse(source.isEmpty, "missing IslandFilesView sources")
         for wiring in [
             "perform: clipboard.acceptDrop",
             "FilePreviewWindow.shared.show(url)",
@@ -129,5 +132,134 @@ final class IslandFilesViewTests: XCTestCase {
         XCTAssertTrue(source.contains(".accessibilityAddTraits(selected ? .isSelected : [])"))
         XCTAssertFalse(source.contains("NSWorkspace.shared.icon(forFile:"), "rendering must not inspect the file at a user path for its icon")
         XCTAssertFalse(source.contains(".focusable"), "rows must not gain duplicated keyboard stops")
+    }
+
+    /// Batch review copy is derived in one pure seam used by both compact and
+    /// context-menu entry points. It must report the honest preview counts and
+    /// must not call a blocked empty preview "ready".
+    func testTodaysFilesFilteringAndHostedPagePerformanceAtFiveThousandClips() throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        let now = Date()
+        let startOfToday = Calendar.current.startOfDay(for: now)
+        service.items = (0..<5_000).map { index in
+            if index < 200 {
+                return ClipboardItem(
+                    type: .files,
+                    text: "/tmp/DroppyFilesBench/file-\(index).pdf",
+                    detail: "Added file",
+                    date: startOfToday.addingTimeInterval(Double(index * 60))
+                )
+            } else if index < 600 {
+                return ClipboardItem(
+                    type: .files,
+                    text: "/tmp/DroppyFilesBench/old-\(index).pdf",
+                    detail: "Added file",
+                    date: startOfToday.addingTimeInterval(-Double((index - 199) * 60))
+                )
+            } else {
+                return ClipboardItem(
+                    type: .all,
+                    text: "Clipboard text entry \(index)",
+                    detail: "Copied text",
+                    date: now.addingTimeInterval(-Double(index))
+                )
+            }
+        }
+
+        var count = 0
+        let filterMs = PerfBudget.measureMinWallMs {
+            count = 0
+            for _ in 0..<60 {
+                count += IslandFilesView.todaysFiles(from: service.items, now: now).count
+            }
+        }
+        var cachedCount = 0
+        let cachedFilterMs = PerfBudget.measureMinWallMs {
+            cachedCount = 0
+            for _ in 0..<60 {
+                cachedCount += service.todaysFiles(now: now).count
+            }
+        }
+        XCTAssertEqual(cachedCount, 200 * 60)
+
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: startOfToday)!
+        XCTAssertEqual(service.todaysFiles(now: tomorrow).count, 0, "day rollover invalidates today's-files cache")
+        service.addItem(ClipboardItem(type: .files, text: "/tmp/DroppyFilesBench/tomorrow.pdf", detail: "Added file", date: tomorrow))
+        XCTAssertEqual(service.todaysFiles(now: tomorrow).count, 1, "item insert invalidates today's-files cache")
+
+        let island = IslandState()
+        let view = IslandFilesView(clipboard: service, island: island, initialSelectionOrder: Array(service.items.prefix(10).map(\.id)))
+            .frame(width: 424, height: IslandPageMetrics.totalHeight)
+            .environment(\.colorScheme, .dark)
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = NSRect(origin: .zero, size: CGSize(width: 424, height: IslandPageMetrics.totalHeight))
+        let window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: 424, height: IslandPageMetrics.totalHeight),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        defer { window.close() }
+
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let renderMs = PerfBudget.measureMinWallMs {
+            for idx in 0..<10 {
+                island.lastInteraction = Date().addingTimeInterval(Double(idx))
+                hosting.needsLayout = true
+                hosting.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }
+        }
+        print(String(format: "FILES_5000_BENCH sixty_filter_ms=%.2f sixty_cached_ms=%.2f ten_layouts_ms=%.2f count=%d", filterMs, cachedFilterMs, renderMs, count))
+        XCTAssertEqual(count, 200 * 60)
+    }
+
+    @MainActor
+    func testXLargeTypeLayoutsExpandFilesScopeSettingsRowsAndLiveMock() {
+        defer { DroppyUI.updateTypeScale(.large) }
+
+        DroppyUI.updateTypeScale(.large)
+        let defaultMock = NSHostingView(rootView: LiveMock().environment(\.dynamicTypeSize, .large))
+        defaultMock.layoutSubtreeIfNeeded()
+        let defaultRow = NSHostingView(
+            rootView: SRow(title: "Management key", subtitle: "Stored only in this Mac's Keychain (local.febose.droppy.cliproxy).") {
+                Text("Connect")
+            }
+            .frame(width: 480)
+            .environment(\.dynamicTypeSize, .large)
+        )
+        defaultRow.layoutSubtreeIfNeeded()
+
+        DroppyUI.updateTypeScale(.accessibility3)
+        let xlargeMock = NSHostingView(rootView: LiveMock().environment(\.dynamicTypeSize, .accessibility3))
+        xlargeMock.layoutSubtreeIfNeeded()
+        let xlargeRow = NSHostingView(
+            rootView: SRow(title: "Management key", subtitle: "Stored only in this Mac's Keychain (local.febose.droppy.cliproxy).") {
+                Text("Connect")
+            }
+            .frame(width: 480)
+            .environment(\.dynamicTypeSize, .accessibility3)
+        )
+        xlargeRow.layoutSubtreeIfNeeded()
+
+        XCTAssertGreaterThan(xlargeMock.fittingSize.width, defaultMock.fittingSize.width)
+        XCTAssertGreaterThan(xlargeMock.fittingSize.height, defaultMock.fittingSize.height)
+        XCTAssertGreaterThan(xlargeRow.fittingSize.height, defaultRow.fittingSize.height)
+
+        let defaultsName = "DroppyAppTests.FilesXLarge.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: defaultsName)!
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let service = ClipboardService(startMonitoring: false, defaults: defaults)
+        let island = IslandState()
+        let filesHost = NSHostingView(
+            rootView: IslandFilesView(clipboard: service, island: island)
+                .frame(width: 424, height: IslandPageMetrics.totalHeight)
+                .environment(\.dynamicTypeSize, .accessibility3)
+        )
+        filesHost.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThanOrEqual(filesHost.fittingSize.height, IslandPageMetrics.totalHeight - 1)
     }
 }

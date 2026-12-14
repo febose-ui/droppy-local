@@ -45,7 +45,7 @@ public struct DroppyRulerSlider: View {
             // Left icon (if volume)
             if range == 0...100 {
                 Image(systemName: (value <= 0 || isMutedStyle) ? "speaker.slash" : "speaker.wave.2")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(DroppyUI.titleFont(.medium))
                     .foregroundStyle(activeColor)
                     .frame(width: 20)
             }
@@ -75,7 +75,7 @@ public struct DroppyRulerSlider: View {
                             VStack(spacing: 3) {
                                 if isVisibleNumber {
                                     Text("\(Int(tickVal))")
-                                        .font(.system(size: 7.5, weight: .semibold, design: .rounded))
+                                        .font(DroppyUI.captionFont(.semibold))
                                         .foregroundStyle(activeColor.opacity(0.75))
                                         // The pointer stands over this row; hide the
                                         // number it would cut through.
@@ -117,7 +117,7 @@ public struct DroppyRulerSlider: View {
 
                         // Pointer triangle
                         Image(systemName: "triangle.fill")
-                            .font(.system(size: 7))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(activeColor)
                             .rotationEffect(.degrees(0))
                     }
@@ -140,17 +140,17 @@ public struct DroppyRulerSlider: View {
             if showsReadout {
                 if let formatReadout {
                     Text(formatReadout(value))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(DroppyUI.font(16, .bold, rounded: true))
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
                 } else if value <= range.lowerBound || isMutedStyle {
                     Text(L10n.s("Off"))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(DroppyUI.font(16, .bold, rounded: true))
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
                 } else {
                     Text("\(Int(value))")
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .font(DroppyUI.font(18, .bold, rounded: true))
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
                 }

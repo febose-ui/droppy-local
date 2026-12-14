@@ -69,21 +69,21 @@ enum MediaCompress {
 
     @discardableResult
     static func compressImage(_ url: URL, to targetBytes: Int, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
-        try await Task.detached(priority: .userInitiated) {
+        try await StructuredOffMain.immediate(priority: .userInitiated) {
             progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = ImageTransform.uprightImage(from: source) else {
-                throw TransformError.unreadable
+                throw TransformError.unreadableInput(url.lastPathComponent)
             }
             let quality = bestQuality(targetBytes: targetBytes) { candidate in
                 jpegData(image, quality: candidate)?.count ?? Int.max
             }
             guard let data = jpegData(image, quality: quality) else { throw TransformError.exportFailed }
-            let output = FileConverter.uniqueDestination(for: url, extension: "jpg", in: folder)
+            let output = TransformOutputNaming.uniqueFile(stem: url.deletingPathExtension().lastPathComponent, extension: "jpg", in: folder ?? url.deletingLastPathComponent())
             try data.write(to: output)
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("JPEG quality %lld%%", Int(quality * 100)))
-        }.value
+        }
     }
 
     @discardableResult
@@ -92,14 +92,17 @@ enum MediaCompress {
         let duration = try? await asset.load(.duration).seconds
         let bitrate = targetBitrate(targetBytes: targetBytes, durationSeconds: duration ?? 0)
         let preset = preset(forBitrate: bitrate)
-        let output = FileConverter.uniqueDestination(for: url, extension: "mp4", in: folder)
+        let output = TransformOutputNaming.uniqueFile(stem: url.deletingPathExtension().lastPathComponent, extension: "mp4", in: folder ?? url.deletingLastPathComponent())
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else {
             throw TransformError.exportFailed
         }
         session.outputURL = output
         session.outputFileType = .mp4
         await session.exportReportingProgress(progress)
-        guard session.status == .completed else { throw TransformError.exportFailed }
+        guard session.status == .completed else {
+            try? FileManager.default.removeItem(at: output)
+            throw TransformError.exportFailed
+        }
         return TransformResult.single(output, note: L10n.f("%@ · ~%.1f Mbps", presetLabel(preset), Double(bitrate) / 1_000_000))
     }
 }

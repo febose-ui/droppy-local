@@ -24,7 +24,7 @@ struct WeatherDropletView: View {
                         .font(DroppyUI.number(30, .semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(reading.description)
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)

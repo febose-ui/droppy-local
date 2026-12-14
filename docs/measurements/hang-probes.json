@@ -1,0 +1,34 @@
+{
+  "binary_sha256": "2a32f0b538d2e4d7600e31a373b17fa683887285acb7e85570c3a6fb2a63a169",
+  "build": "/tmp/droppy-relay1-open-after/Droppy Relay1 After.app",
+  "generated": "2026-12-08T22:14:28+0000",
+  "method": "isolated offscreen review instance; settled before the measured window; validation events parsed for main-run-loop-turn >= 100 ms",
+  "probes": {
+    "clipboard": {
+      "command": "DROPPY_READY_JSON=<review>/ready.json scripts/probe-hangs-clipboard.sh 200 4096",
+      "end": 1796767955.474386,
+      "stalls_over_100ms": 0,
+      "start": 1796767954.2155478
+    },
+    "display": {
+      "command": "scripts/probe-hangs-display.sh 8 100",
+      "mode": "dry run only; --confirm intentionally not run because it flickers the owner display",
+      "stalls_over_100ms": 0
+    },
+    "drop": {
+      "command": "DROPPY_READY_JSON=<review>/ready.json scripts/probe-hangs-drop.sh 12 2097152",
+      "end": 1796767959.058254,
+      "stalls_over_100ms": 0,
+      "start": 1796767958.384403
+    },
+    "media": {
+      "command": "scripts/probe-hangs-media.sh 40 50",
+      "end": 1796767958.384402,
+      "stalls_over_100ms": 0,
+      "start": 1796767955.474387
+    }
+  },
+  "raw_validation_log": "/tmp/droppy-relay1-hangs-probe.events.jsonl (scratch evidence, not committed)",
+  "result": "No input-probe main-run-loop turn at or above the 100 ms monitor threshold in the settled probe window; temporary drop payloads were removed.",
+  "startup_context": "Separate launch-window turns of 122.22 ms and 154.26 ms were observed before the settled probes in one isolated launch, and 167.29/170 ms in two diagnostic launches. Prior stack evidence attributes this class to one-time runtime/SwiftUI/CoreAnimation warm-up rather than the clipboard, drop or media probes; startup work is tracked separately under backlog item 20."
+}

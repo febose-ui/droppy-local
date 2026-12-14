@@ -10,7 +10,11 @@ final class HitTargetTests: XCTestCase {
         for _ in 0..<6 {
             let candidate = directory.appendingPathComponent(relative)
             if FileManager.default.fileExists(atPath: candidate.path) {
-                return try String(contentsOf: candidate, encoding: .utf8)
+                let fileName = candidate.deletingPathExtension().lastPathComponent
+                let siblings = ((try? FileManager.default.contentsOfDirectory(at: candidate.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? [])
+                    .filter { $0.lastPathComponent.hasPrefix(fileName + "+") && $0.pathExtension == "swift" }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                return try ([candidate] + siblings).map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
             }
             directory = directory.deletingLastPathComponent()
         }
@@ -19,7 +23,7 @@ final class HitTargetTests: XCTestCase {
     }
 
     func testPrimaryRowTogglesHaveRealHitFrames() throws {
-        let notes = try source("Sources/DroppyApp/Views/IslandNotesView.swift")
+        let notes = try source("Sources/DroppyApp/Views/NoteRow.swift")
         let homework = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
         XCTAssertTrue(notes.contains(".frame(width: 28, height: 28)"),
                       "note completion/star controls need a 28 pt hit frame")
@@ -40,7 +44,7 @@ final class HitTargetTests: XCTestCase {
     }
 
     func testInvisibleNoteMenuDoesNotInterceptClicksOrVoiceOver() throws {
-        let notes = try source("Sources/DroppyApp/Views/IslandNotesView.swift")
+        let notes = try source("Sources/DroppyApp/Views/NoteRow.swift")
         guard let range = notes.range(of: "            menu\n") else {
             XCTFail("note row menu placement missing")
             return

@@ -80,6 +80,18 @@ python3 -I scripts/probe-open-latency.py /tmp/droppy-open-probe --count 50 --int
 python3 -I scripts/probe-open-latency.py /tmp/droppy-open-probe --parse-only
 ```
 
+
+For a safe offscreen measurement that cannot read the owner's pasteboard or home, an isolated review copy may opt in with one additional flag:
+
+```bash
+DROPPY_OPEN_PROBE=1 DROPPY_OPEN_PROBE_ISOLATED=1 \
+DROPPY_VALIDATION_LOG=/tmp/droppy-open-probe \
+DROPPY_ISOLATED_REVIEW_ROOT=<fresh DroppyReview-UUID root> \
+  .build/release/DroppyApp
+```
+
+That measures the real panel path in the isolated shell; it is explicitly not the same host context as a non-isolated scratch bundle, so label the scope when comparing numbers.
+
 No `swift build`, `swift test`, `swift run`, install, relaunch, `open` of another
 app, `pmset` or physical input is needed for steps 2–3. Step 1 is the only launch
 and is the lead's to run.

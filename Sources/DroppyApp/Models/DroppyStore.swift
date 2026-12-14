@@ -117,15 +117,25 @@ final class DroppyStore: ObservableObject {
     /// Tasks typed into the Homework page's quick-add field. Local only.
     @Published private(set) var localTasks: [LocalTask] {
         didSet {
+            localTasksRevision &+= 1
             if let data = try? JSONEncoder().encode(localTasks) {
                 defaults.set(data, forKey: "localTasks.v1")
             }
         }
     }
+    private var localTasksRevision: UInt64 = 0
+    private var allHomeworkCache: (canvas: [CalendarEntry], localRevision: UInt64, merged: [CalendarEntry])?
 
     /// Canvas deadlines and local tasks together, soonest first.
     func allHomework(_ canvas: [CalendarEntry]) -> [CalendarEntry] {
-        HomeworkBoard.sorted(canvas + localTasks.map(HomeworkBoard.entry(for:)))
+        if let cache = allHomeworkCache,
+           cache.localRevision == localTasksRevision,
+           cache.canvas == canvas {
+            return cache.merged
+        }
+        let merged = HomeworkBoard.sorted(canvas + localTasks.map(HomeworkBoard.entry(for:)))
+        allHomeworkCache = (canvas, localTasksRevision, merged)
+        return merged
     }
 
     /// Imports one task at a time: a single damaged entry (a bad `due`, or a

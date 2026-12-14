@@ -1,0 +1,573 @@
+{
+  "rawDiagnostics": 1011,
+  "uniqueDiagnostics": 41,
+  "byCategory": {
+    "cross-executor capture": 8,
+    "global mutable state": 10,
+    "non-Sendable crossing": 3,
+    "nonisolated deinit": 11,
+    "other": 9
+  },
+  "byFile": {
+    "Sources/DroppyApp/AppDelegate+Startup.swift": 1,
+    "Sources/DroppyApp/Design/DroppyDesign.swift": 1,
+    "Sources/DroppyApp/Design/ListMotion.swift": 2,
+    "Sources/DroppyApp/Services/AgentLauncher.swift": 2,
+    "Sources/DroppyApp/Services/AppRuntime.swift": 1,
+    "Sources/DroppyApp/Services/Capture/ScreenRecorder.swift": 1,
+    "Sources/DroppyApp/Services/Droplets/CameraMirrorDroplet.swift": 2,
+    "Sources/DroppyApp/Services/Droplets/TranslateDroplet.swift": 1,
+    "Sources/DroppyApp/Services/Droplets/WeatherService.swift": 1,
+    "Sources/DroppyApp/Services/Droplets/WindowSnapDroplet.swift": 1,
+    "Sources/DroppyApp/Services/FileActions.swift": 1,
+    "Sources/DroppyApp/Services/Notes/NoteCapture.swift": 1,
+    "Sources/DroppyApp/Services/NowPlayingService.swift": 4,
+    "Sources/DroppyApp/Services/Responsiveness.swift": 1,
+    "Sources/DroppyApp/Services/SystemStatsService.swift": 1,
+    "Sources/DroppyApp/Views/ClipRowRender.swift": 2,
+    "Sources/DroppyApp/Views/Droplets/DropletChrome.swift": 1,
+    "Sources/DroppyApp/Views/IslandHelpers.swift": 1,
+    "Sources/DroppyApp/Views/IslandPageTemplate.swift": 1,
+    "Sources/DroppyApp/Views/Settings/DropletStorePane+Model.swift": 2,
+    "Sources/DroppyApp/Views/Settings/SettingsArt.swift": 2,
+    "Sources/DroppyApp/Views/Transform/TransformRun.swift": 1,
+    "Sources/DroppyApp/Windows/NotchPanel.swift": 8,
+    "Sources/DroppyApp/Windows/NotchPanelReview.swift": 1,
+    "Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift": 1
+  },
+  "diagnostics": [
+    {
+      "file": "Sources/DroppyApp/AppDelegate+Startup.swift",
+      "line": 97,
+      "column": 50,
+      "kind": "warning",
+      "message": "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/AppDelegate+Startup.swift",
+        97,
+        "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Design/DroppyDesign.swift",
+      "line": 326,
+      "column": 24,
+      "kind": "warning",
+      "message": "static property 'cache' is not concurrency-safe because non-'Sendable' type 'NSCache<NSString, NSImage>' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Design/DroppyDesign.swift",
+        326,
+        "static property 'cache' is not concurrency-safe because non-'Sendable' type 'NSCache<NSString, NSImage>' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Design/ListMotion.swift",
+      "line": 19,
+      "column": 16,
+      "kind": "warning",
+      "message": "static property 'row' is not concurrency-safe because non-'Sendable' type 'AnyTransition' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Design/ListMotion.swift",
+        19,
+        "static property 'row' is not concurrency-safe because non-'Sendable' type 'AnyTransition' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Design/ListMotion.swift",
+      "line": 25,
+      "column": 16,
+      "kind": "warning",
+      "message": "static property 'fade' is not concurrency-safe because non-'Sendable' type 'AnyTransition' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Design/ListMotion.swift",
+        25,
+        "static property 'fade' is not concurrency-safe because non-'Sendable' type 'AnyTransition' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/AgentLauncher.swift",
+      "line": 40,
+      "column": 68,
+      "kind": "warning",
+      "message": "capture of 'fallback' with non-Sendable type '@MainActor () -> Void' in a '@Sendable' closure [#SendableClosureCaptures]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/Services/AgentLauncher.swift",
+        40,
+        "capture of 'fallback' with non-Sendable type '@MainActor () -> Void' in a '@Sendable' closure [#SendableClosureCaptures]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/AgentLauncher.swift",
+      "line": 40,
+      "column": 68,
+      "kind": "warning",
+      "message": "sending 'fallback' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Services/AgentLauncher.swift",
+        40,
+        "sending 'fallback' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/AppRuntime.swift",
+      "line": 60,
+      "column": 16,
+      "kind": "warning",
+      "message": "static property 'defaults' is not concurrency-safe because non-'Sendable' type 'UserDefaults' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Services/AppRuntime.swift",
+        60,
+        "static property 'defaults' is not concurrency-safe because non-'Sendable' type 'UserDefaults' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Capture/ScreenRecorder.swift",
+      "line": 124,
+      "column": 19,
+      "kind": "warning",
+      "message": "sending 'sampleBuffer' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Services/Capture/ScreenRecorder.swift",
+        124,
+        "sending 'sampleBuffer' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Droplets/CameraMirrorDroplet.swift",
+      "line": 73,
+      "column": 22,
+      "kind": "warning",
+      "message": "capture of 'completion' with non-Sendable type '(Bool) -> Void' in a '@Sendable' closure [#SendableClosureCaptures]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/Services/Droplets/CameraMirrorDroplet.swift",
+        73,
+        "capture of 'completion' with non-Sendable type '(Bool) -> Void' in a '@Sendable' closure [#SendableClosureCaptures]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Droplets/CameraMirrorDroplet.swift",
+      "line": 73,
+      "column": 40,
+      "kind": "warning",
+      "message": "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/Services/Droplets/CameraMirrorDroplet.swift",
+        73,
+        "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Droplets/TranslateDroplet.swift",
+      "line": 134,
+      "column": 46,
+      "kind": "warning",
+      "message": "sending 'session' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Services/Droplets/TranslateDroplet.swift",
+        134,
+        "sending 'session' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Droplets/WeatherService.swift",
+      "line": 156,
+      "column": 28,
+      "kind": "warning",
+      "message": "sending 'manager' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Services/Droplets/WeatherService.swift",
+        156,
+        "sending 'manager' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Droplets/WindowSnapDroplet.swift",
+      "line": 132,
+      "column": 13,
+      "kind": "warning",
+      "message": "reference to var 'kAXTrustedCheckOptionPrompt' is not concurrency-safe because it involves shared mutable state; this is an error in the Swift 6 language mode",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Services/Droplets/WindowSnapDroplet.swift",
+        132,
+        "reference to var 'kAXTrustedCheckOptionPrompt' is not concurrency-safe because it involves shared mutable state; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/FileActions.swift",
+      "line": 266,
+      "column": 40,
+      "kind": "warning",
+      "message": "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/Services/FileActions.swift",
+        266,
+        "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Notes/NoteCapture.swift",
+      "line": 113,
+      "column": 39,
+      "kind": "warning",
+      "message": "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/Services/Notes/NoteCapture.swift",
+        113,
+        "sending 'completion' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 1,
+      "column": 1,
+      "kind": "warning",
+      "message": "add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'",
+      "category": "non-Sendable crossing",
+      "key": [
+        "Sources/DroppyApp/Services/NowPlayingService.swift",
+        1,
+        "add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 103,
+      "column": 14,
+      "kind": "warning",
+      "message": "cannot access property 'timer' with a non-Sendable type 'Timer?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Services/NowPlayingService.swift",
+        103,
+        "cannot access property 'timer' with a non-Sendable type 'Timer?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 105,
+      "column": 13,
+      "kind": "warning",
+      "message": "cannot access property 'lifecycleObservers' with a non-Sendable type '[any NSObjectProtocol]' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Services/NowPlayingService.swift",
+        105,
+        "cannot access property 'lifecycleObservers' with a non-Sendable type '[any NSObjectProtocol]' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/NowPlayingService.swift",
+      "line": 107,
+      "column": 9,
+      "kind": "warning",
+      "message": "cannot access property 'playerObservers' with a non-Sendable type '[any NSObjectProtocol]' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Services/NowPlayingService.swift",
+        107,
+        "cannot access property 'playerObservers' with a non-Sendable type '[any NSObjectProtocol]' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/Responsiveness.swift",
+      "line": 122,
+      "column": 27,
+      "kind": "warning",
+      "message": "reference to captured var 'self' in concurrently-executing code [#SendableClosureCaptures]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/Services/Responsiveness.swift",
+        122,
+        "reference to captured var 'self' in concurrently-executing code [#SendableClosureCaptures]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Services/SystemStatsService.swift",
+      "line": 379,
+      "column": 55,
+      "kind": "warning",
+      "message": "sending 'source' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Services/SystemStatsService.swift",
+        379,
+        "sending 'source' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/ClipRowRender.swift",
+      "line": 16,
+      "column": 16,
+      "kind": "warning",
+      "message": "static property 'defaultValue' is not concurrency-safe because non-'Sendable' type 'ClipRowBuildProbe?' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Views/ClipRowRender.swift",
+        16,
+        "static property 'defaultValue' is not concurrency-safe because non-'Sendable' type 'ClipRowBuildProbe?' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/ClipRowRender.swift",
+      "line": 45,
+      "column": 44,
+      "kind": "warning",
+      "message": "conformance of 'ClipRowRender<Content>' to protocol 'Equatable' crosses into main actor-isolated code and can cause data races; this is an error in the Swift 6 language mode [#ConformanceIsolation]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Views/ClipRowRender.swift",
+        45,
+        "conformance of 'ClipRowRender<Content>' to protocol 'Equatable' crosses into main actor-isolated code and can cause data races; this is an error in the Swift 6 language mode [#ConformanceIsolation]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Droplets/DropletChrome.swift",
+      "line": 73,
+      "column": 16,
+      "kind": "warning",
+      "message": "static property 'defaultValue' is not concurrency-safe because non-'Sendable' type '(() -> Void)?' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Views/Droplets/DropletChrome.swift",
+        73,
+        "static property 'defaultValue' is not concurrency-safe because non-'Sendable' type '(() -> Void)?' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandHelpers.swift",
+      "line": 126,
+      "column": 16,
+      "kind": "warning",
+      "message": "static property 'defaultValue' is not concurrency-safe because it is nonisolated global shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Views/IslandHelpers.swift",
+        126,
+        "static property 'defaultValue' is not concurrency-safe because it is nonisolated global shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/IslandPageTemplate.swift",
+      "line": 176,
+      "column": 16,
+      "kind": "warning",
+      "message": "main actor-isolated default value in a nonisolated context; this is an error in the Swift 6 language mode",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Views/IslandPageTemplate.swift",
+        176,
+        "main actor-isolated default value in a nonisolated context; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/DropletStorePane+Model.swift",
+      "line": 1,
+      "column": 1,
+      "kind": "warning",
+      "message": "add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'",
+      "category": "non-Sendable crossing",
+      "key": [
+        "Sources/DroppyApp/Views/Settings/DropletStorePane+Model.swift",
+        1,
+        "add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/DropletStorePane+Model.swift",
+      "line": 126,
+      "column": 9,
+      "kind": "warning",
+      "message": "cannot access property 'observer' with a non-Sendable type '(any NSObjectProtocol)?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Views/Settings/DropletStorePane+Model.swift",
+        126,
+        "cannot access property 'observer' with a non-Sendable type '(any NSObjectProtocol)?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/SettingsArt.swift",
+      "line": 14,
+      "column": 24,
+      "kind": "warning",
+      "message": "static property 'cache' is not concurrency-safe because it is nonisolated global shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Views/Settings/SettingsArt.swift",
+        14,
+        "static property 'cache' is not concurrency-safe because it is nonisolated global shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Settings/SettingsArt.swift",
+      "line": 71,
+      "column": 34,
+      "kind": "warning",
+      "message": "reference to captured var 'puffCells' in concurrently-executing code [#SendableClosureCaptures]",
+      "category": "cross-executor capture",
+      "key": [
+        "Sources/DroppyApp/Views/Settings/SettingsArt.swift",
+        71,
+        "reference to captured var 'puffCells' in concurrently-executing code [#SendableClosureCaptures]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Views/Transform/TransformRun.swift",
+      "line": 83,
+      "column": 46,
+      "kind": "warning",
+      "message": "sending 'work' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Views/Transform/TransformRun.swift",
+        83,
+        "sending 'work' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 1,
+      "column": 1,
+      "kind": "warning",
+      "message": "add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Dispatch'",
+      "category": "non-Sendable crossing",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        1,
+        "add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Dispatch'"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 292,
+      "column": 22,
+      "kind": "warning",
+      "message": "cannot access property 'hoverWorkItem' with a non-Sendable type 'DispatchWorkItem?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        292,
+        "cannot access property 'hoverWorkItem' with a non-Sendable type 'DispatchWorkItem?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 293,
+      "column": 29,
+      "kind": "warning",
+      "message": "cannot access property 'pointerGraceWorkItem' with a non-Sendable type 'DispatchWorkItem?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        293,
+        "cannot access property 'pointerGraceWorkItem' with a non-Sendable type 'DispatchWorkItem?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 294,
+      "column": 35,
+      "kind": "warning",
+      "message": "cannot access property 'interactionRecheckWorkItem' with a non-Sendable type 'DispatchWorkItem?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        294,
+        "cannot access property 'interactionRecheckWorkItem' with a non-Sendable type 'DispatchWorkItem?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 295,
+      "column": 21,
+      "kind": "warning",
+      "message": "cannot access property 'pointerTimer' with a non-Sendable type 'Timer?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        295,
+        "cannot access property 'pointerTimer' with a non-Sendable type 'Timer?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 296,
+      "column": 9,
+      "kind": "warning",
+      "message": "cannot access property 'pointerMonitors' with a non-Sendable type '[Any]' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        296,
+        "cannot access property 'pointerMonitors' with a non-Sendable type '[Any]' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 297,
+      "column": 9,
+      "kind": "warning",
+      "message": "cannot access property 'defaultsObserver' with a non-Sendable type 'Any?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        297,
+        "cannot access property 'defaultsObserver' with a non-Sendable type 'Any?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanel.swift",
+      "line": 298,
+      "column": 9,
+      "kind": "warning",
+      "message": "cannot access property 'outsideClickMonitor' with a non-Sendable type 'Any?' from nonisolated deinit; this is an error in the Swift 6 language mode",
+      "category": "nonisolated deinit",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanel.swift",
+        298,
+        "cannot access property 'outsideClickMonitor' with a non-Sendable type 'Any?' from nonisolated deinit; this is an error in the Swift 6 language mode"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/NotchPanelReview.swift",
+      "line": 36,
+      "column": 28,
+      "kind": "warning",
+      "message": "sending 'last' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]",
+      "category": "other",
+      "key": [
+        "Sources/DroppyApp/Windows/NotchPanelReview.swift",
+        36,
+        "sending 'last' risks causing data races; this is an error in the Swift 6 language mode [#SendingRisksDataRace]"
+      ]
+    },
+    {
+      "file": "Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift",
+      "line": 114,
+      "column": 16,
+      "kind": "warning",
+      "message": "static property 'shared' is not concurrency-safe because non-'Sendable' type 'RuntimeTimerRegistry' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]",
+      "category": "global mutable state",
+      "key": [
+        "Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift",
+        114,
+        "static property 'shared' is not concurrency-safe because non-'Sendable' type 'RuntimeTimerRegistry' may have shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+      ]
+    }
+  ]
+}

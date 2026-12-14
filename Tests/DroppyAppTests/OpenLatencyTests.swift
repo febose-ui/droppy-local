@@ -10,9 +10,15 @@ final class OpenLatencyTests: XCTestCase {
         XCTAssertFalse(OpenLatencyProbe.isEnabled(isolated: false, environment: [:]))
     }
 
-    func testProbeIsOffInAnIsolatedOrReviewRunEvenWithFlags() {
+    func testProbeIsOffInAnIsolatedOrReviewRunWithoutItsOwnOptIn() {
         let armed = ["DROPPY_OPEN_PROBE": "1", "DROPPY_VALIDATION_LOG": "/tmp/probe"]
         XCTAssertFalse(OpenLatencyProbe.isEnabled(isolated: true, environment: armed))
+    }
+
+    func testProbeCanRunInAnExplicitlyOptedInIsolatedReview() {
+        let armed = ["DROPPY_OPEN_PROBE": "1", "DROPPY_VALIDATION_LOG": "/tmp/probe",
+                     "DROPPY_OPEN_PROBE_ISOLATED": "1"]
+        XCTAssertTrue(OpenLatencyProbe.isEnabled(isolated: true, environment: armed))
     }
 
     func testProbeIsOffWithoutAnExplicitDebugFlag() {
@@ -29,7 +35,7 @@ final class OpenLatencyTests: XCTestCase {
         ))
     }
 
-    func testProbeIsArmedOnlyForAnOptedInRealLaunch() {
+    func testProbeIsArmedForAnOptedInRealLaunch() {
         let armed = ["DROPPY_OPEN_PROBE": "1", "DROPPY_VALIDATION_LOG": "/tmp/probe"]
         XCTAssertTrue(OpenLatencyProbe.isEnabled(isolated: false, environment: armed))
     }
@@ -68,9 +74,21 @@ final class OpenLatencyTests: XCTestCase {
         XCTAssertEqual(ValidationRecorder.islandOpenFields(display: 12_345)["display"], "12345")
     }
 
+    func testCalendarRefreshInsideTheDuplicateWindowIsSkipped() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        XCTAssertFalse(IslandCalendarRefreshPolicy.shouldRefresh(
+            lastRefresh: now.addingTimeInterval(-1.9), now: now
+        ))
+        XCTAssertTrue(IslandCalendarRefreshPolicy.shouldRefresh(
+            lastRefresh: now.addingTimeInterval(-2.0), now: now
+        ))
+        XCTAssertTrue(IslandCalendarRefreshPolicy.shouldRefresh(lastRefresh: .distantPast, now: now))
+    }
+
     func testIslandPrewarmDefaultsOnAndZeroOptsOutForMeasurement() {
         XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: [:]))
         XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: ["DROPPY_ISLAND_PREWARM": "1"]))
         XCTAssertFalse(IslandPrewarmPolicy.enabled(environment: ["DROPPY_ISLAND_PREWARM": "0"]))
+        XCTAssertFalse(IslandPrewarmPolicy.enabled(environment: ["DROPPY_SNAPSHOT_DIR": "/tmp/snapshots"]))
     }
 }

@@ -1,0 +1,16 @@
+{
+  "generated": "2026-12-11T21:36:05+00:00",
+  "rounds": 5,
+  "startup_ready_ms": [
+    40.37,
+    35.7,
+    29.08,
+    47.74,
+    27.58
+  ],
+  "scope": "Isolated offscreen launch, process start to startup-ready event. Excludes WindowServer compositing; includes whatever a real launch does before the island is ready.",
+  "mean_ms": 36.09,
+  "p50_ms": 35.7,
+  "min_ms": 27.58,
+  "max_ms": 47.74
+}

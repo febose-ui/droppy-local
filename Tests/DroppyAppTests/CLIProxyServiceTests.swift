@@ -188,6 +188,51 @@ final class CLIProxyServiceTests: XCTestCase {
     }
 
     @MainActor
+    func testStoreInitNeverReadsTheKeychain() {
+        // `CLIProxyStore.shared` is first touched while the pill renders on the
+        // main thread. A synchronous keychain read there can block on securityd
+        // (or an access prompt), so init must not perform one.
+        var loads = 0
+        let store = CLIProxyStore(
+            client: CLIProxyClient { _ in throw CLIProxyError.unexpectedResponse },
+            keychainLoad: { loads += 1; return "saved-key" },
+            keychainSave: { _ in true },
+            keychainClear: {}
+        )
+        XCTAssertEqual(loads, 0, "init must not read the keychain")
+        XCTAssertFalse(store.hasKey, "key state is unknown until a lazy refresh")
+    }
+
+    @MainActor
+    func testRefreshReadsKeychainOffTheMainThread() async {
+        final class Probe: @unchecked Sendable {
+            var onMain = false
+            var value: String?
+        }
+        let probe = Probe()
+        probe.value = "saved-key"
+        let store = CLIProxyStore(
+            client: CLIProxyClient { request in
+                let url = request.url!
+                let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                if url.path == "/v0/management/auth-files" {
+                    return (Data(#"{"files":[]}"#.utf8), ok)
+                }
+                return (Data("{}".utf8), ok)
+            },
+            keychainLoad: {
+                if Thread.isMainThread { probe.onMain = true }
+                return probe.value
+            },
+            keychainSave: { _ in true },
+            keychainClear: {}
+        )
+        await store.refreshIfConfigured()
+        XCTAssertFalse(probe.onMain, "the keychain read must not run on the main thread")
+        XCTAssertTrue(store.hasKey)
+    }
+
+    @MainActor
     func testCLIProxyStoreConnectSaveAndDisconnectLifecycle() async {
         final class MemoryKeychain: @unchecked Sendable {
             var value: String?

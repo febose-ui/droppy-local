@@ -137,10 +137,10 @@ private struct ActionRingOverlayView: View {
 
                 VStack(spacing: 3) {
                     Text(L10n.s("Ring"))
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(L10n.s("Release to choose"))
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
 
@@ -153,9 +153,9 @@ private struct ActionRingOverlayView: View {
                         Button { service.select(action) } label: {
                             VStack(spacing: 3) {
                                 Image(systemName: action.symbol)
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(DroppyUI.titleFont(.semibold))
                                 Text(L10n.s(action.title))
-                                    .font(DroppyUI.font(9))
+                                    .font(DroppyUI.captionFont())
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
                             }

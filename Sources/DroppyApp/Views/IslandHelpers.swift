@@ -112,18 +112,20 @@ enum PillSchedule: Equatable {
 // MARK: - Small clock and date for the wings
 
 struct IslandClock: View {
+    @Environment(\.snapshotNow) private var snapshotNow
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 20)) { context in
-            Text(context.date.formatted(date: .omitted, time: .shortened))
-                .font(.system(size: 9.5, weight: .medium, design: .rounded))
+            Text((snapshotNow ?? context.date).formatted(date: .omitted, time: .shortened))
+                .font(DroppyUI.captionFont(.medium))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.78))
+                .foregroundStyle(DroppyUI.whiteForeground(0.78))
         }
     }
 }
 
 struct NotchContentHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
+    static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
     }

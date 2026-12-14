@@ -1,0 +1,297 @@
+{
+  "config": "release",
+  "finished": "2026-12-13T10:28:44+00:00",
+  "generated": "2026-12-13T10:26:50+00:00",
+  "git": "acf55a7da01b58ebf76be079cfc07b063c1e525d",
+  "load_average_end": [
+    134.6,
+    239.19,
+    184.18
+  ],
+  "load_average_start": [
+    283.21,
+    280.6,
+    187.94
+  ],
+  "repetitions_requested": 3,
+  "scope": "Fresh isolated offscreen app per repetition; no input devices, real preferences or real pasteboards. External CPU/wakeups are whole-process proc_pid_rusage counters. Internal wakeups are main-run-loop afterWaiting events. Timer inventory covers app-registered Timer/BackgroundTicker instances; direct display links are zero, while SwiftUI animation cost appears as timer batches, commit passes, wakeups and CPU.",
+  "seconds_per_state": 30,
+  "states": {
+    "collapsed": {
+      "median": {
+        "billed_energy_delta": 1135590.0,
+        "billed_energy_delta_spread": [
+          185720.0,
+          2927028.0
+        ],
+        "busy_ms_max": 1.327,
+        "busy_ms_max_spread": [
+          0.452,
+          4.948
+        ],
+        "busy_ms_total": 3.681,
+        "busy_ms_total_spread": [
+          1.628,
+          10.558
+        ],
+        "busy_turns_per_s": 0.6637,
+        "busy_turns_per_s_spread": [
+          0.5951,
+          0.6796
+        ],
+        "commit_passes_per_s": 0.6969,
+        "commit_passes_per_s_spread": [
+          0.6281,
+          0.712
+        ],
+        "cpu_percent_mean": 0.00119,
+        "cpu_percent_mean_spread": [
+          0.00061,
+          0.00129
+        ],
+        "cpu_percent_median": 0.001,
+        "cpu_percent_median_spread": [
+          0.00055,
+          0.00113
+        ],
+        "cpu_time_s": 0.00036,
+        "cpu_time_s_spread": [
+          0.00018,
+          0.00039
+        ],
+        "direct_display_links": 0.0,
+        "direct_display_links_spread": [
+          0.0,
+          0.0
+        ],
+        "duration_s": 30.248,
+        "duration_s_spread": [
+          30.132,
+          30.899
+        ],
+        "expected_samples": 6.0,
+        "expected_samples_spread": [
+          6.0,
+          6.0
+        ],
+        "footprint_mib_first": 28.891,
+        "footprint_mib_first_spread": [
+          28.813,
+          29.251
+        ],
+        "footprint_mib_last": 28.938,
+        "footprint_mib_last_spread": [
+          28.766,
+          29.251
+        ],
+        "footprint_mib_max": 29.016,
+        "footprint_mib_max_spread": [
+          28.829,
+          29.251
+        ],
+        "footprint_mib_mean": 28.946,
+        "footprint_mib_mean_spread": [
+          28.779,
+          29.251
+        ],
+        "footprint_mib_min": 28.891,
+        "footprint_mib_min_spread": [
+          28.735,
+          29.251
+        ],
+        "interrupt_wakeups_per_s": 0.9944,
+        "interrupt_wakeups_per_s_median": 0.9935,
+        "interrupt_wakeups_per_s_median_spread": [
+          0.0,
+          1.099
+        ],
+        "interrupt_wakeups_per_s_spread": [
+          0.0997,
+          1.1323
+        ],
+        "interrupt_wakeups_total": 30.0,
+        "interrupt_wakeups_total_spread": [
+          3.0,
+          34.0
+        ],
+        "main_wakeups_per_s": 0.6969,
+        "main_wakeups_per_s_spread": [
+          0.6281,
+          0.712
+        ],
+        "package_idle_wakeups_per_s": 0.0,
+        "package_idle_wakeups_per_s_spread": [
+          0.0,
+          0.0
+        ],
+        "resident_mib_last": 75.547,
+        "resident_mib_last_spread": [
+          72.859,
+          82.969
+        ],
+        "resident_mib_mean": 80.05,
+        "resident_mib_mean_spread": [
+          77.482,
+          85.013
+        ],
+        "sample_count_exact": 1.0,
+        "sample_count_exact_spread": [
+          1.0,
+          1.0
+        ],
+        "samples": 6.0,
+        "samples_spread": [
+          6.0,
+          6.0
+        ],
+        "source_batches_per_s": 0.9624,
+        "source_batches_per_s_spread": [
+          0.8926,
+          1.0356
+        ],
+        "timer_batches_per_s": 0.9624,
+        "timer_batches_per_s_spread": [
+          0.8926,
+          1.0356
+        ],
+        "timers_registered": 4.0,
+        "timers_registered_spread": [
+          4.0,
+          4.0
+        ]
+      },
+      "repetitions": [
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-gwqceekn/idle-rep1-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 185720,
+            "cpu_percent_mean": 0.00129,
+            "cpu_percent_median": 0.00113,
+            "cpu_time_s": 0.00039,
+            "duration_s": 30.088,
+            "expected_samples": 6,
+            "footprint_mib_first": 29.251,
+            "footprint_mib_last": 29.251,
+            "footprint_mib_max": 29.251,
+            "footprint_mib_mean": 29.251,
+            "footprint_mib_min": 29.251,
+            "interrupt_wakeups_per_s": 0.0997,
+            "interrupt_wakeups_per_s_median": 0.0,
+            "interrupt_wakeups_total": 3.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 75.547,
+            "resident_mib_mean": 77.482,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 4.948,
+            "busy_ms_total": 10.558,
+            "busy_turns_per_s": 0.6796,
+            "commit_passes_per_s": 0.712,
+            "direct_display_links": 0.0,
+            "duration_s": 30.899,
+            "main_wakeups_per_s": 0.712,
+            "source_batches_per_s": 1.0356,
+            "timer_batches_per_s": 1.0356,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 1
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-gwqceekn/idle-rep2-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 1135590,
+            "cpu_percent_mean": 0.00119,
+            "cpu_percent_median": 0.001,
+            "cpu_time_s": 0.00036,
+            "duration_s": 30.168,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.813,
+            "footprint_mib_last": 28.766,
+            "footprint_mib_max": 28.829,
+            "footprint_mib_mean": 28.779,
+            "footprint_mib_min": 28.735,
+            "interrupt_wakeups_per_s": 0.9944,
+            "interrupt_wakeups_per_s_median": 0.9935,
+            "interrupt_wakeups_total": 30.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 72.859,
+            "resident_mib_mean": 80.05,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 1.327,
+            "busy_ms_total": 3.681,
+            "busy_turns_per_s": 0.5951,
+            "commit_passes_per_s": 0.6281,
+            "direct_display_links": 0.0,
+            "duration_s": 30.248,
+            "main_wakeups_per_s": 0.6281,
+            "source_batches_per_s": 0.8926,
+            "timer_batches_per_s": 0.8926,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 2
+        },
+        {
+          "csv": "/tmp/swarm-perf-energy-runtime-gwqceekn/idle-rep3-collapsed.csv",
+          "external": {
+            "billed_energy_delta": 2927028,
+            "cpu_percent_mean": 0.00061,
+            "cpu_percent_median": 0.00055,
+            "cpu_time_s": 0.00018,
+            "duration_s": 30.027,
+            "expected_samples": 6,
+            "footprint_mib_first": 28.891,
+            "footprint_mib_last": 28.938,
+            "footprint_mib_max": 29.016,
+            "footprint_mib_mean": 28.946,
+            "footprint_mib_min": 28.891,
+            "interrupt_wakeups_per_s": 1.1323,
+            "interrupt_wakeups_per_s_median": 1.099,
+            "interrupt_wakeups_total": 34.0,
+            "package_idle_wakeups_per_s": 0.0,
+            "resident_mib_last": 82.969,
+            "resident_mib_mean": 85.013,
+            "sample_count_exact": true,
+            "samples": 6
+          },
+          "internal": {
+            "busy_ms_max": 0.452,
+            "busy_ms_total": 1.628,
+            "busy_turns_per_s": 0.6637,
+            "commit_passes_per_s": 0.6969,
+            "direct_display_links": 0.0,
+            "duration_s": 30.132,
+            "main_wakeups_per_s": 0.6969,
+            "source_batches_per_s": 0.9624,
+            "timer_batches_per_s": 0.9624,
+            "timer_labels": {
+              "droppy.clipboard": 1,
+              "droppy.stats": 1,
+              "timer.display-sync": 1,
+              "timer.notch.pointer": 1
+            },
+            "timers_registered": 4.0
+          },
+          "repetition": 3
+        }
+      ]
+    }
+  },
+  "workdir": "/tmp/swarm-perf-energy-runtime-gwqceekn"
+}

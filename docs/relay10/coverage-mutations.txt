@@ -1,0 +1,10 @@
+watchers: FAILED-AS-EXPECTED exit=1 seconds=18.8
+audio-generation: FAILED-AS-EXPECTED exit=1 seconds=13.0
+audio-address: UNEXPECTED-PASS exit=0 seconds=15.2
+log-redaction: FAILED-AS-EXPECTED exit=1 seconds=11.6
+calendar-location: FAILED-AS-EXPECTED exit=1 seconds=10.3
+marquee-threshold: FAILED-AS-EXPECTED exit=1 seconds=8.7
+mcp-supersede: FAILED-AS-EXPECTED exit=1 seconds=9.3
+hotkey-validation: FAILED-AS-EXPECTED exit=1 seconds=10.0
+menu-truncation: FAILED-AS-EXPECTED exit=1 seconds=10.5
+audio-selector: FAILED-AS-EXPECTED (replaces the tautological audio-address probe)

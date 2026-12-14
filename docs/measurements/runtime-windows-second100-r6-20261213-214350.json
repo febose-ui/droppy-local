@@ -1,0 +1,141 @@
+{
+  "config": "release",
+  "cycles": 0,
+  "finished": "2026-12-13T21:46:14+00:00",
+  "generated": "2026-12-13T21:43:50+00:00",
+  "git": "067c52065bf9010bb5acc14e2c7ed503afc5e3bd",
+  "load_average_end": [
+    7.35,
+    8.21,
+    11.35
+  ],
+  "load_average_start": [
+    10.67,
+    9.58,
+    12.37
+  ],
+  "repetitions": [
+    {
+      "after_open_close": {
+        "billed_energy": 61137011,
+        "cpu_time_s": 0.006697,
+        "file_descriptors": 37,
+        "footprint_mib": 29.297768,
+        "interrupt_wakeups": 59,
+        "package_idle_wakeups": 0,
+        "resident_mib": 96.65625,
+        "threads": 8
+      },
+      "after_page_switches": {
+        "billed_energy": 61218218,
+        "cpu_time_s": 0.007377,
+        "file_descriptors": 38,
+        "footprint_mib": 30.860268,
+        "interrupt_wakeups": 61,
+        "package_idle_wakeups": 0,
+        "resident_mib": 98.734375,
+        "threads": 8
+      },
+      "basket_end": {
+        "billed_energy": 61566392,
+        "cpu_time_s": 0.009065,
+        "file_descriptors": 38,
+        "footprint_mib": 30.000893,
+        "interrupt_wakeups": 109,
+        "package_idle_wakeups": 0,
+        "resident_mib": 98.140625,
+        "threads": 6
+      },
+      "basket_fd_delta": 0,
+      "basket_footprint_delta_mib": -0.047,
+      "basket_resident_delta_mib": -0.047,
+      "basket_start": {
+        "billed_energy": 61566392,
+        "cpu_time_s": 0.009048,
+        "file_descriptors": 38,
+        "footprint_mib": 30.047768,
+        "interrupt_wakeups": 103,
+        "package_idle_wakeups": 0,
+        "resident_mib": 98.1875,
+        "threads": 7
+      },
+      "basket_thread_delta": -1,
+      "basket_wall_s": 5.01,
+      "basket_warmup_cycles": 0,
+      "checkpoints": {
+        "windows_100": {
+          "billed_energy": 1825863671,
+          "cpu_time_s": 1.83103,
+          "file_descriptors": 59,
+          "footprint_mib": 142.579132,
+          "interrupt_wakeups": 19919,
+          "package_idle_wakeups": 433,
+          "resident_mib": 175.46875,
+          "threads": 13
+        }
+      },
+      "close_latency_ms_median": null,
+      "end": {
+        "billed_energy": 1826615795,
+        "cpu_time_s": 1.831178,
+        "file_descriptors": 59,
+        "footprint_mib": 92.141632,
+        "interrupt_wakeups": 19963,
+        "package_idle_wakeups": 433,
+        "resident_mib": 175.328125,
+        "threads": 12
+      },
+      "latencies": {
+        "close_ms": [],
+        "open_ms": [],
+        "page_ms": []
+      },
+      "open_close_count": 0,
+      "open_close_footprint_delta_mib": 0.0,
+      "open_latency_ms_median": null,
+      "page_switch_count": 0,
+      "page_switch_footprint_delta_mib": 1.562,
+      "page_switch_latency_ms_median": null,
+      "repetition": 1,
+      "start": {
+        "billed_energy": 61137011,
+        "cpu_time_s": 0.006697,
+        "file_descriptors": 37,
+        "footprint_mib": 29.297768,
+        "interrupt_wakeups": 59,
+        "package_idle_wakeups": 0,
+        "resident_mib": 96.65625,
+        "threads": 8
+      },
+      "total_footprint_delta_mib": 62.844,
+      "window_cycles": 100,
+      "window_end": {
+        "billed_energy": 1826615795,
+        "cpu_time_s": 1.831178,
+        "file_descriptors": 59,
+        "footprint_mib": 92.141632,
+        "interrupt_wakeups": 19963,
+        "package_idle_wakeups": 433,
+        "resident_mib": 175.328125,
+        "threads": 12
+      },
+      "window_fd_delta": 0,
+      "window_footprint_delta_mib": 5.516,
+      "window_resident_delta_mib": 5.875,
+      "window_start": {
+        "billed_energy": 1102321224,
+        "cpu_time_s": 0.830914,
+        "file_descriptors": 59,
+        "footprint_mib": 86.625984,
+        "interrupt_wakeups": 9770,
+        "package_idle_wakeups": 281,
+        "resident_mib": 169.453125,
+        "threads": 14
+      },
+      "window_thread_delta": -2,
+      "window_warmup_cycles": 100
+    }
+  ],
+  "scope": "fresh isolated offscreen process per repetition; RuntimeEnergyProbe file+Darwin actions only; memory from read-only proc_pid_rusage",
+  "workdir": "/tmp/swarm-perf-energy-cycles-02tlafco"
+}

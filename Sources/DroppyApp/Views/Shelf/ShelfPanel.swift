@@ -7,6 +7,15 @@ import UniformTypeIdentifiers
 /// cross-fade through a blur, and a floating page control beneath it. Every
 /// page is the same height (`ShelfMetrics.pageHeight`).
 struct ShelfPanel: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
+
+    /// Reduce Transparency flattens glass exactly as it flattens materials:
+    /// the finish's glass path is only glass while the setting is off.
+    private var effectiveGlass: Bool {
+        finish.isGlass && !reduceTransparency && !snapshotReduceTransparency
+    }
     let topInset: CGFloat
     let collapsedSize: CGSize
     var isOpen = true
@@ -38,8 +47,8 @@ struct ShelfPanel: View {
     @State private var usesSwipeTransition = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pagerSelection
-    @AppStorage("settings.shelf.navigation", store: .droppy) private var showNavigation = true
-    @AppStorage("settings.shelf.size", store: .droppy) private var shelfSize = "Regular"
+    @AppStorage(SettingsKey.shelfNavigation, store: .droppy) private var showNavigation = true
+    @AppStorage(SettingsKey.shelfSize, store: .droppy) private var shelfSize = "Regular"
 
     init(
         topInset: CGFloat,
@@ -164,8 +173,10 @@ struct ShelfPanel: View {
         return ZStack {
             // Black at the notch, with the finish deciding how soon it gives
             // way to glass (`IslandFinish.blackStops`).
-            if finish.isGlass {
+            if effectiveGlass {
                 GlassBackdrop(cornerRadius: ShelfMetrics.cornerRadius)
+            } else if reduceTransparency || snapshotReduceTransparency {
+                Rectangle().fill(DroppyUI.panel)
             } else {
                 Rectangle().fill(.ultraThinMaterial)
             }
@@ -178,7 +189,7 @@ struct ShelfPanel: View {
             )
             if finish.isGlass {
                 // Clean matte readability floor so glass stays legible over bright windows.
-                Color(hex: "#08090C").opacity(0.38)
+                DroppyUI.Palette.shelfGlassFloor.opacity(0.38)
                     .allowsHitTesting(false)
             }
             ZStack {
@@ -189,10 +200,12 @@ struct ShelfPanel: View {
                 } else {
                     currentPage
                         .id(activeNav ?? activePage.rawValue)
+                        // Under Reduce Motion the page crossfades in place;
+                        // a full-width slide is exactly the motion the setting exists for.
                         .transition(.asymmetric(
                             insertion: .move(edge: swipeInsertion).combined(with: .opacity),
                             removal: .move(edge: swipeRemoval).combined(with: .opacity)
-                        ).animation(.easeOut(duration: 0.16)))
+                        ).animation(reduceMotion ? .easeOut(duration: 0.01) : .easeOut(duration: 0.16)))
                 }
             }
             .frame(width: shapeSize.width, height: shapeSize.height)
@@ -210,7 +223,7 @@ struct ShelfPanel: View {
         .overlay {
             if isDropTargeted {
                 outline.stroke(accent.opacity(0.7), lineWidth: 1.5)
-            } else if finish.isGlass {
+            } else if effectiveGlass {
                 // Glass catches light on its lower edge and shoulders; a flat
                 // hairline would read as a sticker.
                 outline.stroke(GlassRim.gradient, lineWidth: 1)
@@ -309,7 +322,7 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(Color(hex: "#0A0B0E").opacity(finish.isGlass ? 0.72 : 0.86), in: pagerShape)
+        .background(DroppyUI.Palette.shelfPagerSurface.opacity(finish.isGlass ? 0.72 : 0.86), in: pagerShape)
         .background {
             if finish.isGlass {
                 GlassBackdrop(cornerRadius: PagerStyle.shapeCorner).clipShape(pagerShape)
@@ -379,13 +392,18 @@ struct ShelfPanel: View {
                         PagerBadgeDot(id: id, staticBadge: badge)
                     }
                     .foregroundStyle(isActive ? tint : .white.opacity(0.62))
-                Text(caption)
-                    .font(.system(size: PagerStyle.captionSize, weight: isActive ? .semibold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                    .truncationMode(.tail)
-                    .allowsTightening(true)
-                    .foregroundStyle(isActive ? .white : .white.opacity(0.62))
+                // Captions drop out at large Dynamic Type sizes: eight scaled
+                // captions cannot fit the fixed-width pager. The icons carry the
+                // meaning and the accessibility label keeps the caption regardless.
+                if !DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: dynamicTypeSize)) {
+                    Text(caption)
+                        .font(DroppyUI.font(PagerStyle.captionSize, isActive ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .truncationMode(.tail)
+                        .allowsTightening(true)
+                        .foregroundStyle(isActive ? .white : .white.opacity(0.62))
+                }
             }
             .padding(.horizontal, 2)
             .frame(minWidth: PagerStyle.minButtonWidth, maxWidth: spread ? .infinity : nil)
@@ -417,7 +435,7 @@ struct ShelfPanel: View {
         if activeNav == NotchHUDView.Tab.notes.rawValue, let store {
             NoteCapture.load(providers) { draft in
                 guard let draft else { return }
-                withAnimation(.easeOut(duration: 0.15)) { _ = store.addNote(draft) }
+                withAnimation(DroppyUI.Motion.adaptive(.easeOut(duration: 0.15), reduceMotion: reduceMotion)) { _ = store.addNote(draft) }
             }
             onInteraction()
             return true
