@@ -187,17 +187,21 @@ final class ClipboardParityTests: XCTestCase {
                                      encryption: ClipboardEncryption(key: key))
         XCTAssertNil(first.setEncryptionEnabled(true))
         first.addItem(ClipboardItem(type: .all, text: "kept but hidden"))
-        XCTAssertNotNil(defaults.data(forKey: "droppy.clipboard.v1.encrypted"))
+        let originalCipher = defaults.data(forKey: "droppy.clipboard.v1.encrypted")
+        XCTAssertNotNil(originalCipher)
 
         let second = ClipboardService(startMonitoring: false, defaults: defaults,
                                       pasteboard: TestDefaults.pasteboard(),
                                       encryption: ClipboardEncryption(key: SymmetricKey(size: .bits256)))
         XCTAssertTrue(second.historyUnavailable)
         XCTAssertTrue(second.items.isEmpty)
+        second.addItem(ClipboardItem(type: .all, text: "new copy while locked"))
+        XCTAssertEqual(defaults.data(forKey: "droppy.clipboard.v1.encrypted"), originalCipher,
+                       "saving while historyUnavailable must never overwrite ciphertext with a wrong key")
         XCTAssertNotNil(second.setEncryptionEnabled(true))
-        XCTAssertNotNil(defaults.data(forKey: "droppy.clipboard.v1.encrypted"))
+        XCTAssertEqual(defaults.data(forKey: "droppy.clipboard.v1.encrypted"), originalCipher)
         XCTAssertNotNil(second.setEncryptionEnabled(false))
-        XCTAssertNotNil(defaults.data(forKey: "droppy.clipboard.v1.encrypted"))
+        XCTAssertEqual(defaults.data(forKey: "droppy.clipboard.v1.encrypted"), originalCipher)
 
         // Once the key is available again, switching on recovers the saved
         // clips instead of overwriting the ciphertext with an empty history.
@@ -209,5 +213,12 @@ final class ClipboardParityTests: XCTestCase {
         XCTAssertFalse(recovered.historyUnavailable)
         XCTAssertEqual(recovered.items.map(\.text), ["kept but hidden"])
         XCTAssertNotNil(defaults.data(forKey: "droppy.clipboard.v1.encrypted"))
+    }
+
+    func testBooleanSizeCapPreferenceFallsBackToDefault() {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: ClipboardService.sizeCapKey)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        XCTAssertEqual(service.sizeCapMB, ClipboardService.defaultSizeCapMB)
     }
 }

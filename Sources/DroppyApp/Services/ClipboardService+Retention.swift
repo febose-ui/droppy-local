@@ -1,4 +1,5 @@
 import AppKit
+import CoreFoundation
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -116,7 +117,7 @@ extension ClipboardService {
         let raw = defaults.object(forKey: Self.sizeCapKey)
         let mb: Int
         if raw == nil { mb = Self.defaultSizeCapMB }
-        else if let number = raw as? NSNumber { mb = number.intValue }
+        else if let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { mb = number.intValue }
         else { mb = Self.defaultSizeCapMB }
         return max(0, mb)
     }

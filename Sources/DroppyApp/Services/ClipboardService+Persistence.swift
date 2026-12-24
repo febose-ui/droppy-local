@@ -65,9 +65,10 @@ extension ClipboardService {
     }
 
     func saveItems() {
-        // An undecryptable history is never overwritten by an empty rewrite.
-        if !isEncryptionEnabled, historyUnavailable,
-           defaults.data(forKey: Self.encryptedStorageKey) != nil { return }
+        // An undecryptable history (or enabled encryption without a key) is
+        // never overwritten by an empty, plaintext, or wrong-key rewrite.
+        if historyUnavailable, defaults.data(forKey: Self.encryptedStorageKey) != nil { return }
+        if isEncryptionEnabled, encryption == nil { return }
         guard let data = try? JSONEncoder().encode(items) else { return }
         if isEncryptionEnabled, let encryption {
             guard let cipher = try? encryption.encrypt(data) else { return }
