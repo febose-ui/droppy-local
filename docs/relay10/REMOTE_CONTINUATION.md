@@ -1,0 +1,107 @@
+# Remote Continuation — Droppy Local (from PR #90 `d8547ea76`)
+
+- **Branch:** `antigravity/droppy-revolution-continuation`
+- **Base revision:** `d8547ea76406f39ddabfbae6f9d40e030bdcab14` (`origin/relay10/droppy-revolution-dec13-r5-gh`)
+- **Upstream `main` observed:** `cf59bc3b2aaea3992a475092544912c19542b8cb` (1 behind, 490 ahead at base)
+- **Worktree:** `/home/antigravity/droppy-relay10-worktree` (separate from `/home/antigravity/febose-ui/droppy-local` on `main`, whose uncommitted edits were left untouched)
+- **Remote host:** Ubuntu 24.04 Linux VM (`4 vCPU`, `15 GiB RAM`, no `swift`, `swiftc`, `xcodebuild`, or macOS SDK)
+- **GitHub / PR #90 status:** untouched (no push, merge, rebase, force-push, or PR status change)
+
+## Status taxonomy
+
+- `IMPLEMENTED AND VERIFIED` — implemented and executed cleanly on this Linux VM.
+- `IMPLEMENTED — MAC VALIDATION PENDING` — implemented and statically checked on Linux; native Swift compilation, XCTest execution, rendering, or runtime probes require macOS.
+- `INVESTIGATED — EVIDENCE INSUFFICIENT` — source traced; root cause cannot be proven without macOS runtime evidence or missing local artifacts.
+- `BLOCKED — EXTERNAL DEPENDENCY` — requires macOS SDK/Xcode, unlocked console, or the Mac's uncommitted local worktree.
+
+## Commit log
+
+| Commit | Scope | Status |
+| --- | --- | --- |
+| `cdeed1e` | R6.4 Transform and Settings close/reopen lifecycles | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `5f854ab` | R6.4 Runtime cycle probe hardening + immutable Transform fixture | Python/probe: `IMPLEMENTED AND VERIFIED`; Swift fixture/probe wiring: `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `d5d3e40` | Port `cf59bc3b2` Drop Recipes record cards into split architecture | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `28be1e8` | R7 Agent hook, approval rules, IPC writes, hub bounds, and secret redactor | `bin/agent-hook` + `scripts/test-agent-hook.py`: `IMPLEMENTED AND VERIFIED`; Swift agent fixes: `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `c73faaf` | R8–R12 Lock-player accessibility, pt-PT wording, dead calendar caches, script checks | Python/JSON/scripts: `IMPLEMENTED AND VERIFIED`; Swift fixes: `IMPLEMENTED — MAC VALIDATION PENDING` |
+
+---
+
+## Detailed change records
+
+### 1. R6.4 — Transform window lifecycle (`cdeed1e`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:** In `d8547ea76`, `TransformWindowController.close()` called `panel?.performClose(nil)` instead of closing directly (unlike `IntroWindowController` and `WhatsNewWindowController`), which can no-op/beep on never-ordered or unkeyed panels. `windowWillClose(_:)` also lacked an object-identity guard (`notification.object as? NSPanel === panel`) and did not clear `panel?.delegate`. `Tests/DroppyAppTests/LifecycleProbeTests.swift` allocated `TransformWindowController()` and called `close()` without ever calling `prepare(_:)`, leaving the real `NSPanel`/`NSHostingController`/`TransformSheet`/`TransformRun` graph untested.
+- **Implementation:** `close()` now calls `panel?.orderOut(nil)` then `panel?.close()`. `windowWillClose(_:)` guards on `notification.object as? NSPanel === panel`, clears `self.panel = nil` first, then clears `delegate` and `contentViewController`. Intentional in-flight `TransformRun` tasks (`[weak self]`) remain untouched.
+- **Files changed:** `Sources/DroppyApp/Views/Transform/TransformWindowController.swift`, `Tests/DroppyAppTests/LifecycleProbeTests.swift`.
+- **Regression coverage:** Updated `testTransformControllersReleaseAfterClose` to prepare a real panel with a disposable temp file, order offscreen, close, and assert `contentViewController == nil` and `delegate == nil`. Added `testTransformControllerReopenAfterCloseRebuildsPanelAndReleases` and `testTransformControllerIgnoresStaleWindowWillCloseNotification`.
+- **Verification performed:** Static source tracing, delimiter/balance checks, and Swift ratchet verification on Linux.
+- **Remaining uncertainty:** Does not prove absence of SwiftUI/AppKit `MALLOC_SMALL` retention during 100+ release cycles.
+- **Potential overlap with the Mac worktree:** HIGH — the Mac worktree reportedly has uncommitted changes to `Tests/DroppyAppTests/LifecycleProbeTests.swift` (and untracked `UIPolishRegressionTests.swift`). Reconcile hunks carefully instead of overwriting.
+
+### 2. R6.4 — Settings window reuse & transient UI reset (`cdeed1e`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:** Commit `8a8ea21` deliberately keeps one reusable `SettingsWindow` and `NSHostingController`, preserving `route`, `search`, and store filters. However, `SettingsWindowController.close()` left `model.shortcutSheet`, `model.toast`, and `model.toastTask` active, so reopening could flash a stale toast or re-present a prior Shortcuts modal sheet on another route.
+- **Implementation:** Added `SettingsModel.dismissTransientUI()` (cancels and clears `toastTask`, clears `toast` and `shortcutSheet`, leaves `route`/`search`/`storeQuery`/`storeSort`/`storeFilter` intact). Conformed `SettingsWindowController` to `NSWindowDelegate` (matching `IntroWindowController`, `WhatsNewWindowController`, and `TransformWindowController`), calling `dismissTransientUI()` on `close()` and guarded `windowWillClose(_:)`.
+- **Files changed:** `Sources/DroppyApp/Views/Settings/SettingsModel.swift`, `Sources/DroppyApp/Windows/SettingsWindow.swift`, `Tests/DroppyAppTests/SettingsWindowLifecycleTests.swift`.
+- **Regression coverage:** Added `testCloseClearsTransientSheetAndToastWhilePreservingNavigationAndFilters`, `testProgrammaticCloseClearsTransientStateAndCancelsStaleToast`, and `testStaleWindowWillCloseNotificationDoesNotClearActiveTransientUI`.
+- **Verification performed:** Static source tracing, `NSWindowDelegate` concurrency-pattern parity check with existing `@MainActor` controllers, delimiter checks.
+- **Remaining uncertainty:** Must be compiled with `-strict-concurrency=complete` and run under `SettingsWindowLifecycleTests` on macOS (also confirming no unintended interaction with `SettingsWindow.close()` in xctest).
+- **Potential overlap with the Mac worktree:** Low–moderate (check if `SettingsWindow.swift` or `SettingsModel.swift` were touched in the 17 modified files).
+
+### 3. R6.4 — Runtime cycle probe reliability & immutable Transform fixture (`5f854ab`)
+- **Problem and evidence:**
+  - Revalidation correction: `scripts/probe-runtime-energy.py`'s `rt.send_action` already waits on `runtime-perf-action` count increment; however, `scripts/probe-runtime-cycles.py` did **not** audit expected vs observed action counts across phases, did not fail on dropped/incomplete cycles, omitted run parameters (`window_surfaces`, delays, settle, warmup) from its JSON artifact, ran `page:files` seed and Basket settle sleeps even when `--cycles 0 --basket-warmup 0` (explaining `basket_wall_s: 5.01` and `page_switch_footprint_delta_mib: 1.562` in `docs/measurements/runtime-windows-second100-r6-20261213-214350.json`), and left `open(src, 'w')` unclosed in `compile_metric()`.
+  - `AppDelegate+ProbeShortcuts.swift` passed `[RuntimeEnergyProbe.actionURL(root: review.root)]` to `TransformWindowController.shared.prepare(...)` — the mutable command file overwritten on every probe notification.
+- **Implementation:**
+  - Swift (`IMPLEMENTED — MAC VALIDATION PENDING`): Added `RuntimeEnergyProbe.transformFixtureFileName`, `transformFixtureURL(root:)`, and `ensureTransformFixture(root:)`; wired `case .openTransform:` to use it.
+  - Python (`IMPLEMENTED AND VERIFIED`): Rewrote `scripts/probe-runtime-cycles.py` with explicit UTF-8 `with open`, `none` mode in `selected_window_pairs`, full `probe_config` metadata in JSON, empty-phase skipping, `action_audit` + `incomplete_phases` enforcement (`--allow-incomplete` opt-out), injectable `run_single_repetition(...)`, and `--self-test`. Added `scripts/test-probe-runtime-cycles.py` covering all 8 window surfaces (`settings`, `intro`, `whatsnew`, `lock`, `transform`, `floating`, `launcher`, `command`) independently, `all`, `none`, invalid selections, dropped-action detection, config JSON completeness, and empty-phase skipping.
+- **Files changed:** `Sources/DroppyApp/Windows/RuntimeEnergyProbe.swift`, `Sources/DroppyApp/AppDelegate+ProbeShortcuts.swift`, `Tests/DroppyAppTests/PerfRuntimeEnergyProbeTests.swift`, `scripts/probe-runtime-cycles.py`, `scripts/test-probe-runtime-cycles.py`.
+- **Verification performed:** `python3 -B scripts/probe-runtime-cycles.py --self-test` PASS; `python3 -B scripts/test-probe-runtime-cycles.py -v` **5/5 OK**; `py_compile` OK. Swift test `testTransformFixtureIsSeparateFromActionFileAndCreatedOnce` pending macOS.
+- **Remaining uncertainty:** Window memory question remains **`INVESTIGATED — EVIDENCE INSUFFICIENT`**: the five `docs/measurements/*r6-gh-20261214-040907.json` files are absent here, and `floating`, `launcher`, and `command` have not yet been isolated in release probes on macOS.
+- **Potential overlap with the Mac worktree:** Low (check `AppDelegate+ProbeShortcuts.swift` and `PerfRuntimeEnergyProbeTests.swift`).
+
+### 4. Port `cf59bc3b2` — Split Drop Recipes record cards (`d5d3e40`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:** `main` (`cf59bc3b2`) improved saved-draft/interrupted-part cards, adaptive drop zone, notice dismissal target, and receipt clipboard safety, while Relay 10 split the monolithic `DropRecipesView.swift` into modular files with `DroppyUI` tokens.
+- **Implementation:** Mapped behavior 1-to-1 without restoring the monolith or raw `.system(size:)` fonts (also caught and used existing `DroppyUI.rSmall` rather than nonexistent `rChip`):
+  - `DropRecipeSession.swift`: added `recordCheckLabel: String?`.
+  - `DropRecipeStatusCards.swift`: added `DropRecipeRecordHeader` and `DropRecipeFolderRow` with `DroppyUI` tokens; readable saved drafts show no status pill (never `"Ready to save"`); unreadable drafts show amber `"Needs review"`; card header shows a spinner while checking files (`checkLabel != nil`, suppressed on saved-draft card when `hasUnresolvedTransfer` is true); consistent `.bordered`/`.controlSize(.small)` action bars and divider-separated layout.
+  - `DropRecipeWorkflowUI.swift`: 20×20 dismiss hit target via `.padding(-3)` in `DropRecipeNoticeBanner`; refined targeted stroke/icon/fill, `.allowsHitTesting(false)` on inner `VStack`, `.contentShape`, `.accessibilityHint`, and unified `.bordered` `"Choose screenshots…"` button in `DropRecipeDropZone`.
+  - `DropRecipeReceiptView.swift`: removed `.keyboardShortcut(.defaultAction)` from `"Copy receipt"` so Return does not silently overwrite the clipboard.
+  - `Tests/DroppyAppTests/DropRecipeRecordCardTests.swift`: added and adapted to the split views, plus source-level assertions against `"Ready to save"` and receipt `.defaultAction`.
+- **Verification performed:** Verified every `L10n` key exists in `Localizable.xcstrings` (`"Checking files and output names…"`, `"Needs review"`, `"Discard the saved draft?"`), verified `DroppyUI.rSmall`, `DropRecipe.init`, `FileIdentity.current(for:)`, `storage.draftURL`, `storage.transferURL`, and `saveDraft` signatures exist on the branch, and ran delimiter/ratchet checks.
+- **Remaining uncertainty:** Offscreen renders (`DROPPY_RECORD_CARD_SHOT_DIR`) and `DropRecipeRecordCardTests` execution pending macOS.
+- **Potential overlap with the Mac worktree:** Moderate — check whether any of the 17 modified files on the Mac touched `DropRecipe*.swift` or `DropRecipesSection.swift`.
+
+### 5. R7 — Agent hook, approvals, IPC writes, hub bounds, and secret redactor (`28be1e8`)
+- **Problem and evidence:**
+  - `bin/agent-hook`: shell wrapper unwrapping silently dropped extra positional arguments (`["bash", "-c", 'eval "$1"', "_", "rm -rf /"]`); Unix socket path had no owner/type/mode check before connecting (`/tmp` squatting); reply reading had no byte limit or `with` context manager; `commit_hash` fired on failed tool calls and non-commit / `--dry-run` commands; `isinstance(True, int)` treated boolean exit codes as ints; `reply["message"]` / `steer["text"]` / `tool_input` lacked strict type guards.
+  - `AlwaysAllowRules.swift`: `neverAlways` and `subcommandTools` checks were case-sensitive (on default case-insensitive APFS, `RM`, `SUDO`, `BASH`, `CURL`, `Python3`, `Git push` bypassed them) and missed high-risk binaries (`.`, `source`, `tar`, `zip`, `unzip`, `rg`, `fd`, `nc`, `ncat`, `netcat`, `socat`, `sftp`, `ftp`, `patch`, `install`, `truncate`, `sqlite3`, `tmux`, `screen`, `script`, `expect`, `crontab`, `at`, `codesign`, `xattr`, `plutil`, `ditto`, `hdiutil`, `installer`, `pkgutil`, `chsh`, `dscl`, `scutil`, `networksetup`, `pmset`, `pbcopy`, `git-upload-pack`, `git-receive-pack`).
+  - `AgentIPCServer.swift`: `reply()` retried `EAGAIN` infinitely with `usleep(1000)` on the serial IPC queue; `readAvailable()` did not check `newline` distance against `AgentWire.maxLineBytes` before forwarding.
+  - `AgentHub+Approvals.swift`: `checkpointArrived(nil, ...)` returned before popping `decisions[request.requestId]`, leaking an entry for every approval outside a git repo when `checkpointer` is active.
+  - `AgentHub.swift`: stale session eviction in `touch(...)` dropped `sessions` and `receipts` but left `queuedSteers[id]` and `dirty` entries behind.
+  - `AgentHub+Telemetry.swift`: `isCommit(_:)` matched `git commit --dry-run`, `git commit --help`, `git commit -h`, and quoted `echo 'git commit'`.
+  - `SecretRedactor.swift`: missed hyphenated headers/keys (`X-API-Key`, `api-key`, `access-token`), `Authorization: Basic`, JWTs (`eyJ...`), and `npm_`/`glpat-`/`hf_` tokens.
+- **Implementation:** Fixed all seven items and added `scripts/test-agent-hook.py` plus Swift tests in `Tests/DroppyAppTests/AgentHubTests.swift`.
+- **Verification performed:**
+  - `bin/agent-hook` + `scripts/test-agent-hook.py`: `IMPLEMENTED AND VERIFIED` — **11/11 OK** in 2.04s on Linux.
+  - `SecretRedactor` regexes: cross-checked 11 cases in Python `re`.
+  - Swift changes & `AgentHubTests.swift`: `IMPLEMENTED — MAC VALIDATION PENDING`.
+- **Remaining uncertainty:** ICU `NSRegularExpression` edge behavior, socket `EAGAIN` under load, and `AgentHubTests` execution require macOS. Note: `bin/agent-hook` tests on Linux verify POSIX `lstat` mode/uid checks; re-run `AgentHubTests` on macOS to confirm `AgentIPCServer` (`0o600`) round-trips identically.
+- **Potential overlap with the Mac worktree:** Low (check if `Agent*` files or `bin/agent-hook` are in the Mac's dirty set).
+
+### 6. R8–R12 — Accessibility, pt-PT consistency, dead cache removal, and script hygiene (`c73faaf`)
+- **Problem and evidence:**
+  - **R10 (`NowPlayingLockWindow.swift`):** playback scrubber (`DragGesture(minimumDistance: 0)`) had no VoiceOver label/value/adjustable action; blurred artwork ignored `accessibilityReduceTransparency`; active lyric button lacked `.isSelected` trait; Reduce Motion still ran a `0.01s` `withAnimation` transaction.
+  - **R8 (`Localizable.xcstrings`):** `'You: %@'` was translated as `'Você: %@'`, violating `docs/i18n-style.md` (which forbids `você` forms; neighboring replay entries use third-person formal `'Permitiu'`/`'Recusou'`).
+  - **R12 (`CalendarService.swift`):** `DayEventsCacheKey`, `dayEventsCache`, `dayScheduleGroupsCache`, and `invalidateDayCaches()` were flagged in `docs/relay10/cache-inventory.md` as dead (never inserted into or read; only cleared twice).
+  - **R12 (`scripts/i18n-merge-manifests.py`, `scripts/check-scripts.sh`):** bare `open()` calls without context manager/encoding; new Python checks (`scripts/probe-runtime-cycles.py --self-test`, `scripts/test-probe-runtime-cycles.py`, `scripts/test-agent-hook.py`) were not wired into `check-scripts.sh`.
+- **Implementation:** Fixed all four items minimally (`"Playback position"` key already existed in `Localizable.xcstrings`; catalog edit is a single line `"Você: %@" -> "Utilizador: %@"` with zero re-sorting).
+- **Verification performed:** `scripts/check-scripts.sh` platform-independent checks, catalog JSON/format/key scan, `git grep` confirming zero remaining references to removed `CalendarService` cache symbols. Swift compilation & AX/VoiceOver verification pending macOS (`IMPLEMENTED — MAC VALIDATION PENDING`).
+- **Potential overlap with the Mac worktree:** Low–moderate (check `Localizable.xcstrings` and `CalendarService.swift`).
+
+---
+
+## Remaining roadmap items & open investigations
+
+- **R6.4 runtime isolation (`INVESTIGATED — EVIDENCE INSUFFICIENT`):** Missing the five local `docs/measurements/*r6-gh-20261214-040907.json` files and independent release measurements for `floating`, `launcher`, `command`, and island/pages/Basket.
+- **R7 macOS soak/fuzz execution (`BLOCKED — EXTERNAL DEPENDENCY`):** Requires running macOSxctest/soak tests with live `FileManager`, `AVFoundation`, `Vision`, `ScreenCaptureKit`, and `SQLite`.
+- **R8–R11 full GUI/AX/perf sweeps (`BLOCKED — EXTERNAL DEPENDENCY`):** Requires macOS build, offscreen snapshot matrix (`7 × 119 = 833` PNGs), unlocked hosted AX probe, and `proc_pid_rusage` / `idle-sample` measurements. Notable R11 static follow-up spotted during scan: `SettingsClipboardPane.swift` lines 198, 229, and 240 read user-chosen import files synchronously via `Data(contentsOf:)` on the main actor (safe for small files, candidate for off-main reading on large exports).
+- **R13 branch integration (`BLOCKED — EXTERNAL DEPENDENCY`):** `origin/main` (`cf59bc3b2`) and `origin/relay10/droppy-revolution-dec13-r5-gh` (`d8547ea76`) remain diverged (`1` behind, `490` ahead). Reconcile PR #90 conflicts only with owner authorization after validating the Mac worktree.
