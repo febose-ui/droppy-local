@@ -5,7 +5,7 @@
 - **Upstream `main` observed:** `cf59bc3b2aaea3992a475092544912c19542b8cb` (1 behind, 490 ahead at base)
 - **Worktree:** `/home/antigravity/droppy-relay10-worktree` (separate from `/home/antigravity/febose-ui/droppy-local` on `main`, whose uncommitted edits were left untouched)
 - **Remote host:** Ubuntu 24.04 Linux VM (`4 vCPU`, `15 GiB RAM`, no `swift`, `swiftc`, `xcodebuild`, or macOS SDK)
-- **GitHub / PR #90 status:** PR #90 untouched; draft PR #91 previously pushed at `0a2e0a2`; Round 4 commits below remain local until push is authorized.
+- **GitHub / PR #90 status:** PR #90 untouched; draft PR #91 previously pushed at `5356ffb`; Round 5 commits below remain local until push is authorized.
 
 ## Status taxonomy
 
@@ -34,6 +34,9 @@
 | `0a2e0a2` | R13 Update continuation docs for Round 3 fixes | `IMPLEMENTED AND VERIFIED` |
 | `363ad8d` | R7/R10 Harden MCP framing, timeouts, boolean validation, timer bounds, Esc deny, and URL routing | `IMPLEMENTED — MAC VALIDATION PENDING` |
 | `baa4b63` | R7 Reset `FilePreviewWindow` fullscreen state on reopen, guard stale close, close `NotchCover` windows | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `5356ffb` | R13 Update continuation docs for Round 4 fixes | `IMPLEMENTED AND VERIFIED` |
+| `9c450d1` | R7 Prevent encrypted clipboard overwrite, reject boolean `sizeCapMB`, clamp convert quality, check cancellation | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `ab4f166` | R7/R8 Guard `CalculatorDroplet` exponent depth, fix `CleanerDroplet` removal reporting, release `ObsidianDroplet` bookmark URL | `IMPLEMENTED — MAC VALIDATION PENDING` |
 
 ---
 
@@ -212,6 +215,28 @@
 ### Round 4 scope notes
 - `Sources/DroppyApp/Services/Ask/` is not present on this branch (no Ask files to audit).
 - `LazyContentPanel.unmountContent()` already replaces `contentView` with a bare `NSView` on `orderOut`, releasing SwiftUI hosting trees cleanly.
+
+### 15. R7 — Encrypted clipboard overwrite, boolean `sizeCapMB`, `FileActions` quality/cancellation (`9c450d1`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - `ClipboardService.saveItems()` guarded only `if !isEncryptionEnabled, historyUnavailable, encryptedStorageKey != nil`. When `historyUnavailable == true` with `isEncryptionEnabled == true` (e.g., wrong Keychain key, as in `testLostKeyKeepsCiphertextAndShowsUnavailable`), calling `addItem(...)` encrypted empty/partial items with the wrong key and overwrote `droppy.clipboard.v1.encrypted`. When `isEncryptionEnabled == true && encryption == nil`, it fell into the plaintext `else` branch and deleted `encryptedStorageKey`.
+  - `ClipboardService.sizeCapMB` accepted boolean `UserDefaults` values (`true` bridged to `NSNumber` `1` MB).
+  - `FileConverter.Settings.current` and `convertImage` passed unclamped/potentially non-finite `quality` to `CGImageDestinationAddImage`; `DropLoads.urls` did not guard `count > 0`; `FileActions.convert` and `copyText` did not stop on `Task.isCancelled` between files.
+- **Implementation:** Guarded both `historyUnavailable && encryptedStorageKey != nil` (regardless of `isEncryptionEnabled`) and `isEncryptionEnabled && encryption == nil` in `ClipboardService+Persistence.swift`; added `import CoreFoundation` + `CFBooleanGetTypeID()` rejection in `ClipboardService+Retention.swift`; clamped `quality` to `0...1` (default `0.85`), guarded `count > 0` in `DropLoads.urls`, and added `!Task.isCancelled` checks in `FileActions.swift`. Updated `ClipboardParityTests.swift` (`testLostKeyKeepsCiphertextAndShowsUnavailable` + `testBooleanSizeCapPreferenceFallsBackToDefault`).
+- **Files changed:** `ClipboardService+Persistence.swift`, `ClipboardService+Retention.swift`, `FileActions.swift`, `Tests/DroppyAppTests/ClipboardParityTests.swift`.
+- **Verification performed:** Swift lexer (9/9 OK), R2/R5 ratchets (0), `L10n` key check (0 missing), `git diff --check`.
+- **Remaining uncertainty:** `ClipboardParityTests` execution and `CFBooleanGetTypeID()` bridging on macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+### 16. R7/R8 — `CalculatorDroplet` exponent depth, `CleanerDroplet` removal truth, `ObsidianDroplet` bookmark release (`ab4f166`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - `CalculatorEvaluator.Parser.factor()` recursed directly on `^` without `descend` (unlike `unary()`/`primary()`), allowing chained `2^2^...` input to overflow the stack.
+  - `CleanerDroplet.confirmDelete()` ignored `try? FileManager.default.removeItem(at: url)` errors and unconditionally appended `target.label` to `removed`, claiming success when a folder was missing or deletion failed.
+  - `ObsidianDroplet.restoreVault()` started security-scoped access on `url` but `releaseAccess()` called `stopAccessingSecurityScopedResource()` on symlink-resolved `vaultURL`; `connect(to:)` and `restoreVault()` did not call `releaseAccess()` before replacing the active vault; `chooseVault()` error path left `messageIsSuccess` stale (`true`).
+- **Implementation:** Wrapped `factor()` recursion in `descend`; extracted `CleanerDroplet.removeFolder(at:)` checking `fileExists` and `do/catch` before reporting removal; tracked `accessedURL` in `ObsidianDroplet`, called `releaseAccess()` before replacing vaults, and set `messageIsSuccess = false` on `chooseVault` failure. Added tests in `CalculatorDropletUsabilityTests.swift` and `DropletsParityBTests.swift`.
+- **Files changed:** `CalculatorDroplet.swift`, `CleanerDroplet.swift`, `ObsidianDroplet.swift`, `Tests/DroppyAppTests/CalculatorDropletUsabilityTests.swift`, `Tests/DroppyAppTests/DropletsParityBTests.swift`.
+- **Verification performed:** Swift lexer, ratchets (0), `L10n` check (0 missing), `git diff --check`.
+- **Remaining uncertainty:** Native XCTest execution pending macOS (`TrackedFolders.swift` and `TimerDroplet.swift` audited clean with no edits needed).
+- **Potential overlap with the Mac worktree:** Low.
 
 ---
 

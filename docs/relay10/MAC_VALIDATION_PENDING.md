@@ -15,7 +15,7 @@ Everything below was implemented on branch `antigravity/droppy-revolution-contin
 ## 1. Focused regression tests (single worker — shared preferences domain)
 
 ```sh
-swift test --jobs 1 --no-parallel --filter 'LifecycleProbeTests|SettingsWindowLifecycleTests|PerfRuntimeEnergyProbeTests|DropRecipeRecordCardTests|AgentHubTests|LocalizationTests|CalendarServiceTests|CLIProxyServiceTests|ClipboardSyncLifecycleTests|CaptureStudioTests|LauncherTests|DropletsParityATests|IntegrationsTests|FilePreviewLifecycleTests'
+swift test --jobs 1 --no-parallel --filter 'LifecycleProbeTests|SettingsWindowLifecycleTests|PerfRuntimeEnergyProbeTests|DropRecipeRecordCardTests|AgentHubTests|LocalizationTests|CalendarServiceTests|CLIProxyServiceTests|ClipboardSyncLifecycleTests|CaptureStudioTests|LauncherTests|DropletsParityATests|IntegrationsTests|FilePreviewLifecycleTests|ClipboardParityTests|CalculatorDropletUsabilityTests|DropletsParityBTests'
 ```
 
 Verify specifically:
@@ -30,6 +30,9 @@ Verify specifically:
 - `DropletsParityATests`: `testWeatherParsesOpenMeteoAndRejectsGarbage` including fractional-seconds ISO8601 timestamp via cached formatters.
 - `IntegrationsTests`: valueless query-key `.missingValue`, non-local `file://` host rejection, boolean `seconds` rejection (`CFBooleanGetTypeID`), `IntegrationTimerStore` cap (`maximumTimers == 8`), `testNonFiniteApprovalTimeoutDoesNotTrap`, and `testStdioTransportDropsOversizedLineThroughNewline`. Also verify `MCPLoopbackListener` `SO_RCVTIMEO`/`SO_SNDTIMEO` doesn't interrupt valid 30s approval waits and `Esc` denies `MCPApprovalView` without auto-approving on Return.
 - `FilePreviewLifecycleTests`: `PreviewWindowStateMachine.reset()` after `.closed`, `testFilePreviewWindowIgnoresStaleWindowWillCloseNotification`, and reopening preview still allows entering fullscreen.
+- `ClipboardParityTests`: `testLostKeyKeepsCiphertextAndShowsUnavailable` now asserts ciphertext byte-identity after `addItem(...)` while `historyUnavailable == true` (preventing wrong-key overwrite), plus `testBooleanSizeCapPreferenceFallsBackToDefault`.
+- `CalculatorDropletUsabilityTests`: chained exponentiation (`2^2^...`, 160 terms) returns `.failure(.unexpectedToken)` instead of overflowing the stack.
+- `DropletsParityBTests`: `CleanerDroplet.removeFolder(at:)` returns `false` on missing directory and `true` only when removal succeeds; also verify `ObsidianDroplet` releases prior security-scoped URL on reconnect/restore and clears `messageIsSuccess` on `chooseVault` error.
 - `LocalizationTests`: catalog schema, `pt-PT` `"Utilizador: %@"`, `"Playback position"`, zero missing keys, zero hardcoded literals.
 - `NowPlayingLockView` / `TrayFileTile` / `DroppyRulerSlider` / `NoteEditorCard` (R10): confirm VoiceOver exposes `"Playback position"` with adjustable ±5% seek, active lyric line reports `.isSelected`, Reduce Transparency suppresses blurred artwork, Reduce Motion scrolls without animation, Basket remove button speaks `"Remove from Basket"`, `DroppyRulerSlider` avoids `NaN` on zero width / zero span / non-positive step, and checklist rows expose `"Remove checklist item"` without requiring hover.
 - `SettingsClipboardPane.importHistory` (R11): confirm large export reads off the main actor via `OffMainValueLoader` and preserves the exact toast messages.
