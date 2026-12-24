@@ -101,10 +101,10 @@ extension ShelfTrayStore {
         let removed = removeFailedPlaceholders(for: Set(fresh.map(\.path)))
         let succeeded = Set(copies.map { $0.source ?? $0.path })
         let failed = fresh.filter { !succeeded.contains($0.path) }
-        let placeholders = failed.map {
-            Item(path: $0.path, added: now, copyFailed: true, pinned: pinned, folderID: folderID,
-                 fileID: Self.fileIdentifier(for: $0), bookmark: moveTracker.mark($0).bookmark,
-                 inode: moveTracker.mark($0).inode)
+        let placeholders = failed.map { url in
+            let mark = moveTracker.mark(url)
+            return Item(path: url.path, added: now, copyFailed: true, pinned: pinned, folderID: folderID,
+                        fileID: Self.fileIdentifier(for: url), bookmark: mark.bookmark, inode: mark.inode)
         }
         let tagged = copies.map {
             Item(id: $0.id, path: $0.path, added: $0.added, source: $0.source,

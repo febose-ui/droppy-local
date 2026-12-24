@@ -50,6 +50,7 @@ final class NowPlayingService: ObservableObject {
     private var refreshPending = false
     var commandRevision = 0
     var artworkKey: String?
+    var artworkTask: Task<Void, Never>?
     private var appIconCache = BoundedCache<String, NSImage>(maximumEntries: 32)
     private var lifecycleObservers: [NSObjectProtocol] = []
     private var workspaceCenter: NotificationCenter?
@@ -101,6 +102,8 @@ final class NowPlayingService: ObservableObject {
 
     isolated deinit {
         timer?.invalidate()
+        artworkTask?.cancel()
+        volumeUpdateTask?.cancel()
         if let workspaceCenter {
             lifecycleObservers.forEach { workspaceCenter.removeObserver($0) }
         }
@@ -285,7 +288,7 @@ final class NowPlayingService: ObservableObject {
             guard let self else { return }
             let remaining = Array(apps.dropFirst())
             if !remaining.isEmpty, !Self.reportsPlaying(output) {
-                let paused = (output?.isEmpty == false) ? (app: app, output: output!) : nil
+                let paused = output.flatMap { $0.isEmpty ? nil : (app: app, output: $0) }
                 self.poll(remaining, fallback: fallback ?? paused, revision: revision)
                 return
             }
@@ -338,6 +341,8 @@ final class NowPlayingService: ObservableObject {
 
 
     private func clearTrack(source: String?) {
+        artworkTask?.cancel()
+        artworkTask = nil
         if self.source != source {
             volumeUpdateTask?.cancel()
             volumeUpdateTask = nil
@@ -354,6 +359,9 @@ final class NowPlayingService: ObservableObject {
         if source == nil {
             if errorMessage != nil { errorMessage = nil }
             if scriptFailure != nil { scriptFailure = nil }
+            if !upNext.isEmpty || upNextNote != "Nothing playing" || queueDetail != nil {
+                setQueue([], note: "Nothing playing")
+            }
         }
     }
 

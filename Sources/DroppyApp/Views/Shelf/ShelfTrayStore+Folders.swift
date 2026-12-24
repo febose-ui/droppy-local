@@ -26,8 +26,8 @@ extension ShelfTrayStore {
         return result
     }
 
-    /// Pure: drops these folder headers and clears `folderID` on their items.
-    /// Source files are not touched.
+    /// Pure: drops this folder header and removes its items from `items`.
+    /// Source files on disk are not touched.
     @discardableResult
     static func removeFolder(_ id: String, folders: inout [Folder], from items: inout [Item]) -> [Item] {
         let removed = members(inFolder: id, from: items)

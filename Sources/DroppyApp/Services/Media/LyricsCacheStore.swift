@@ -19,6 +19,7 @@ struct LyricsCacheEntry: Codable, Equatable, Sendable {
 /// directory, so no live Application Support path is ever written here.
 enum LyricsCacheStore {
     static let defaultLimit = 50
+    static let maxEntryBytes = 2 * 1024 * 1024
     static let folderName = "LyricsCache"
 
     /// Application Support/<bundle id>/LyricsCache, honouring isolated reviews.
@@ -56,7 +57,20 @@ enum LyricsCacheStore {
     // MARK: - Synchronous filesystem work (call off the main thread)
 
     static func load(key: String, directory: URL) -> LyricsCacheEntry? {
-        guard let data = try? Data(contentsOf: fileURL(in: directory, key: key)),
+        guard !key.isEmpty, !key.contains("/"), !key.contains("\0") else { return nil }
+        let file = fileURL(in: directory, key: key)
+        let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var st = stat()
+        guard fstat(fd, &st) == 0,
+              (st.st_mode & S_IFMT) == S_IFREG,
+              st.st_size > 0,
+              st.st_size <= maxEntryBytes else { return nil }
+        let expected = Int(st.st_size)
+        guard let data = try? handle.read(upToCount: expected + 1),
+              data.count == expected,
               let entry = try? JSONDecoder().decode(LyricsCacheEntry.self, from: data) else { return nil }
         return entry
     }
