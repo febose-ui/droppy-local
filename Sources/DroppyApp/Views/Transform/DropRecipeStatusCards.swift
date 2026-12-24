@@ -67,42 +67,105 @@ struct DropRecipeTransferCard: View {
                       transfer: DropRecipePartTransfer?, title: String, message: String,
                       overlapsDraft: Bool, canReview: Bool) -> some View {
         DropRecipeWorkflowCard {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(DroppyUI.emphasisFont(.semibold))
-                if let transfer, let recipe = transfer.recipe {
-                    Text(L10n.f("Pending files: %lld · %@", transfer.sources.count, recipe.name))
-                        .font(DroppyUI.bodyFont(.medium))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let path = recipe.destinationPath {
-                        Label(path, systemImage: "folder")
-                            .font(DroppyUI.bodyFont())
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .help(path)
+            VStack(alignment: .leading, spacing: 0) {
+                DropRecipeRecordHeader(title: title, tint: DroppyUI.amber,
+                                       status: canReview ? L10n.s("Needs review") : nil,
+                                       checkLabel: session.recordCheckLabel)
+
+                Divider().opacity(0.25)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    if let transfer, let recipe = transfer.recipe {
+                        Text(L10n.f("Pending files: %lld · %@", transfer.sources.count, recipe.name))
+                            .font(DroppyUI.bodyFont(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let path = recipe.destinationPath { DropRecipeFolderRow(path: path) }
                     }
-                }
-                Text(message)
-                    .fixedSize(horizontal: false, vertical: true)
-                if overlapsDraft {
-                    Text(L10n.s("The same files are also still in the saved draft."))
+                    Text(message)
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if overlapsDraft {
+                        Text(L10n.s("The same files are also still in the saved draft."))
+                            .font(DroppyUI.bodyFont())
+                            .foregroundStyle(Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                HStack {
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+
+                Divider().opacity(0.25)
+
+                HStack(spacing: 8) {
                     if canReview, let transfer {
                         Button(L10n.s("Review Interrupted Part")) { Task { await session.openTransfer(transfer) } }
                             .buttonStyle(.borderedProminent)
                             .tint(DroppyUI.mint)
+                            .controlSize(.small)
                             .disabled(!session.canOpenTransfer)
                     }
                     Button(L10n.s("Discard Part…")) { discard = inspection }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .disabled(!session.canDiscardTransfer)
+                    Spacer(minLength: 0)
                 }
+                .padding(12)
             }
-            .font(DroppyUI.bodyFont())
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// The top row of the saved-draft and interrupted-part cards. While their
+/// files are being checked, a spinner takes the status pill's place.
+private struct DropRecipeRecordHeader: View {
+    let title: String
+    let tint: Color
+    var status: String?
+    var checkLabel: String?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 9) {
+            Image(systemName: "tray.and.arrow.down.fill")
+                .font(DroppyUI.emphasisFont(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 30, height: 30)
+                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(DroppyUI.emphasisFont(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 6)
+            if let checkLabel {
+                ProgressView()
+                    .controlSize(.small)
+                    .help(checkLabel)
+                    .accessibilityLabel(checkLabel)
+            } else if let status {
+                TagPill(text: status, tint: tint)
+            }
+        }
+        .padding(12)
+    }
+}
+
+private struct DropRecipeFolderRow: View {
+    let path: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "folder")
+                .font(DroppyUI.captionFont(.semibold))
+                .accessibilityHidden(true)
+            Text(path)
+                .font(DroppyUI.bodyFont())
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .foregroundStyle(Color.secondary)
+        .help(path)
     }
 }
 
@@ -113,40 +176,60 @@ struct DropRecipeSavedDraftCard: View {
     var body: some View {
         if session.stagedBatch?.origin.draft == nil, let state = session.draftState, state != .absent {
             DropRecipeWorkflowCard {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(L10n.s("Saved draft")).font(DroppyUI.emphasisFont(.semibold))
-                    if case .saved(let draft) = state, let recipe = draft.recipe {
-                        Text(L10n.f("Pending files: %lld · %@", draft.sources.count, recipe.name))
-                            .font(DroppyUI.bodyFont(.medium))
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let path = recipe.destinationPath {
-                            Label(path, systemImage: "folder")
+                VStack(alignment: .leading, spacing: 0) {
+                    // No pill on a readable draft: nothing about it has been
+                    // checked until it is opened.
+                    DropRecipeRecordHeader(title: L10n.s("Saved draft"),
+                                           tint: state == .unreadable ? DroppyUI.amber : DroppyUI.mint,
+                                           status: state == .unreadable ? L10n.s("Needs review") : nil,
+                                           checkLabel: session.hasUnresolvedTransfer ? nil : session.recordCheckLabel)
+
+                    Divider().opacity(0.25)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        if case .saved(let draft) = state, let recipe = draft.recipe {
+                            Text(L10n.f("Pending files: %lld · %@", draft.sources.count, recipe.name))
+                                .font(DroppyUI.bodyFont(.medium))
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let path = recipe.destinationPath { DropRecipeFolderRow(path: path) }
+                            Text(L10n.s("Opening a draft checks the originals and destination. It does not run anything."))
                                 .font(DroppyUI.bodyFont())
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .help(path)
+                                .foregroundStyle(Color.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(DroppyUI.bodyFont())
+                                    .foregroundStyle(DroppyUI.amber)
+                                    .accessibilityHidden(true)
+                                Text(L10n.s(DropRecipeDraftError.unreadable.messageKey))
+                                    .font(DroppyUI.bodyFont())
+                                    .foregroundStyle(DroppyUI.amber)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
-                        Text(L10n.s("Opening a draft checks the originals and destination. It does not run anything."))
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text(L10n.s(DropRecipeDraftError.unreadable.messageKey))
-                            .foregroundStyle(DroppyUI.amber)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    HStack {
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+
+                    Divider().opacity(0.25)
+
+                    HStack(spacing: 8) {
                         if case .saved(let draft) = state {
                             Button(L10n.s("Open Draft Preview")) { Task { await session.openDraft(draft) } }
                                 .buttonStyle(.borderedProminent)
                                 .tint(DroppyUI.mint)
+                                .controlSize(.small)
                                 .disabled(!session.canOpenDraft)
                         }
                         Button(L10n.s("Discard Draft…")) { discard = state }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                             .disabled(!session.canDiscardDraft)
+                        Spacer(minLength: 0)
                     }
+                    .padding(12)
                 }
-                .font(DroppyUI.bodyFont())
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .alert(L10n.s("Discard the saved draft?"), isPresented: Binding(
                 get: { discard != nil },

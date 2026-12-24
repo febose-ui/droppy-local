@@ -304,7 +304,6 @@ struct DropRecipeReceiptPreviewView: View {
                 .tint(accentColor)
                 .controlSize(.small)
                 .disabled(!isCurrent)
-                .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

@@ -295,6 +295,13 @@ final class DropRecipeSession: ObservableObject {
     var canDiscardDraft: Bool {
         !phase.isRunning && !isReviewingPart && !isChangingDraft && !isPicking && stagedBatch?.origin.draft == nil
     }
+    /// Opening a draft or an interrupted part checks every file before the
+    /// preview appears, up to 10,000 of them. Nil once a preview or summary is
+    /// up, because those show this check themselves.
+    var recordCheckLabel: String? {
+        guard isReviewingPart, stagedBatch == nil, phase.finishedSummary == nil else { return nil }
+        return L10n.s("Checking files and output names…")
+    }
     var canSaveRemainingDraft: Bool {
         guard let pendingPart, let summary = phase.finishedSummary, historyStore.runError == nil,
               summary.unconfirmedCount == 0, summary.failedCount == 0,
