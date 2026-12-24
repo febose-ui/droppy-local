@@ -50,6 +50,7 @@ final class WindowSnapTrigger {
             WindowSnapDropletService.shared.maximize()
         }
         if let token { tokens.append(token) } else { refused.append(Self.maximizeChord.display) }
+        if tokens.isEmpty { isArmed = false }
     }
 
     private func disarm() {

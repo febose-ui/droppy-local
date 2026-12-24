@@ -86,11 +86,17 @@ final class TextCaptureDroplet: ObservableObject {
     @Published var screenPermissionExplanation: String?
 
     private var work: Task<Void, Never>?
+    private var loadGeneration = 0
 
     static var isEnabled: Bool { SettingsKey.bool(enabledKey, default: false) }
 
     func start() {}
-    func stop() { work?.cancel(); work = nil; isWorking = false }
+    func stop() {
+        loadGeneration += 1
+        work?.cancel()
+        work = nil
+        isWorking = false
+    }
 
     func settingsChanged() {}
 
@@ -150,20 +156,29 @@ final class TextCaptureDroplet: ObservableObject {
             status = L10n.s("Allow Screen Recording in System Settings, then capture again.")
             return
         }
+        loadGeneration += 1
+        work?.cancel()
         isWorking = true
         status = L10n.s("Drag to select a region — click captures the whole screen, esc cancels.")
-        work = Task { @MainActor in
+        work = Task { @MainActor [weak self] in
             switch await CaptureCoordinator.shared.captureRegionImage() {
             case .image(let image, _):
+                guard !Task.isCancelled, let self else { return }
                 self.status = L10n.s("Recognising text…")
                 let fragments = await StructuredOffMain.immediate(priority: .userInitiated) {
                     Self.recognize(cgImage: image)
                 }
+                guard !Task.isCancelled else { return }
+                self.work = nil
                 self.apply(fragments)
             case .cancelled:
+                guard !Task.isCancelled, let self else { return }
+                self.work = nil
                 self.isWorking = false
                 self.status = L10n.s("Capture cancelled.")
             case .failed:
+                guard !Task.isCancelled, let self else { return }
+                self.work = nil
                 self.captureMainDisplay()
             }
         }
@@ -172,21 +187,27 @@ final class TextCaptureDroplet: ObservableObject {
     // MARK: - Work
 
     private func loadFrom(provider: NSItemProvider, type: String) {
+        loadGeneration += 1
+        let generation = loadGeneration
+        work?.cancel()
+        work = nil
         isWorking = true
         status = L10n.s("Reading the dropped file…")
         _ = provider.loadDataRepresentation(forTypeIdentifier: type) { [weak self] data, _ in
-            guard let data else {
+            guard let data, !data.isEmpty else {
                 onMain {
-                    self?.isWorking = false
-                    self?.status = L10n.s("That file could not be read.")
+                    guard let self, self.loadGeneration == generation else { return }
+                    self.isWorking = false
+                    self.status = L10n.s("That file could not be read.")
                 }
                 return
             }
             onMain {
+                guard let self, self.loadGeneration == generation else { return }
                 if type == UTType.pdf.identifier {
-                    self?.recognize(pdfData: data)
+                    self.recognize(pdfData: data)
                 } else {
-                    self?.recognize(imageData: data)
+                    self.recognize(imageData: data)
                 }
             }
         }
@@ -195,39 +216,51 @@ final class TextCaptureDroplet: ObservableObject {
     /// Dispatches by extension, then recognises off the main actor. Paths are
     /// passed as strings so nothing non-Sendable crosses the task boundary.
     func recognize(fileAt path: String) {
+        loadGeneration += 1
+        work?.cancel()
         isWorking = true
         status = L10n.s("Recognising text…")
-        work = Task { @MainActor in
+        work = Task { @MainActor [weak self] in
             let result = await StructuredOffMain.immediate(priority: .userInitiated) {
                 path.lowercased().hasSuffix(".pdf")
                     ? Self.recognizePDF(at: path)
                     : (fragments: Self.recognizeImageFile(at: path), pageCount: 0)
             }
+            guard !Task.isCancelled, let self else { return }
+            self.work = nil
             self.apply(result.fragments, note: Self.pageNote(for: result.pageCount))
         }
     }
 
     func recognize(imageData: Data) {
+        loadGeneration += 1
+        work?.cancel()
         isWorking = true
         status = L10n.s("Recognising text…")
-        work = Task { @MainActor in
+        work = Task { @MainActor [weak self] in
             let fragments = await StructuredOffMain.immediate(priority: .userInitiated) {
                 Self.recognizeImageData(imageData)
             }
+            guard !Task.isCancelled, let self else { return }
+            self.work = nil
             self.apply(fragments)
         }
     }
 
     func recognize(pdfData: Data) {
+        loadGeneration += 1
+        work?.cancel()
         isWorking = true
         status = L10n.s("Recognising text…")
-        work = Task { @MainActor in
+        work = Task { @MainActor [weak self] in
             let result = await StructuredOffMain.immediate(priority: .userInitiated) {
                 guard let document = PDFDocument(data: pdfData) else {
                     return (fragments: [RecognizedFragment](), pageCount: 0)
                 }
                 return Self.recognize(document: document)
             }
+            guard !Task.isCancelled, let self else { return }
+            self.work = nil
             self.apply(result.fragments, note: Self.pageNote(for: result.pageCount))
         }
     }
@@ -236,13 +269,16 @@ final class TextCaptureDroplet: ObservableObject {
     /// content could not be loaded but Screen Recording is granted.
     private func captureMainDisplay() {
         let bounds = CGDisplayBounds(CGMainDisplayID())
+        work?.cancel()
         isWorking = true
         status = L10n.s("Capturing the screen…")
-        work = Task { @MainActor in
+        work = Task { @MainActor [weak self] in
             let fragments = await StructuredOffMain.immediate(priority: .userInitiated) {
                 guard let image = CGDisplayCreateImage(CGMainDisplayID(), rect: bounds) else { return [RecognizedFragment]() }
                 return Self.recognize(cgImage: image)
             }
+            guard !Task.isCancelled, let self else { return }
+            self.work = nil
             self.apply(fragments, emptyStatus: L10n.s("The screen could not be captured."))
         }
     }

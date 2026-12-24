@@ -97,8 +97,13 @@ struct DropRecipeNoticeBanner: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(Color.secondary)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // A 20pt target in a 14pt slot, so the cross stays on the first
+            // line of text and a one-line banner keeps its height.
+            .padding(-3)
             .accessibilityLabel(L10n.s("Dismiss notice"))
         }
         .padding(10)
@@ -118,25 +123,25 @@ struct DropRecipeDropZone: View {
     let onChooseFiles: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             // A ZStack rather than an overlay on a fixed-height shape: the
-            // prompt and the two-line hint grow with Dynamic Type, and a fixed
-            // 96/110pt zone clipped them to one ellipsised line. `minHeight`
-            // keeps the reference proportions at the default scale.
+            // prompt and the two-line hint grow with Dynamic Type and long
+            // recipe names/translations instead of clipping.
             ZStack {
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                     .strokeBorder(
-                        isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(0.22),
-                        style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])
+                        isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(0.2),
+                        style: StrokeStyle(lineWidth: isTargeted ? 2 : 1.25, dash: isTargeted ? [] : [7, 5])
                     )
                     .background(
                         RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                            .fill(isTargeted ? DroppyUI.mint.opacity(0.08) : DropRecipeWorkflowUI.quietFill)
+                            .fill(isTargeted ? DroppyUI.mint.opacity(0.1) : DropRecipeWorkflowUI.quietFill)
                     )
                 VStack(spacing: 5) {
-                    Image(systemName: "wand.and.stars")
-                        .font(DroppyUI.font(compact ? 18 : 20))
+                    Image(systemName: isTargeted ? "arrow.down.doc.fill" : "wand.and.stars")
+                        .font(DroppyUI.font(compact ? 17 : 20, .semibold))
                         .foregroundStyle(isTargeted ? DropRecipeWorkflowUI.accent : Color.primary)
+                        .accessibilityHidden(true)
                     Text(L10n.f("Drop PNG or JPEG files for %@", recipeName))
                         .font(DroppyUI.emphasisFont(.semibold))
                         .multilineTextAlignment(.center)
@@ -151,24 +156,23 @@ struct DropRecipeDropZone: View {
                 }
                 .padding(.horizontal, DroppyUI.Space.ml)
                 .padding(.vertical, DroppyUI.Space.m)
+                .allowsHitTesting(false)
             }
-            .frame(minHeight: compact ? 96 : 110)
+            .frame(minHeight: compact ? 98 : 112)
+            .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
             .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: onDrop)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(L10n.f("Drop PNG or JPEG files for %@", recipeName))
+            .accessibilityHint(L10n.s("Preview filenames first. Originals are never modified."))
 
-            HStack {
-                if compact {
-                    Button(action: onChooseFiles) {
-                        Label(L10n.s("Choose screenshots…"), systemImage: "photo.on.rectangle.angled")
-                            .font(DroppyUI.emphasisFont(.medium))
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.regular)
-                } else {
-                    SLooseButton(title: L10n.s("Choose screenshots…"), action: onChooseFiles)
+            HStack(spacing: 8) {
+                Button(action: onChooseFiles) {
+                    Label(L10n.s("Choose screenshots…"), systemImage: "photo.on.rectangle.angled")
+                        .font(DroppyUI.emphasisFont(.medium))
                 }
-                Spacer()
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+                Spacer(minLength: 0)
             }
         }
     }

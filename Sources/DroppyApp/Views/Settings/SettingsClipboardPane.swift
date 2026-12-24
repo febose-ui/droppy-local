@@ -189,21 +189,25 @@ struct ClipboardPane: View {
     }
 
     /// Reads another app's export with an open panel; nothing is written back.
+    @MainActor
     private func importHistory() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json, .plainText, .text]
-        panel.allowsMultipleSelection = false
-        panel.message = L10n.s("Choose a clipboard history export")
-        guard panel.runModal() == .OK, let url = panel.url,
-              let data = try? Data(contentsOf: url) else { return }
-        let texts = ClipboardService.parseImport(data)
-        guard !texts.isEmpty else {
-            model.show(L10n.f("No clips found in %@", url.lastPathComponent))
-            return
+        guard let url = chooseImportFile(message: L10n.s("Choose a clipboard history export")) else { return }
+        let loader = OffMainValueLoader<[String]?> {
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return ClipboardService.parseImport(data)
         }
-        let added = clipboard.importTexts(texts)
-        model.show(added == 0 ? L10n.s("Everything there is already saved")
-                              : L10n.f(added == 1 ? "Imported %lld clip" : "Imported %lld clips", added))
+        let ticket = loader.loadFresh()
+        let fileName = url.lastPathComponent
+        Task { @MainActor in
+            guard let resolved = await loader.resolved(ticket), let texts = resolved else { return }
+            guard !texts.isEmpty else {
+                model.show(L10n.f("No clips found in %@", fileName))
+                return
+            }
+            let added = clipboard.importTexts(texts)
+            model.show(added == 0 ? L10n.s("Everything there is already saved")
+                                  : L10n.f(added == 1 ? "Imported %lld clip" : "Imported %lld clips", added))
+        }
     }
 
     private static var encryptionHelp: String { L10n.s("""

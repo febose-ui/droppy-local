@@ -81,8 +81,9 @@ extension AgentHub {
 
 
     private func checkpointArrived(_ checkpoint: AgentCheckpoint?, request: ApprovalRequest) {
+        let decision = decisions.removeValue(forKey: request.requestId)
         guard let checkpoint else { return }
-        switch decisions.removeValue(forKey: request.requestId) {
+        switch decision {
         case .allow?, .alwaysAllow?: attach(checkpoint, to: request.agentId)
         case .deny?, .ask?: discardCheckpoint(checkpoint)
         case nil: waitingCheckpoints[request.requestId] = checkpoint

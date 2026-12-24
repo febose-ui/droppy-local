@@ -13,7 +13,7 @@ final class SettingsWindow: NSWindow {
 
 /// The app's one ordinary window. The island stays the main surface.
 @MainActor
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     let model = SettingsModel()
     private let store: DroppyStore
     private let onReplayIntro: () -> Void
@@ -22,6 +22,7 @@ final class SettingsWindowController {
          onReplayIntro: @escaping () -> Void = {}) {
         self.store = store
         self.onReplayIntro = onReplayIntro
+        super.init()
     }
 
     private static var version: String {
@@ -54,6 +55,7 @@ final class SettingsWindowController {
         window.backgroundColor = NSColor(srgbRed: 0.094, green: 0.094, blue: 0.094, alpha: 1)
         window.minSize = NSSize(width: 980, height: 560)
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.setContentSize(NSSize(width: 1180, height: 780))
         window.center()
         window.setFrameAutosaveName("DroppySettingsWindow")
@@ -69,7 +71,13 @@ final class SettingsWindowController {
     }
 
     func close() {
+        model.dismissTransientUI()
         window?.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? SettingsWindow === window else { return }
+        model.dismissTransientUI()
     }
 }
 

@@ -77,6 +77,7 @@ enum DroppyURLRouter {
                 return .failure(.unexpectedQueryKey(extra))
             }
             let values = items.filter { $0.name == "route" }.compactMap(\.value)
+            if values.isEmpty { return .failure(.missingValue("route")) }
             guard values.count == 1, let rawRoute = values.first else {
                 return .failure(.duplicateValue("route"))
             }
@@ -91,6 +92,7 @@ enum DroppyURLRouter {
                 return .failure(.missingValue("tab"))
             }
             let values = items.filter { $0.name == "tab" }.compactMap(\.value)
+            if values.isEmpty { return .failure(.missingValue("tab")) }
             guard values.count == 1, let tab = values.first else { return .failure(.duplicateValue("tab")) }
             guard allowedTabs.contains(tab) else { return .failure(.invalidTab) }
             return .success(.openPage(tab: tabAliases[tab] ?? tab))
@@ -100,12 +102,14 @@ enum DroppyURLRouter {
                 if let extra = keys.subtracting(["url"]).sorted().first { return .failure(.unexpectedQueryKey(extra)) }
                 return .failure(.missingValue("url"))
             }
-            let values = items.compactMap { $0.name == "url" ? $0.value : nil }
-            guard !values.isEmpty else { return .failure(.missingValue("url")) }
+            let rawItems = items.filter { $0.name == "url" }
+            let values = rawItems.compactMap(\.value)
+            guard !values.isEmpty, values.count == rawItems.count else { return .failure(.missingValue("url")) }
             guard values.count <= maxTrayFiles else { return .failure(.tooManyFiles) }
             var files: [URL] = []
             for value in values {
                 guard let file = URL(string: value), file.scheme?.lowercased() == "file",
+                      (file.host == nil || file.host?.isEmpty == true || file.host?.lowercased() == "localhost"),
                       !file.path.isEmpty, file.path != "/" else { return .failure(.invalidFileURL) }
                 files.append(file)
             }
@@ -117,6 +121,7 @@ enum DroppyURLRouter {
                 return .failure(.missingValue("text"))
             }
             let values = items.compactMap { $0.name == "text" ? $0.value : nil }
+            if values.isEmpty { return .failure(.missingValue("text")) }
             guard values.count == 1, let text = values.first else { return .failure(.duplicateValue("text")) }
             guard !text.isEmpty else { return .failure(.emptyText) }
             guard text.count <= maxTextCharacters else { return .failure(.textTooLong) }

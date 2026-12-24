@@ -259,6 +259,52 @@ final class MediaParityTests: XCTestCase {
         XCTAssertEqual(player.queueDetail, MediaSourceSupport.shuffleDetail)
     }
 
+    func testSpotifyArtworkURLAllowlistRejectsNonHTTP() {
+        XCTAssertTrue(NowPlayingService.isAllowedArtworkURL(URL(string: "https://i.scdn.co/image/abc")!))
+        XCTAssertTrue(NowPlayingService.isAllowedArtworkURL(URL(string: "http://example.com/cover.jpg")!))
+        XCTAssertFalse(NowPlayingService.isAllowedArtworkURL(URL(string: "file:///etc/passwd")!))
+        XCTAssertFalse(NowPlayingService.isAllowedArtworkURL(URL(string: "ftp://example.com/cover.jpg")!))
+        XCTAssertFalse(NowPlayingService.isAllowedArtworkURL(URL(string: "https:///missing-host")!))
+    }
+
+    func testLyricsCacheLoadRejectsSymlinksTraversalAndOversizedFiles() throws {
+        let directory = tempCacheDirectory("safe-load")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let entry = LyricsCacheEntry(track: "Song", artist: "Artist",
+                                     syncedLyrics: "[00:01]hi", plainLyrics: "hi", savedAt: Date())
+        let data = try JSONEncoder().encode(entry)
+        let target = directory.appendingPathComponent("target.json")
+        try data.write(to: target)
+        let link = LyricsCacheStore.fileURL(in: directory, key: "linked")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        XCTAssertNil(LyricsCacheStore.load(key: "linked", directory: directory))
+        XCTAssertNil(LyricsCacheStore.load(key: "../target", directory: directory))
+
+        let oversized = LyricsCacheStore.fileURL(in: directory, key: "oversized")
+        try Data(repeating: 0x20, count: LyricsCacheStore.maxEntryBytes + 1).write(to: oversized)
+        XCTAssertNil(LyricsCacheStore.load(key: "oversized", directory: directory))
+    }
+
+    @MainActor
+    func testClearTrackToNilClearsStaleQueue() {
+        var players = ["Music"]
+        let player = NowPlayingService(automaticallyPoll: false, playersProvider: { players },
+                                       scriptExecutor: { script, done in
+            if script.contains("shuffle enabled") { done("2|||Next|||Artist") }
+            else if script.contains("player state is stopped") { done("Song|||Artist|||playing|||1|||200|||50") }
+            else { done(nil) }
+        })
+        player.refresh()
+        player.refreshQueue()
+        XCTAssertEqual(player.upNext.count, 1)
+
+        players = []
+        player.refresh()
+        XCTAssertNil(player.source)
+        XCTAssertTrue(player.upNext.isEmpty)
+        XCTAssertEqual(player.upNextNote, "Nothing playing")
+    }
+
     // MARK: - Helpers
 
     private func tempCacheDirectory(_ label: String) -> URL {

@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 /// The notch's approval hook. The lead supplies this: an implementation posts
@@ -171,12 +172,17 @@ enum MCPArguments {
     }
 
     static func seconds(in args: [String: Any]) throws -> Double {
-        // JSON numbers arrive as Int or NSNumber; accept every numeric form.
+        // JSON numbers arrive as Int or NSNumber; reject booleans, which bridge
+        // to NSNumber (true -> 1.0) in Foundation.
         let value: Double?
-        if let number = args["seconds"] as? Double { value = number }
-        else if let number = args["seconds"] as? Int { value = Double(number) }
-        else if let number = args["seconds"] as? NSNumber { value = number.doubleValue }
-        else { value = nil }
+        if let raw = args["seconds"], CFGetTypeID(raw as AnyObject) != CFBooleanGetTypeID() {
+            if let number = raw as? Double { value = number }
+            else if let number = raw as? Int { value = Double(number) }
+            else if let number = raw as? NSNumber { value = number.doubleValue }
+            else { value = nil }
+        } else {
+            value = nil
+        }
         guard let value, value.isFinite,
               value >= 1, value <= 86_400 else {
             throw MCPProtocolError.invalidParams("seconds must be between 1 and 86400")

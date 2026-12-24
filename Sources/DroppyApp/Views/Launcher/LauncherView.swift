@@ -36,6 +36,13 @@ struct LauncherView: View {
             }
             Divider().background(DroppyUI.stroke)
             results
+            if let actionFailure = center.actionFailure {
+                Divider().background(DroppyUI.stroke)
+                answerCard(title: actionFailure, detail: nil, isError: true)
+                    .help(actionFailure)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+            }
             footer
         }
         .id(l10n.revision)
@@ -278,6 +285,7 @@ struct LauncherView: View {
         }
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering in if hovering { center.select(item) } }
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .help(item.title)
     }
 

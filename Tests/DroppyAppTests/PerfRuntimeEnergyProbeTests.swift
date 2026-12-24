@@ -38,6 +38,24 @@ final class PerfRuntimeEnergyProbeTests: XCTestCase {
         XCTAssertNotEqual(RuntimeEnergyProbe.notificationName, PageSwitchProbe.notificationName)
     }
 
+    func testTransformFixtureIsSeparateFromActionFileAndCreatedOnce() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyReview-Fixture-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let actionURL = RuntimeEnergyProbe.actionURL(root: root)
+        let fixtureURL = RuntimeEnergyProbe.ensureTransformFixture(root: root)
+        XCTAssertNotEqual(fixtureURL.path, actionURL.path)
+        XCTAssertEqual(fixtureURL.lastPathComponent, RuntimeEnergyProbe.transformFixtureFileName)
+        XCTAssertEqual(try String(contentsOf: fixtureURL, encoding: .utf8), "transform-probe-fixture\n")
+
+        try Data("transform-close\n".utf8).write(to: actionURL)
+        XCTAssertEqual(try String(contentsOf: fixtureURL, encoding: .utf8), "transform-probe-fixture\n")
+        try Data("custom".utf8).write(to: fixtureURL)
+        XCTAssertEqual(try String(contentsOf: RuntimeEnergyProbe.ensureTransformFixture(root: root), encoding: .utf8), "custom")
+    }
+
     func testActionParsingAcceptsOnlyTheProbeAllowlist() {
         XCTAssertEqual(RuntimeEnergyProbe.action(from: "reset"), .reset)
         XCTAssertEqual(RuntimeEnergyProbe.action(from: "collapse\n"), .collapse)

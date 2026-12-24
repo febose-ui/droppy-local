@@ -230,6 +230,9 @@ struct NoteEditorCard: View {
             .onExitCommand(perform: escape)
             .accessibilityLabel(item.text.isEmpty ? L10n.s("Item") : item.text)
             .accessibilityValue(item.done ? L10n.s("Done") : "")
+            .accessibilityAction(named: L10n.s("Remove checklist item")) {
+                update { $0.checklist.removeAll { $0.id == item.id } }
+            }
             // The remove slot keeps its width so hovering never reflows the
             // row; an invisible control also leaves the accessibility tree.
             Button {

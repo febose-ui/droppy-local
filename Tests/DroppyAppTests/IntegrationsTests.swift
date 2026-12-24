@@ -39,6 +39,11 @@ final class IntegrationsTests: XCTestCase {
             ("droppy-local://add/tray?url=https://example.com/a.txt", .invalidFileURL),
             ("droppy-local://copy/text?text=", .emptyText),
             ("droppy-local://copy/text?text=a&text=b", .duplicateValue("text")),
+            ("droppy-local://copy/text?text", .missingValue("text")),
+            ("droppy-local://open/page?tab", .missingValue("tab")),
+            ("droppy-local://open/settings?route", .missingValue("route")),
+            ("droppy-local://add/tray?url&url=file:///tmp/a.txt", .missingValue("url")),
+            ("droppy-local://add/tray?url=file://evil.example/etc/passwd", .invalidFileURL),
             ("droppy-local://open/island?x=1", .unexpectedQueryKey("x")),
         ]
         for (input, expected) in cases {
@@ -144,6 +149,8 @@ final class IntegrationsTests: XCTestCase {
         XCTAssertThrowsError(try MCPArguments.paths("paths", in: ["paths": ["/tmp/a\0"]]))
         XCTAssertThrowsError(try MCPArguments.seconds(in: ["seconds": 0]))
         XCTAssertThrowsError(try MCPArguments.seconds(in: ["seconds": 86_401]))
+        XCTAssertThrowsError(try MCPArguments.seconds(in: ["seconds": true]))
+        XCTAssertThrowsError(try MCPArguments.seconds(in: ["seconds": false]))
         XCTAssertThrowsError(try MCPArguments.string("id", in: [:]))
         XCTAssertEqual(try MCPArguments.seconds(in: ["seconds": 90]), 90)
     }
@@ -202,6 +209,21 @@ final class IntegrationsTests: XCTestCase {
         XCTAssertEqual(provider.calls, ["timer.start"])
     }
 
+    func testNonFiniteApprovalTimeoutDoesNotTrap() async {
+        let provider = FakeToolProvider()
+        let infEngine = MCPEngine(token: "secret", provider: provider, approvalTimeout: .infinity,
+                                  onWriteApproval: { answer in answer(true) })
+        let infReply = result(of: await infEngine.handle(requestData(method: "tools/call", token: "secret",
+                                                                     params: ["name": "timer.start", "arguments": ["seconds": 60]])))
+        XCTAssertEqual(infReply["isError"] as? Bool, false)
+
+        let nanEngine = MCPEngine(token: "secret", provider: provider, approvalTimeout: .nan,
+                                  onWriteApproval: { answer in answer(false) })
+        let nanReply = result(of: await nanEngine.handle(requestData(method: "tools/call", token: "secret",
+                                                                     params: ["name": "timer.start", "arguments": ["seconds": 60]])))
+        XCTAssertEqual(nanReply["isError"] as? Bool, true)
+    }
+
     func testWrongTokenIsRejectedBeforeAnyToolRuns() async {
         let provider = FakeToolProvider()
         let engine = MCPEngine(token: "secret", provider: provider, onWriteApproval: { answer in answer(true) })
@@ -247,6 +269,43 @@ final class IntegrationsTests: XCTestCase {
         _ = store.start(seconds: 1, label: "Short")
         now = now.addingTimeInterval(2)
         XCTAssertTrue(store.status().isEmpty)
+
+        for index in 1...10 {
+            _ = store.start(seconds: Double(index * 10), label: "T\(index)")
+        }
+        let capped = store.status(limit: 20)
+        XCTAssertEqual(capped.count, IntegrationTimerStore.maximumTimers)
+        XCTAssertEqual(capped.first?.label, "T3")
+        XCTAssertEqual(capped.last?.label, "T10")
+    }
+
+    func testStdioTransportDropsOversizedLineThroughNewline() async throws {
+        let seen = OSAllocatedUnfairLock<[Data]>(initialState: [])
+        let input = Pipe()
+        let output = Pipe()
+        let transport = MCPStdioTransport(input: input.fileHandleForReading, output: output.fileHandleForWriting) { data in
+            seen.withLock { $0.append(data) }
+            return Data("{\"ok\":true}".utf8)
+        }
+        transport.start()
+        defer { transport.stop() }
+
+        var payload = Data(repeating: 0x61, count: MCPProtocol.maxRequestBytes + 12)
+        payload.append(0x0A)
+        payload.append(Data("{\"valid\":true}\n".utf8))
+        let payloadData = payload
+        let writer = input.fileHandleForWriting
+        DispatchQueue.global(qos: .utility).async {
+            try? writer.write(contentsOf: payloadData)
+            try? writer.close()
+        }
+
+        let deadline = Date().addingTimeInterval(5)
+        while seen.withLock({ $0.count }) == 0, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        let received = seen.withLock { $0 }
+        XCTAssertEqual(received, [Data("{\"valid\":true}".utf8)])
     }
 
 

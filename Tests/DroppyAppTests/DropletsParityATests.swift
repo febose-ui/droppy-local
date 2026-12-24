@@ -63,6 +63,11 @@ final class DropletsParityATests: XCTestCase {
         XCTAssertEqual(reading?.unit, "°C")
         XCTAssertEqual(reading?.description, "Partly cloudy")
         XCTAssertNotNil(reading?.observedAt)
+        let fractionalJSON = #"""
+        {"current":{"temperature_2m":12.0,"weather_code":0,"is_day":0,"time":"2026-11-21T12:00:05.250Z"},
+         "current_units":{"temperature_2m":"°C"}}
+        """#
+        XCTAssertNotNil(WeatherParser.parse(Data(fractionalJSON.utf8))?.observedAt)
         XCTAssertNil(WeatherParser.parse(Data("not json".utf8)))
         XCTAssertNil(WeatherParser.parse(Data(#"{"current":{}}"#.utf8)))
         XCTAssertEqual(WeatherParser.describe(code: 999), "Unknown conditions")
@@ -262,5 +267,30 @@ final class DropletsParityATests: XCTestCase {
         if !TranslateDroplet.supportsOnDeviceTranslation(majorVersion: TranslateDroplet.currentMajorVersion) {
             XCTAssertTrue(DropletRegistry.capability(for: "Translate")?.summary.contains("Coming later") == true)
         }
+    }
+
+    func testWindowSnapRejectsInvalidFramesAndNonFiniteGap() {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let left = SnapGeometry.frame(for: .left, in: screen, gap: .nan)
+        XCTAssertEqual(left, CGRect(x: 0, y: 0, width: 500, height: 800))
+        XCTAssertEqual(SnapGeometry.fullFrame(in: screen, gap: .infinity), screen)
+        XCTAssertTrue(WindowSnapDropletService.isValidPlacementFrame(left))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(.zero))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: 0, y: 0, width: -10, height: 100)))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: .nan, y: 0, width: 100, height: 100)))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: 0, y: 0, width: .infinity, height: 100)))
+    }
+
+    @MainActor
+    func testTranslateInvalidPairReportsErrorWithoutOutput() async {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: DropletKeys.translate)
+        let service = TranslateService(defaults: defaults)
+        service.sourceLanguage = "en"
+        service.targetLanguage = "en"
+        service.inputText = "hello"
+        await service.translate()
+        XCTAssertTrue(service.outputText.isEmpty)
+        XCTAssertEqual(service.statusText, L10n.s("Pick two different supported languages."))
     }
 }

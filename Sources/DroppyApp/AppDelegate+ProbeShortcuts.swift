@@ -153,7 +153,7 @@ extension AppDelegate {
             NowPlayingLockWindowController.shared.hide()
         case .openTransform:
             guard let review = AppRuntime.review,
-                  let panel = TransformWindowController.shared.prepare([RuntimeEnergyProbe.actionURL(root: review.root)]) else { return }
+                  let panel = TransformWindowController.shared.prepare([RuntimeEnergyProbe.ensureTransformFixture(root: review.root)]) else { return }
             panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
             panel.orderBack(nil)
         case .closeTransform:

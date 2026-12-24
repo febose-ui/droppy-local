@@ -8,6 +8,7 @@ import os
 enum RuntimeEnergyProbe {
     static let notificationName = "droppy.probeRuntimeEnergy"
     static let actionFileName = "runtime-energy-action"
+    static let transformFixtureFileName = "transform-probe-fixture.txt"
     static let actionEvent = "runtime-perf-action"
     static let resetEvent = "runtime-perf-reset"
     static let sampleEvent = "runtime-perf-sample"
@@ -26,6 +27,21 @@ enum RuntimeEnergyProbe {
 
     static func actionURL(root: URL) -> URL {
         root.appendingPathComponent(actionFileName, isDirectory: false)
+    }
+
+    static func transformFixtureURL(root: URL) -> URL {
+        root.appendingPathComponent(transformFixtureFileName, isDirectory: false)
+    }
+
+    /// Creates a dedicated, unchanging file inside the isolated review root so
+    /// Transform cycling never reads the mutable action command file.
+    @discardableResult
+    static func ensureTransformFixture(root: URL) -> URL {
+        let url = transformFixtureURL(root: root)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try? Data("transform-probe-fixture\n".utf8).write(to: url, options: .atomic)
+        }
+        return url
     }
 
     enum Action: Equatable {

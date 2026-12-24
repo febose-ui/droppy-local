@@ -66,6 +66,7 @@ private struct MCPApprovalView: View {
             HStack {
                 Button(L10n.s("Deny")) { answer(false) }
                     .buttonStyle(DroppyPressStyle())
+                    .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(L10n.s("Allow")) { answer(true) }
                     .buttonStyle(DroppyPressStyle())

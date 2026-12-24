@@ -324,4 +324,38 @@ final class FileTransformTests: XCTestCase {
         // A duplicate from a hand-edited string is reduced to one tile.
         XCTAssertEqual(QuickAction.parse("transform,transform"), [.transform])
     }
+
+    func testEmptyTransformInputsAndNonFiniteGifSizeAreGuarded() async {
+        XCTAssertTrue(ArchiveService.sourcesByParent([]).isEmpty)
+        do {
+            _ = try await TransformRunner.run(.unzip, on: [])
+            XCTFail("empty input list must throw instead of indexing urls[0]")
+        } catch TransformError.unreadable {
+            // Expected.
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+
+        let nanSize = CGSize(width: CGFloat.nan, height: 100)
+        XCTAssertTrue(GifMaker.scaledSize(for: nanSize).width.isNaN)
+        let infSize = CGSize(width: CGFloat.infinity, height: 100)
+        XCTAssertEqual(GifMaker.scaledSize(for: infSize), infSize)
+        XCTAssertEqual(GifMaker.scaledSize(for: CGSize(width: 600, height: 300), maxDimension: .nan),
+                       CGSize(width: 600, height: 300))
+    }
+
+    func testArchiveRunHonorsPreCancelledTask() async {
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await ArchiveService.run(executable: "/bin/sleep", arguments: ["10"])
+        }
+        do {
+            try await task.value
+            XCTFail("pre-cancelled archive run must throw CancellationError")
+        } catch is CancellationError {
+            // Expected.
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
 }

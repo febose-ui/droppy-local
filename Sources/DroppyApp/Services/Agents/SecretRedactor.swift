@@ -6,8 +6,8 @@ enum SecretRedactor {
     static let mask = "\u{2022}\u{2022}\u{2022}\u{2022}"
 
     private static let patterns: [NSRegularExpression] = [
-        // NAME_KEY=value, NAME_TOKEN: value, password=value, token=value, secret=value
-        #"(?i)\b([A-Z0-9_]*(?:_KEY|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_PWD)|PASSWORD|PASSWD|SECRET|TOKEN|APIKEY|API_KEY)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s"']+)"#,
+        // NAME_KEY=value, X-API-Key: value, NAME_TOKEN: value, password=value, token=value, secret=value
+        #"(?i)\b([A-Z0-9_\-]*(?:[_-]KEY|[_-]TOKEN|[_-]SECRET|[_-]PASSWORD|[_-]PASSWD|[_-]PWD)|PASSWORD|PASSWD|SECRET|TOKEN|APIKEY|API[_-]KEY)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s"']+)"#,
         // URL userinfo secrets: https://user:secret@host -> https://user:••••@host
         #"(?i)([a-z][a-z0-9+.\-]*://[^/\s:@]+:)([^/\s@]+)(@)"#,
         // Well-known token shapes.
@@ -19,7 +19,11 @@ enum SecretRedactor {
         #"\bxox[abprs]-[A-Za-z0-9\-]{10,}"#,
         #"\bAKIA[0-9A-Z]{16}\b"#,
         #"\bAIza[0-9A-Za-z_\-]{30,}"#,
-        #"(?i)\bBearer\s+[A-Za-z0-9._\-]{16,}"#,
+        #"\bnpm_[A-Za-z0-9]{20,}"#,
+        #"\bglpat-[A-Za-z0-9_\-]{20,}"#,
+        #"\bhf_[A-Za-z0-9]{20,}"#,
+        #"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"#,
+        #"(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9._\-+/=]{16,}"#,
         #"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"#,
     ].compactMap { try? NSRegularExpression(pattern: $0) }
 

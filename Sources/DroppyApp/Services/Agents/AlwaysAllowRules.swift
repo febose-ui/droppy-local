@@ -25,6 +25,10 @@ struct AlwaysAllowRule: Codable, Equatable, Hashable, Identifiable, Sendable {
         "open", "mv", "cp", "ln", "find", "python", "python3", "node", "ruby", "perl", "git-lfs",
         "command", "builtin", "nohup", "nice", "time", "timeout", "stdbuf", "sed", "awk", "tee",
         "lua", "php", "pwsh", "tclsh",
+        ".", "source", "tar", "zip", "unzip", "rg", "fd", "nc", "ncat", "netcat", "socat", "sftp",
+        "ftp", "patch", "install", "truncate", "sqlite3", "tmux", "screen", "script", "expect",
+        "crontab", "at", "codesign", "xattr", "plutil", "ditto", "hdiutil", "installer", "pkgutil",
+        "chsh", "dscl", "scutil", "networksetup", "pmset", "pbcopy", "git-upload-pack", "git-receive-pack",
     ]
 
     /// Tools where the second word picks the sub-command: `git push` is not `git status`.
@@ -58,8 +62,12 @@ struct AlwaysAllowRule: Codable, Equatable, Hashable, Identifiable, Sendable {
         guard !repo.isEmpty else { return nil }
         guard isShell(tool) else { return AlwaysAllowRule(repo: repo, tool: tool, prefix: []) }
         guard let words = words(command), let first = words.first,
-              !first.contains("/"), !first.contains("="), !neverAlways.contains(first) else { return nil }
-        if subcommandTools.contains(first) {
+              !first.contains("/"), !first.contains("=") else { return nil }
+        // Default macOS APFS is case-insensitive, so `RM` or `Git push` resolves
+        // to the same binary as `rm` or `git push`.
+        let lowerFirst = first.lowercased()
+        guard !neverAlways.contains(lowerFirst) else { return nil }
+        if subcommandTools.contains(lowerFirst) {
             guard words.count > 1, !words[1].hasPrefix("-") else { return nil }
             return AlwaysAllowRule(repo: repo, tool: tool, prefix: Array(words.prefix(2)))
         }

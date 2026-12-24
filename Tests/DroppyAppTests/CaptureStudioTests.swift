@@ -412,6 +412,116 @@ final class CaptureStudioTests: XCTestCase {
         XCTAssertEqual(CapturePermissionState.denied.rawValue, "denied")
     }
 
+    func testNonFiniteGeometryClockAndTrimInputsFailSafely() {
+        XCTAssertEqual(CaptureTime.clock(.nan), "00:00")
+        XCTAssertEqual(CaptureTime.clock(.infinity), "00:00")
+        XCTAssertEqual(CaptureTime.clock(-.infinity), "00:00")
+        XCTAssertNotEqual(CaptureTime.clock(1e20), "00:00")
+
+        XCTAssertEqual(
+            CaptureGeometry.pixelSize(forPoints: CGSize(width: .infinity, height: 50), scale: 2),
+            CGSize(width: 1, height: 1)
+        )
+        XCTAssertEqual(
+            CaptureGeometry.pixelSize(forPoints: CGSize(width: .nan, height: 50), scale: 2),
+            CGSize(width: 1, height: 1)
+        )
+        XCTAssertEqual(
+            CaptureGeometry.pixelSize(forPoints: CGSize(width: 1e308, height: 10), scale: 10),
+            CGSize(width: 1, height: 1)
+        )
+        XCTAssertEqual(
+            CaptureGeometry.pixelRect(
+                for: CGRect(x: .nan, y: 0, width: 10, height: 10),
+                bounds: CGRect(x: 0, y: 0, width: 100, height: 100),
+                imageSize: CGSize(width: 200, height: 200)
+            ),
+            .zero
+        )
+        XCTAssertEqual(MarkupGeometry.pixelationBlockSize(imageSize: CGSize(width: .infinity, height: 10)), 2)
+        XCTAssertEqual(MarkupGeometry.pixelationBlockSize(imageSize: CGSize(width: .nan, height: 10)), 2)
+        XCTAssertEqual(MarkupCanvasLayout.fitScale(viewSize: .zero, imageSize: CGSize(width: 100, height: 100)), 1)
+        XCTAssertEqual(MarkupCanvasLayout.fitScale(viewSize: CGSize(width: .nan, height: 100), imageSize: CGSize(width: 100, height: 100)), 1)
+
+        if case .trimmed(let start, let end) = CaptureStudioView.resolvedTrimRange(startText: " 1.5 ", endText: " 4.0 ") {
+            XCTAssertEqual(start, 1.5)
+            XCTAssertEqual(end, 4.0)
+        } else {
+            XCTFail("Expected whitespace-padded valid trim range to parse")
+        }
+        if case .full = CaptureStudioView.resolvedTrimRange(startText: "-1", endText: "5") {} else {
+            XCTFail("Expected negative start trim range to fall back to .full")
+        }
+        if case .full = CaptureStudioView.resolvedTrimRange(startText: "nan", endText: "5") {} else {
+            XCTFail("Expected non-finite trim range to fall back to .full")
+        }
+    }
+
+    @MainActor
+    func testScreenRecorderIgnoresReentrantStartWhileRequesting() async {
+        var accessCalls = 0
+        var entered: CheckedContinuation<Void, Never>?
+        var gate: CheckedContinuation<Bool, Never>?
+        let plan = RecordingStartPlan(
+            requestAccess: {
+                accessCalls += 1
+                entered?.resume()
+                entered = nil
+                return await withCheckedContinuation { continuation in
+                    gate = continuation
+                }
+            },
+            resolveDisplay: { _ in nil },
+            begin: { _, _ in }
+        )
+        let recorder = ScreenRecorder(startPlan: plan)
+        let started = Task { @MainActor in
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                entered = continuation
+                Task { @MainActor in
+                    await recorder.start(preferredDisplayID: nil, range: .full)
+                }
+            }
+        }
+        await started.value
+        await recorder.start(preferredDisplayID: nil, range: .full)
+        XCTAssertEqual(accessCalls, 1)
+        gate?.resume(returning: false)
+        while case .requesting = recorder.state {
+            await Task.yield()
+        }
+    }
+
+    @MainActor
+    func testCaptureWindowControllersIgnoreStaleCloseAndClearContentOnClose() {
+        let studio = CaptureStudioWindowController()
+        let dummy = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+        let studioWindow = studio.prepare()
+        studioWindow.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        studioWindow.orderBack(nil)
+        XCTAssertTrue(studioWindow.delegate === studio)
+        studio.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: dummy))
+        XCTAssertTrue(studio.window === studioWindow, "stale windowWillClose must not clear active studio window")
+        studio.close()
+        XCTAssertNil(studio.window)
+        XCTAssertNil(studioWindow.delegate)
+        XCTAssertNil(studioWindow.contentViewController)
+
+        let markup = MarkupEditorWindowController()
+        let image = NSImage(cgImage: solidImage(width: 24, height: 24), size: NSSize(width: 24, height: 24))
+        let opened = markup.prepare(image: image, suggestedName: "Probe", onSave: { _ in })
+        opened.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        opened.orderBack(nil)
+        XCTAssertTrue(opened.delegate === markup)
+        markup.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: dummy))
+        XCTAssertTrue(markup.window === opened, "stale windowWillClose must not clear active markup window")
+        markup.close()
+        XCTAssertNil(markup.window)
+        XCTAssertNil(opened.delegate)
+        XCTAssertNil(opened.contentViewController)
+    }
+
     // MARK: Helpers
 
     private func solidImage(width: Int, height: Int) -> CGImage {

@@ -18,7 +18,8 @@ extension AVAssetExportSession {
         let poller = Task.detached(priority: .utility) {
             var last = Float(-1)
             while !Task.isCancelled {
-                let fraction = min(1, max(0, box.value.progress))
+                let raw = box.value.progress
+                let fraction = raw.isFinite ? min(1, max(0, raw)) : 0
                 if fraction != last {
                     last = fraction
                     report(TransformProgress(fraction: Double(fraction)))
@@ -26,7 +27,11 @@ extension AVAssetExportSession {
                 try? await Task.sleep(nanoseconds: 80_000_000)
             }
         }
-        await export()
+        await withTaskCancellationHandler {
+            await export()
+        } onCancel: {
+            box.value.cancelExport()
+        }
         poller.cancel()
         if status == .completed { report(.finished) }
     }

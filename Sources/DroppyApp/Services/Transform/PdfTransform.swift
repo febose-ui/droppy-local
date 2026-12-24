@@ -50,6 +50,7 @@ enum PdfTransform {
             var completed = 0
             progress?(.of(completed, urls.count))
             for url in urls {
+                if Task.isCancelled { throw CancellationError() }
                 guard let document = PDFDocument(url: url), document.pageCount > 0 else {
                     throw TransformError.unreadableInput(url.lastPathComponent)
                 }
@@ -80,6 +81,10 @@ enum PdfTransform {
             var completed = 0
             progress?(.of(completed, selection.count))
             for index in selection {
+                if Task.isCancelled {
+                    outputs.forEach { try? FileManager.default.removeItem(at: $0) }
+                    throw CancellationError()
+                }
                 defer {
                     completed += 1
                     progress?(.of(completed, selection.count))
@@ -119,9 +124,12 @@ enum PdfTransform {
             let scale: CGFloat = 2
             progress?(.of(0, document.pageCount))
             for index in 0..<document.pageCount {
+                if Task.isCancelled { throw CancellationError() }
                 defer { progress?(.of(index + 1, document.pageCount)) }
                 guard let page = document.page(at: index) else { continue }
                 let bounds = page.bounds(for: .mediaBox)
+                guard bounds.width.isFinite, bounds.height.isFinite,
+                      bounds.width > 0, bounds.height > 0 else { continue }
                 let size = NSSize(
                     width: max(1, bounds.width * scale),
                     height: max(1, bounds.height * scale)

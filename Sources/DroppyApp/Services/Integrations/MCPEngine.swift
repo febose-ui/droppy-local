@@ -7,6 +7,7 @@ private final class OneShotApproval: Sendable {
     private struct State: Sendable {
         var continuation: CheckedContinuation<Bool, Never>?
         var resolved: Bool?
+        var timeoutTask: Task<Void, Never>?
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -23,26 +24,41 @@ private final class OneShotApproval: Sendable {
     }
 
     func resolve(_ approved: Bool) {
-        let pending = state.withLock { state -> CheckedContinuation<Bool, Never>? in
-            guard state.resolved == nil else { return nil }
+        let (pending, timeoutTask) = state.withLock { state -> (CheckedContinuation<Bool, Never>?, Task<Void, Never>?) in
+            guard state.resolved == nil else { return (nil, nil) }
             state.resolved = approved
             // A callback may answer before wait() installs its continuation.
             // Remember the answer either way so an early "yes" is not lost.
             let pending = state.continuation
+            let timeoutTask = state.timeoutTask
             state.continuation = nil
-            return pending
+            state.timeoutTask = nil
+            return (pending, timeoutTask)
         }
+        timeoutTask?.cancel()
         pending?.resume(returning: approved)
     }
 
     /// Starts the deadline after `wait` has installed its continuation. Keeping
     /// it here avoids capturing an actor in a nonisolated continuation body.
     func startTimeout(_ timeout: TimeInterval) {
-        Task { [weak self] in
-            let nanos = UInt64(max(0, timeout) * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: nanos)
+        let safeSeconds = timeout.isFinite ? min(max(0, timeout), 86_400) : 30
+        let task = Task { [weak self] in
+            let nanos = UInt64(safeSeconds * 1_000_000_000)
+            do {
+                try await Task.sleep(nanoseconds: nanos)
+            } catch {
+                return
+            }
             self?.resolve(false)
         }
+        let shouldCancel = state.withLock { state -> Bool in
+            if state.resolved != nil { return true }
+            state.timeoutTask?.cancel()
+            state.timeoutTask = task
+            return false
+        }
+        if shouldCancel { task.cancel() }
     }
 }
 

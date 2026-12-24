@@ -47,7 +47,11 @@ public final class CaptureCoordinator {
         guard let selection = await pickRegion() else { return .cancelled }
         // Give the overlay a beat to leave the screen before pixels are read;
         // our own windows are excluded from the filter regardless.
-        try? await Task.sleep(nanoseconds: 150_000_000)
+        do {
+            try await Task.sleep(nanoseconds: 150_000_000)
+        } catch {
+            return .cancelled
+        }
         do {
             let image = try await CaptureService.shared.captureArea(selection.rect,
                                                                   onDisplay: selection.displayID)
@@ -70,7 +74,11 @@ public final class CaptureCoordinator {
             return .failed
         }
         guard let window = await pickWindow() else { return .cancelled }
-        try? await Task.sleep(nanoseconds: 150_000_000)
+        do {
+            try await Task.sleep(nanoseconds: 150_000_000)
+        } catch {
+            return .cancelled
+        }
         do {
             let image = try await CaptureService.shared.captureWindow(window.id)
             return .image(image, pointSize: window.frame.size)

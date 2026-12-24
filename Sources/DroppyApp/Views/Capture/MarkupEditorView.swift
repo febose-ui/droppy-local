@@ -46,7 +46,7 @@ public struct MarkupEditorView: View {
 
     private var canvasAspect: CGFloat {
         let size = baseImage.size
-        guard size.width > 0, size.height > 0 else { return 1 }
+        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return 1 }
         return size.width / size.height
     }
 
@@ -337,13 +337,22 @@ public struct MarkupEditorView: View {
 /// Presents the editor in its own window. The HUD stays a small pill; the
 /// annotated result is handed back for the monitor to save at a unique path.
 @MainActor
-public final class MarkupEditorWindowController: NSObject {
+public final class MarkupEditorWindowController: NSObject, NSWindowDelegate {
     public static let shared = MarkupEditorWindowController()
 
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
 
     public func show(image: NSImage, suggestedName: String = "Screenshot",
                      onSave: @escaping (NSImage) -> Void) {
+        let window = prepare(image: image, suggestedName: suggestedName, onSave: onSave)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @discardableResult
+    func prepare(image: NSImage, suggestedName: String = "Screenshot",
+                 onSave: @escaping (NSImage) -> Void) -> NSWindow {
+        close()
         let editor = MarkupEditorView(
             baseImage: image,
             suggestedName: suggestedName,
@@ -364,13 +373,25 @@ public final class MarkupEditorWindowController: NSObject {
         window.contentViewController = hosting
         window.minSize = NSSize(width: 560, height: 420)
         window.isReleasedWhenClosed = false
-        window.center()
-        window.makeKeyAndOrderFront(nil)
+        window.delegate = self
         self.window = window
+        return window
     }
 
     public func close() {
-        window?.close()
+        guard let closing = window else { return }
         window = nil
+        closing.delegate = nil
+        closing.orderOut(nil)
+        closing.close()
+        closing.contentViewController = nil
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
+        let closing = window
+        window = nil
+        closing?.delegate = nil
+        closing?.contentViewController = nil
     }
 }

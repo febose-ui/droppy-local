@@ -27,9 +27,14 @@ final class IntegrationTimerStore {
     @discardableResult
     func start(seconds: Double, label: String?) -> String {
         prune()
+        let safeSeconds = seconds.isFinite ? max(0, seconds) : 0
+        if entries.count >= Self.maximumTimers,
+           let soonest = entries.min(by: { $0.value.deadline < $1.value.deadline })?.key {
+            entries.removeValue(forKey: soonest)
+        }
         let id = UUID().uuidString
         let text = label?.trimmingCharacters(in: .whitespacesAndNewlines)
-        entries[id] = Entry(label: text?.isEmpty == false ? text! : "Timer", deadline: now().addingTimeInterval(seconds))
+        entries[id] = Entry(label: text?.isEmpty == false ? text! : "Timer", deadline: now().addingTimeInterval(safeSeconds))
         return id
     }
 

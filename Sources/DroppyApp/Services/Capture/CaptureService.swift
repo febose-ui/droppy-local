@@ -143,7 +143,10 @@ public enum CaptureGeometry {
     /// Converts a top-left point rectangle into the pixel rectangle of a
     /// captured CGImage (whose origin is bottom-left).
     public static func pixelRect(for rect: CGRect, bounds: CGRect, imageSize: CGSize) -> CGRect {
-        guard bounds.width > 0, bounds.height > 0 else { return .zero }
+        guard Self.isFiniteRect(rect), Self.isFiniteRect(bounds),
+              imageSize.width.isFinite, imageSize.height.isFinite,
+              bounds.width > 0, bounds.height > 0,
+              imageSize.width > 0, imageSize.height > 0 else { return .zero }
         let sx = imageSize.width / bounds.width
         let sy = imageSize.height / bounds.height
         let x = (rect.minX - bounds.minX) * sx
@@ -171,11 +174,18 @@ public enum CaptureGeometry {
     /// scale. Feeds `SCStreamConfiguration.width/height`, which want pixels —
     /// without it a Retina display captures a soft half-resolution image.
     public static func pixelSize(forPoints size: CGSize, scale: CGFloat) -> CGSize {
+        guard size.width.isFinite, size.height.isFinite else {
+            return CGSize(width: 1, height: 1)
+        }
         guard size.width > 0, size.height > 0, scale.isFinite, scale > 0 else {
             return CGSize(width: max(1, size.width), height: max(1, size.height))
         }
-        return CGSize(width: max(1, (size.width * scale).rounded(.toNearestOrAwayFromZero)),
-                      height: max(1, (size.height * scale).rounded(.toNearestOrAwayFromZero)))
+        let width = (size.width * scale).rounded(.toNearestOrAwayFromZero)
+        let height = (size.height * scale).rounded(.toNearestOrAwayFromZero)
+        guard width.isFinite, height.isFinite else {
+            return CGSize(width: 1, height: 1)
+        }
+        return CGSize(width: max(1, width), height: max(1, height))
     }
 }
 
@@ -353,6 +363,10 @@ public final class CaptureService: ObservableObject {
         configuration.sourceRect = valid
         let pixels = CaptureGeometry.pixelSize(forPoints: valid.size,
                                                scale: Self.backingScale(forDisplayID: displayID))
+        guard pixels.width.isFinite, pixels.height.isFinite,
+              pixels.width < Double(Int.max / 2), pixels.height < Double(Int.max / 2) else {
+            throw CaptureFailure.invalidRect
+        }
         configuration.width = Int(pixels.width)
         configuration.height = Int(pixels.height)
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
@@ -366,10 +380,19 @@ public final class CaptureService: ObservableObject {
               let window = nativeContent.windows.first(where: { $0.windowID == windowID }) else {
             throw CaptureFailure.permissionDenied
         }
+        let frameSize = window.frame.size
+        guard frameSize.width.isFinite, frameSize.height.isFinite,
+              frameSize.width > 0, frameSize.height > 0 else {
+            throw CaptureFailure.invalidRect
+        }
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let configuration = SCStreamConfiguration()
-        let pixels = CaptureGeometry.pixelSize(forPoints: window.frame.size,
+        let pixels = CaptureGeometry.pixelSize(forPoints: frameSize,
                                                scale: Self.backingScale(forWindowFrame: window.frame))
+        guard pixels.width.isFinite, pixels.height.isFinite,
+              pixels.width < Double(Int.max / 2), pixels.height < Double(Int.max / 2) else {
+            throw CaptureFailure.invalidRect
+        }
         configuration.width = Int(pixels.width)
         configuration.height = Int(pixels.height)
         configuration.pixelFormat = kCVPixelFormatType_32BGRA

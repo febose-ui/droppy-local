@@ -211,6 +211,7 @@ final class NotesDatabase: @unchecked Sendable {
 
     private static let backupDateFormatterLock: OSAllocatedUnfairLock<DateFormatter> = {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd-HHmmss"
         return OSAllocatedUnfairLock(initialState: formatter)
     }()

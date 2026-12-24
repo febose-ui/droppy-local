@@ -68,7 +68,8 @@ enum CLIProxySettings {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         if !trimmed.contains("://") {
-            trimmed = "http://\(trimmed)"
+            let hostPart = trimmed.split(separator: "/", maxSplits: 1).first.map(String.init) ?? trimmed
+            trimmed = "\(isLoopbackHost(hostPart) ? "http" : "https")://\(trimmed)"
         }
         while trimmed.hasSuffix("/") {
             trimmed.removeLast()
@@ -82,6 +83,17 @@ enum CLIProxySettings {
         }
         return components.url
     }
+
+    private static func isLoopbackHost(_ authority: String) -> Bool {
+        let lower = authority.lowercased()
+        let host: String
+        if lower.hasPrefix("[") {
+            host = lower.split(separator: "]", maxSplits: 1).first.map { $0.dropFirst() }.map(String.init) ?? lower
+        } else {
+            host = lower.split(separator: ":", maxSplits: 1).first.map(String.init) ?? lower
+        }
+        return host == "127.0.0.1" || host == "localhost" || host == "::1"
+    }
 }
 
 enum CLIProxyQuotaTier: Equatable, Sendable {
@@ -90,6 +102,7 @@ enum CLIProxyQuotaTier: Equatable, Sendable {
     case critical
 
     static func forFraction(_ remainingFraction: Double) -> CLIProxyQuotaTier {
+        guard remainingFraction.isFinite else { return .critical }
         if remainingFraction >= 0.50 { return .healthy }
         if remainingFraction >= 0.20 { return .warning }
         return .critical
@@ -105,7 +118,8 @@ struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable, Codable {
     let remainingSeconds: TimeInterval?
 
     var remainingPercent: Int {
-        Int((max(0, min(1, remainingFraction)) * 100).rounded())
+        guard remainingFraction.isFinite else { return 0 }
+        return Int((max(0, min(1, remainingFraction)) * 100).rounded())
     }
 
     var quotaTier: CLIProxyQuotaTier {
@@ -120,16 +134,17 @@ struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable, Codable {
         let interval: TimeInterval?
         if let resetAt {
             interval = max(0, resetAt.timeIntervalSince(now))
-        } else if let remainingSeconds, remainingSeconds > 0 {
+        } else if let remainingSeconds, remainingSeconds.isFinite, remainingSeconds > 0 {
             interval = remainingSeconds
         } else {
             interval = nil
         }
-        guard let seconds = interval else { return nil }
+        guard let seconds = interval, seconds.isFinite else { return nil }
         if seconds < 60 {
             return "<1m"
         }
-        let totalMinutes = Int(seconds / 60)
+        let capped = min(seconds, 365 * 86_400)
+        let totalMinutes = Int(capped / 60)
         let days = totalMinutes / (24 * 60)
         let hours = (totalMinutes % (24 * 60)) / 60
         let mins = totalMinutes % 60
@@ -240,7 +255,9 @@ enum CLIProxyError: LocalizedError, Equatable, Sendable {
 
     /// Compact, locale-neutral duration for `Retry-After` ("45s", "3m", "1h 5m").
     static func retryAfterLabel(_ seconds: TimeInterval) -> String {
-        let total = Int(max(0, seconds).rounded(.up))
+        guard seconds.isFinite else { return "0s" }
+        let capped = min(max(0, seconds), 365 * 86_400)
+        let total = Int(capped.rounded(.up))
         if total < 60 { return "\(total)s" }
         let minutes = total / 60
         if minutes < 60 { return "\(minutes)m" }

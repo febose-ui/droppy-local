@@ -49,6 +49,55 @@ final class SettingsWindowLifecycleTests: XCTestCase {
         XCTAssertNotNil(first.contentViewController)
     }
 
+    func testCloseClearsTransientSheetAndToastWhilePreservingNavigationAndFilters() {
+        controller.model.go(.store)
+        controller.model.search = "clipboard"
+        controller.model.storeQuery = "lyrics"
+        controller.model.storeFilter = .droppy
+        controller.model.shortcutSheet = .shelf
+        controller.model.show("Saved")
+        let first = prepareWindow()
+
+        first.close()
+        XCTAssertNil(controller.model.shortcutSheet)
+        XCTAssertNil(controller.model.toast)
+        XCTAssertEqual(controller.model.route, .store)
+        XCTAssertEqual(controller.model.search, "clipboard")
+        XCTAssertEqual(controller.model.storeQuery, "lyrics")
+        XCTAssertEqual(controller.model.storeFilter, .droppy)
+        XCTAssertTrue(controller.prepareWindow() === first)
+    }
+
+    func testProgrammaticCloseClearsTransientStateAndCancelsStaleToast() async {
+        let first = prepareWindow()
+        controller.model.shortcutSheet = .clipboard
+        controller.model.show("First toast")
+
+        controller.close()
+        XCTAssertNil(controller.model.shortcutSheet)
+        XCTAssertNil(controller.model.toast)
+
+        // Closing cancels the previous toast task so it cannot clear a new toast
+        // triggered immediately after reopening.
+        controller.model.show("Second toast")
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(controller.model.toast, "Second toast")
+        XCTAssertTrue(controller.prepareWindow() === first)
+    }
+
+    func testStaleWindowWillCloseNotificationDoesNotClearActiveTransientUI() {
+        _ = prepareWindow()
+        controller.model.shortcutSheet = .basket
+        controller.model.show("Keep me")
+        let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80),
+                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        controller.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: other))
+        XCTAssertEqual(controller.model.shortcutSheet, .basket)
+        XCTAssertEqual(controller.model.toast, "Keep me")
+        other.close()
+    }
+
     @discardableResult
     private func prepareWindow() -> SettingsWindow {
         let window = controller.prepareWindow()

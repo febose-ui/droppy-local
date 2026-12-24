@@ -177,15 +177,20 @@ final class LyricsService: ObservableObject {
     /// `[0, duration)`; with no usable duration there is nothing honest to say,
     /// so no lines are invented.
     nonisolated static func distribute(_ texts: [String], duration: TimeInterval) -> [Line] {
-        guard duration > 0, !texts.isEmpty else { return [] }
+        guard duration.isFinite, duration > 0, !texts.isEmpty else { return [] }
         let count = texts.count
         return texts.enumerated().map { index, text in
             Line(time: duration * Double(index) / Double(count), text: text, approximate: true)
         }
     }
 
+    nonisolated private static let maxLRCPayloadBytes = 512 * 1024
+    nonisolated private static let maxResponseBytes = 2 * 1024 * 1024
+    nonisolated private static let maxTrackDuration: TimeInterval = 86_400 * 7
+
     /// `[mm:ss.xx] words` lines, any number of time tags per line, sorted.
     nonisolated static func parseLRC(_ text: String) -> [Line] {
+        guard text.utf8.count <= maxLRCPayloadBytes else { return [] }
         var result: [Line] = []
         for raw in text.components(separatedBy: .newlines) {
             var rest = Substring(raw)
@@ -193,7 +198,7 @@ final class LyricsService: ObservableObject {
             while rest.hasPrefix("["), let close = rest.firstIndex(of: "]") {
                 let tag = rest[rest.index(after: rest.startIndex)..<close]
                 let parts = tag.split(separator: ":", omittingEmptySubsequences: false)
-                if parts.count == 2, let minutes = Int(parts[0]), minutes >= 0,
+                if parts.count == 2, let minutes = Int(parts[0]), minutes >= 0, minutes < 10_000,
                    let seconds = Double(parts[1]), seconds.isFinite, seconds >= 0, seconds < 60 {
                     times.append(Double(minutes) * 60 + seconds)
                 }
@@ -206,16 +211,20 @@ final class LyricsService: ObservableObject {
     }
 
     nonisolated private static func fetch(track: String, artist: String, duration: TimeInterval) async -> Fetched? {
-        var components = URLComponents(string: "https://lrclib.net/api/get")!
+        guard var components = URLComponents(string: "https://lrclib.net/api/get") else { return nil }
+        let safeDuration = (duration.isFinite && duration > 0 && duration < maxTrackDuration)
+            ? [URLQueryItem(name: "duration", value: String(Int(duration.rounded())))]
+            : []
         components.queryItems = [
             URLQueryItem(name: "track_name", value: track),
             URLQueryItem(name: "artist_name", value: artist),
-        ] + (duration > 0 ? [URLQueryItem(name: "duration", value: String(Int(duration.rounded())))] : [])
+        ] + safeDuration
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue("Droppy Local", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
+              data.count <= maxResponseBytes,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         let synced = object["syncedLyrics"] as? String
         let plain = object["plainLyrics"] as? String

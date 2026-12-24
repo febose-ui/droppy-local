@@ -177,6 +177,15 @@ final class SettingsModel: ObservableObject {
         }
     }
 
+    /// Clears per-opening transient UI when the reusable Settings window closes,
+    /// leaving navigation route, search and store filters intact.
+    func dismissTransientUI() {
+        toastTask?.cancel()
+        toastTask = nil
+        toast = nil
+        shortcutSheet = nil
+    }
+
     func matches(_ row: SettingsRoute) -> Bool {
         let query = Self.folded(search.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !query.isEmpty else { return true }

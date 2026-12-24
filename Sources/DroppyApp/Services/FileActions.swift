@@ -100,8 +100,10 @@ enum FileActions {
         let settings = FileConverter.Settings.current
         var finished = 0
         for url in urls {
+            guard !Task.isCancelled else { return }
             if (try? await FileConverter.convert(url, settings: settings)) != nil { finished += 1 }
         }
+        guard !Task.isCancelled else { return }
         LiveActivityCenter.shared.announce(
             finished == 0 ? L10n.s("Couldn’t convert that")
                 : finished == 1 ? L10n.s("Converted 1 file")
@@ -114,8 +116,10 @@ enum FileActions {
     static func copyText(from urls: [URL]) async {
         var pieces: [String] = []
         for url in urls {
+            guard !Task.isCancelled else { return }
             if let text = await TextRecognizer.text(in: url), !text.isEmpty { pieces.append(text) }
         }
+        guard !Task.isCancelled else { return }
         guard !pieces.isEmpty else {
             LiveActivityCenter.shared.announce(L10n.s("No text found"), symbol: "text.viewfinder", tint: "#FF9F0A")
             return
@@ -183,7 +187,8 @@ enum FileConverter {
             let defaults = UserDefaults.droppy
             var settings = Settings()
             settings.format = ImageFormat(rawValue: defaults.string(forKey: SettingsKey.convertFormat) ?? "") ?? .png
-            settings.quality = SettingsKey.double(SettingsKey.convertQuality, default: 0.85)
+            let rawQuality = SettingsKey.double(SettingsKey.convertQuality, default: 0.85)
+            settings.quality = rawQuality.isFinite ? min(max(rawQuality, 0), 1) : 0.85
             if SettingsKey.bool(SettingsKey.smartExport, default: false),
                let path = defaults.string(forKey: SettingsKey.smartExportFolder) {
                 settings.folder = URL(fileURLWithPath: path, isDirectory: true)
@@ -226,7 +231,8 @@ enum FileConverter {
         guard let destination = CGImageDestinationCreateWithURL(output as CFURL, settings.format.type.identifier as CFString, 1, nil) else {
             throw Failure.exportFailed
         }
-        let properties = [kCGImageDestinationLossyCompressionQuality: settings.quality] as CFDictionary
+        let clampedQuality = settings.quality.isFinite ? min(max(settings.quality, 0), 1) : 0.85
+        let properties = [kCGImageDestinationLossyCompressionQuality: clampedQuality] as CFDictionary
         CGImageDestinationAddImage(destination, image, properties)
         guard CGImageDestinationFinalize(destination) else { throw Failure.exportFailed }
         return output
@@ -252,6 +258,10 @@ enum DropLoads {
         start: (Int, @escaping @Sendable (URL?) -> Void) -> Void,
         completion: @escaping @MainActor ([URL]) -> Void
     ) {
+        guard count > 0 else {
+            onMain { completion([]) }
+            return
+        }
         let group = DispatchGroup()
         // DispatchGroup's notify block is sendable, while this completion is
         // only invoked after the following explicit main-actor hop.

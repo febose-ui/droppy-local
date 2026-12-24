@@ -61,7 +61,83 @@ extension AgentHub {
     static func isCommit(_ command: String) -> Bool {
         guard command.contains("git"), command.contains("commit") else { return false }
         let range = NSRange(location: 0, length: (command as NSString).length)
-        return StaticRegexes.gitCommitCommand.firstMatch(in: command, range: range) != nil
+        guard StaticRegexes.gitCommitCommand.firstMatch(in: command, range: range) != nil else { return false }
+        let valueFlags: Set<String> = ["-m", "--message", "-F", "--file", "-C", "--reuse-message", "-c",
+                                       "--reedit-message", "--fixup", "--squash", "--author", "--date",
+                                       "-t", "--template", "--trailer", "--pathspec-from-file", "--cleanup",
+                                       "--untracked-files"]
+        let globalValueFlags: Set<String> = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"]
+        for tokens in shellSegments(command) {
+            guard tokens.first == "git" else { continue }
+            var index = 1
+            while index < tokens.count {
+                let token = tokens[index]
+                if globalValueFlags.contains(token) { index += 2; continue }
+                if token.hasPrefix("-") { index += 1; continue }
+                break
+            }
+            guard index < tokens.count, tokens[index] == "commit" else { continue }
+            var argIndex = index + 1
+            var excluded = false
+            while argIndex < tokens.count {
+                let token = tokens[argIndex]
+                if token == "--" { break }
+                if token == "--dry-run" || token == "--help" || token == "-h" { excluded = true; break }
+                if valueFlags.contains(token) { argIndex += 2; continue }
+                argIndex += 1
+            }
+            if !excluded { return true }
+        }
+        return false
+    }
+
+    private static func shellSegments(_ command: String) -> [[String]] {
+        var segments: [[String]] = []
+        var currentSegment: [String] = []
+        var currentToken = ""
+        var quote: Character?
+        var escaping = false
+
+        func flushToken() {
+            if !currentToken.isEmpty {
+                currentSegment.append(currentToken)
+                currentToken = ""
+            }
+        }
+        func flushSegment() {
+            flushToken()
+            if !currentSegment.isEmpty {
+                segments.append(currentSegment)
+                currentSegment = []
+            }
+        }
+
+        for ch in command {
+            if escaping {
+                currentToken.append(ch)
+                escaping = false
+                continue
+            }
+            if ch == "\\", quote != "'" {
+                escaping = true
+                continue
+            }
+            if let activeQuote = quote {
+                if ch == activeQuote { quote = nil } else { currentToken.append(ch) }
+                continue
+            }
+            if ch == "'" || ch == "\"" {
+                quote = ch
+            } else if ch == " " || ch == "\t" {
+                flushToken()
+            } else if ch == ";" || ch == "|" || ch == "&" || ch == "\n" {
+                flushSegment()
+            } else {
+                currentToken.append(ch)
+            }
+        }
+        flushSegment()
+        return segments
     }
 
     static func activity(tool: String, command: String?, files: [String]) -> String? {

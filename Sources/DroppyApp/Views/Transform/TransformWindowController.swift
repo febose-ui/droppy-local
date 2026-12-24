@@ -44,11 +44,15 @@ final class TransformWindowController: NSObject, NSWindowDelegate {
     }
 
     func close() {
-        panel?.performClose(nil)
+        panel?.orderOut(nil)
+        panel?.close()
     }
 
     func windowWillClose(_ notification: Notification) {
-        panel?.contentViewController = nil
+        guard notification.object as? NSPanel === panel else { return }
+        let closing = panel
         panel = nil
+        closing?.delegate = nil
+        closing?.contentViewController = nil
     }
 }

@@ -131,6 +131,13 @@ final class MCPLoopbackListener: Sendable {
     }
 
     private func serve(_ client: Int32, using handler: @Sendable (Data) async -> Data) async {
+        var timeout = timeval(tv_sec: 10, tv_usec: 0)
+        _ = withUnsafePointer(to: &timeout) {
+            setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, $0, socklen_t(MemoryLayout<timeval>.size))
+        }
+        _ = withUnsafePointer(to: &timeout) {
+            setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, $0, socklen_t(MemoryLayout<timeval>.size))
+        }
         var request = Data()
         var buffer = [UInt8](repeating: 0, count: 4_096)
         while request.count <= MCPProtocol.maxRequestBytes {

@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 import IOKit
 import IOKit.ps
@@ -246,7 +247,8 @@ final class BatteriesDroplet: ObservableObject {
         guard let current = integer(description[BatteryKeys.current]),
               let maximum = integer(description[BatteryKeys.max]),
               maximum > 0 else { return nil }
-        let level = min(100, max(0, current * 100 / maximum))
+        let clamped = min(maximum, max(0, current))
+        let level = Int(Double(clamped) * 100.0 / Double(maximum))
         let charging = boolean(description[BatteryKeys.charging])
         let resolvedName = string(description[BatteryKeys.name]) ?? name
         return BatteryDevice(id: "mac", name: resolvedName, level: level, isCharging: charging, kind: .mac)
@@ -337,11 +339,17 @@ final class BatteriesDroplet: ObservableObject {
     nonisolated private static func integer(_ value: Any?) -> Int? {
         switch value {
         case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return nil }
             let double = number.doubleValue
             guard double.isFinite else { return nil }
-            return Int(double.rounded())
+            let rounded = double.rounded()
+            guard rounded >= Double(Int.min), rounded < Double(Int.max) else { return nil }
+            return Int(rounded)
         case let int as Int: return int
-        case let double as Double where double.isFinite: return Int(double.rounded())
+        case let double as Double where double.isFinite:
+            let rounded = double.rounded()
+            guard rounded >= Double(Int.min), rounded < Double(Int.max) else { return nil }
+            return Int(rounded)
         case let string as String: return Int(string.trimmingCharacters(in: .whitespaces))
         default: return nil
         }

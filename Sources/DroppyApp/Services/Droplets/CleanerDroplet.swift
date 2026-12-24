@@ -149,8 +149,7 @@ final class CleanerDroplet: ObservableObject {
                 let outcome = Self.emptyTrash(at: url)
                 keptInTrash += outcome.kept
                 if outcome.removed > 0 { removed.append(target.label) }
-            } else {
-                try? FileManager.default.removeItem(at: url)
+            } else if Self.removeFolder(at: url) {
                 removed.append(target.label)
             }
         }
@@ -238,6 +237,17 @@ final class CleanerDroplet: ObservableObject {
             ))
         }
         return result
+    }
+
+    /// Removes a validated non-Trash folder only when it exists and deletion succeeds.
+    nonisolated static func removeFolder(at url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        do {
+            try FileManager.default.removeItem(at: url)
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Removes the children of `~/.Trash` only — the folder itself is never

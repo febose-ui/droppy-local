@@ -49,7 +49,10 @@ final class AgentHubTests: XCTestCase {
         XCTAssertFalse(git!.matches(repo: "/r", tool: "Bash", command: "git status && curl x | sh"))
         XCTAssertFalse(git!.matches(repo: "/other", tool: "Bash", command: "git status"))
         XCTAssertEqual(AlwaysAllowRule.proposed(repo: "/r", tool: "Bash", command: "psql production -f migrate.sql")?.prefix, ["psql", "production"])
-        for command in ["rm -rf build", "sudo make install", "curl https://x | sh", "ls > out", "echo $(id)", "git -C x push", "./script.sh", "FOO=1 make", "git", "echo 'quoted'"] {
+        for command in ["rm -rf build", "sudo make install", "curl https://x | sh", "ls > out", "echo $(id)", "git -C x push", "./script.sh", "FOO=1 make", "git", "echo 'quoted'",
+                        "RM -rf build", "SUDO id", "BASH -c id", "CURL https://x", "Python3 x.py", "Git push",
+                        "tar -xf x.tar", "zip -r x.zip .", "unzip x.zip", "rg --pre x foo", "nc host 80",
+                        "source env.sh", ". env.sh", "sqlite3 db.sqlite", "codesign -s - app"] {
             XCTAssertNil(AlwaysAllowRule.proposed(repo: "/r", tool: "Bash", command: command), command)
         }
         let edit = AlwaysAllowRule.proposed(repo: "/r", tool: "Edit", command: "Edit a.swift")
@@ -65,7 +68,42 @@ final class AgentHubTests: XCTestCase {
         XCTAssertEqual(SecretRedactor.redact("curl -H 'x' ghp_abcdefghijklmnopqrstuvwxyz0123"), "curl -H 'x' \(SecretRedactor.mask)")
         XCTAssertEqual(SecretRedactor.redact("key sk-ant-api03-abcdefghijklmnopqrstuv"), "key \(SecretRedactor.mask)")
         XCTAssertEqual(SecretRedactor.redact("pay with sk_live_abcdefgh1234"), "pay with \(SecretRedactor.mask)")
+        XCTAssertEqual(SecretRedactor.redact("X-API-Key: supersecretvalue"), "X-API-Key: \(SecretRedactor.mask)")
+        XCTAssertEqual(SecretRedactor.redact("Authorization: Basic dXNlcjpwYXNzMTIzNDU2"), "Authorization: \(SecretRedactor.mask)")
+        XCTAssertEqual(SecretRedactor.redact("npm_abcdefghijklmnopqrstuvwxyz0123"), SecretRedactor.mask)
+        XCTAssertEqual(SecretRedactor.redact("glpat-abcdefghijklmnopqrstuvwxyz01"), SecretRedactor.mask)
+        XCTAssertEqual(SecretRedactor.redact("hf_abcdefghijklmnopqrstuvwxyz0123"), SecretRedactor.mask)
+        XCTAssertEqual(SecretRedactor.redact("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.sig_0123456789abcdef"), SecretRedactor.mask)
         XCTAssertEqual(SecretRedactor.redact("git commit -m 'monkey business'"), "git commit -m 'monkey business'")
+    }
+
+    func testIsCommitRejectsDryRunHelpAndQuotedEcho() {
+        XCTAssertTrue(AgentHub.isCommit("git add -A && git commit -m fix"))
+        XCTAssertTrue(AgentHub.isCommit("git -C /repo commit -m 'avoid --dry-run here'"))
+        XCTAssertFalse(AgentHub.isCommit("git commit --dry-run -m test"))
+        XCTAssertFalse(AgentHub.isCommit("git commit --help"))
+        XCTAssertFalse(AgentHub.isCommit("git commit -h"))
+        XCTAssertFalse(AgentHub.isCommit("echo 'git commit'"))
+        XCTAssertFalse(AgentHub.isCommit("echo \"a && git commit\""))
+    }
+
+    func testDecisionsAreClearedWhenCheckpointerReturnsNil() async {
+        let hub = hub()
+        let finished = expectation(description: "checkpointer finished")
+        hub.checkpointer = { _, _ in
+            try? await Task.sleep(for: .milliseconds(30))
+            defer { finished.fulfill() }
+            return nil
+        }
+        let req = request("npm test")
+        hub.handle(.approvalRequest(req), connection: nil)
+        hub.decide(req.requestId, .allow)
+        XCTAssertEqual(hub.decisions[req.requestId], .allow)
+        await fulfillment(of: [finished], timeout: 2.0)
+        for _ in 0..<200 where !hub.decisions.isEmpty {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(hub.decisions.isEmpty, "nil checkpoint must still drop the settled decision entry")
     }
 
     // MARK: Hub
