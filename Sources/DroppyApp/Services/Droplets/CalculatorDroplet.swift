@@ -152,7 +152,8 @@ enum CalculatorEvaluator {
             var base = try unary()
             if index < tokens.count, case .power = tokens[index] {
                 index += 1
-                base = pow(base, try factor()) // right associative: 2^3^2 = 512
+                let exponent = try descend { try $0.factor() } // right associative: 2^3^2 = 512
+                base = pow(base, exponent)
             }
             return base
         }

@@ -109,6 +109,8 @@ final class CalculatorDropletUsabilityTests: XCTestCase {
 
         XCTAssertEqual(CalculatorEvaluator.result("2+3*4"), .success(14))
         XCTAssertEqual(CalculatorEvaluator.result("2^3^2"), .success(512))
+        let deepPower = Array(repeating: "2", count: 160).joined(separator: "^")
+        XCTAssertEqual(CalculatorEvaluator.result(deepPower), .failure(.unexpectedToken))
         XCTAssertEqual(CalculatorEvaluator.result("10/0"), .failure(.divisionByZero))
         XCTAssertEqual(CalculatorEvaluator.result("(2+3"), .failure(.unmatchedParenthesis))
         XCTAssertEqual(CalculatorDropletService.display(4.0), "4")

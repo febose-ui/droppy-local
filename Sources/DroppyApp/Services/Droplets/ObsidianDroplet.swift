@@ -91,6 +91,7 @@ final class ObsidianDroplet: ObservableObject {
     @Published var draft = ""
 
     private var vaultURL: URL?
+    private var accessedURL: URL?
     private var isAccessing = false
 
     static var isEnabled: Bool { SettingsKey.bool(enabledKey, default: false) }
@@ -123,7 +124,10 @@ final class ObsidianDroplet: ObservableObject {
             guard reply == .OK, let url = panel.url else { return }
             onMain {
                 do { try self?.connect(to: url) }
-                catch { self?.message = error.localizedDescription }
+                catch {
+                    self?.message = error.localizedDescription
+                    self?.messageIsSuccess = false
+                }
             }
         }
     }
@@ -135,6 +139,7 @@ final class ObsidianDroplet: ObservableObject {
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
             throw VaultPathError.notAFile
         }
+        releaseAccess()
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         if let data = Self.bookmarkData(for: resolved) {
             defaults.set(data, forKey: Self.bookmarkKey)
@@ -168,14 +173,19 @@ final class ObsidianDroplet: ObservableObject {
             messageIsSuccess = false
             return
         }
-        if url.startAccessingSecurityScopedResource() { isAccessing = true }
+        releaseAccess()
+        if url.startAccessingSecurityScopedResource() {
+            accessedURL = url
+            isAccessing = true
+        }
         vaultURL = resolved
         vaultName = resolved.lastPathComponent
         refreshNotes()
     }
 
     private func releaseAccess() {
-        if isAccessing, let vaultURL { vaultURL.stopAccessingSecurityScopedResource() }
+        if isAccessing, let accessedURL { accessedURL.stopAccessingSecurityScopedResource() }
+        accessedURL = nil
         isAccessing = false
     }
 

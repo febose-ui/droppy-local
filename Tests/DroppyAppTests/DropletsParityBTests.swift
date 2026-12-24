@@ -275,6 +275,11 @@ final class DropletsParityBTests: XCTestCase {
         forged = clip
         forged.relativePath = "System"
         XCTAssertNil(CleanerDroplet.validatedURL(for: forged, applicationSupport: support, caches: caches))
+
+        let missing = support.appendingPathComponent("TrayCopies", isDirectory: true)
+        XCTAssertFalse(CleanerDroplet.removeFolder(at: missing))
+        XCTAssertTrue(CleanerDroplet.removeFolder(at: images))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: images.path))
     }
 
     // MARK: - Fixture helpers
