@@ -5,7 +5,7 @@
 - **Upstream `main` observed:** `cf59bc3b2aaea3992a475092544912c19542b8cb` (1 behind, 490 ahead at base)
 - **Worktree:** `/home/antigravity/droppy-relay10-worktree` (separate from `/home/antigravity/febose-ui/droppy-local` on `main`, whose uncommitted edits were left untouched)
 - **Remote host:** Ubuntu 24.04 Linux VM (`4 vCPU`, `15 GiB RAM`, no `swift`, `swiftc`, `xcodebuild`, or macOS SDK)
-- **GitHub / PR #90 status:** PR #90 untouched; draft PR #91 previously pushed at `efd6f7c`; Round 3 commits below remain local until push is authorized.
+- **GitHub / PR #90 status:** PR #90 untouched; draft PR #91 previously pushed at `0a2e0a2`; Round 4 commits below remain local until push is authorized.
 
 ## Status taxonomy
 
@@ -31,6 +31,9 @@
 | `2416831` | R7 Harden `Capture/` lifecycles, re-entry, cancellation, and geometry guards | `IMPLEMENTED — MAC VALIDATION PENDING` |
 | `d6011ef` | R7/R8/R10 Surface `LauncherView` `actionFailure`, fix `stop()`/`open()` races and parser bounds, rescue dead test | `IMPLEMENTED — MAC VALIDATION PENDING` |
 | `3763a18` | R10/R11 Cache HTTP/ISO8601 date formatters, pin POSIX backup locale, add non-hover checklist remove action | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `0a2e0a2` | R13 Update continuation docs for Round 3 fixes | `IMPLEMENTED AND VERIFIED` |
+| `363ad8d` | R7/R10 Harden MCP framing, timeouts, boolean validation, timer bounds, Esc deny, and URL routing | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `baa4b63` | R7 Reset `FilePreviewWindow` fullscreen state on reopen, guard stale close, close `NotchCover` windows | `IMPLEMENTED — MAC VALIDATION PENDING` |
 
 ---
 
@@ -179,6 +182,36 @@
 - `Sources/DroppyApp/Services/TimetableSource.swift:26`, `NoteDates.swift:238`, `NotesDatabase.swift:212`: `DateFormatter` instances were already cached under `OSAllocatedUnfairLock`.
 - `Sources/DroppyApp/Views/Capture/MarkupEditorView.swift:69-71`: `canvasSurface` already has `.accessibilityElement(children: .ignore)`, `.accessibilityLabel`, and `.accessibilityHint`.
 - `Sources/DroppyApp/Views/Settings/SettingsUsagePane+RowsAndActions.swift:295` and `AgentHookInstaller.swift:244`: cold user-triggered paths (`exportStamp` once/twice per copy click; `AgentHookInstaller` already pins `en_US_POSIX`), left untouched to avoid churn.
+
+### 13. R7/R10 — MCP framing, timeouts, boolean validation, timer bounds, Esc deny, and URL routing (`363ad8d`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - `MCPStdioTransport.readLoop` wiped `line = Data()` mid-line when `line.count > MCPProtocol.maxRequestBytes`, allowing the remainder of an oversized line to be parsed as a separate request; `writeAll` force-unwrapped `buffer.baseAddress!` and did not retry on `EINTR`.
+  - `MCPLoopbackListener.serve` left blocking client sockets with no `SO_RCVTIMEO`/`SO_SNDTIMEO`, allowing 8 stalled local clients to exhaust `maxClients = 8`.
+  - `MCPServer.startStdio` overwrote `self.stdio` without stopping any prior transport.
+  - `OneShotApproval.startTimeout` passed unguarded `TimeInterval` into `UInt64(...)` (traps on `.nan`/`.infinity`/overflow) and left the 30s sleep task running after early resolution.
+  - `MCPArguments.seconds` accepted JSON booleans (`true`/`false`), which bridge to `NSNumber` (`1.0`/`0.0`) on Darwin.
+  - `IntegrationTimerStore.start` pruned expired entries but never enforced `maximumTimers = 8` on live entries or guarded finite durations.
+  - `MCPApprovalView`'s Deny button had no `.keyboardShortcut(.cancelAction)`.
+  - `DroppyURLRouter.parse` returned `.duplicateValue` for valueless single keys (`?route`, `?tab`, `?text`), ignored valueless `url` items alongside valid ones in `/add/tray`, and accepted non-local `file://` hosts (e.g., `file://evil.example/etc/passwd`).
+- **Implementation:** Fixed all eight items across `Sources/DroppyApp/Services/Integrations/` (intentionally keeping `Allow` without `.defaultAction` so accidental Return never approves writes) and expanded `Tests/DroppyAppTests/IntegrationsTests.swift` (with immutable `payloadData` capture for strict concurrency in `testStdioTransportDropsOversizedLineThroughNewline`).
+- **Files changed:** `DroppyURLRouter.swift`, `IntegrationTimerStore.swift`, `MCPApprovalController.swift`, `MCPEngine.swift`, `MCPLoopbackListener.swift`, `MCPProtocol.swift`, `MCPServer.swift`, `MCPStdioTransport.swift`, `Tests/DroppyAppTests/IntegrationsTests.swift`.
+- **Verification performed:** Swift lexer (12/12 OK), R2/R5 ratchets (0), `L10n` key check (0 missing), `git diff --check`.
+- **Remaining uncertainty:** Compilation, `CFBooleanGetTypeID()` bridging on macOS, loopback `SO_RCVTIMEO`/`SO_SNDTIMEO` interaction tests, and `IntegrationsTests` execution pending macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+### 14. R7 — `FilePreviewWindow` reopen fullscreen state reset, stale close guard, and `NotchCover` close (`baa4b63`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - Closing `FilePreviewWindow` set `fullScreenState.phase = .closed`, and reopening a new window in `show(_:)` never reset it — breaking fullscreen transitions on every subsequent preview. `show(_:)` also force-unwrapped `QLPreviewView(...)!`, and `windowWillClose(_:)` lacked an object-identity guard and did not clear `closing?.delegate`.
+  - `NotchCover.apply()` called `orderOut(nil)` without `close()` on discarded cover windows.
+- **Implementation:** Added `PreviewWindowStateMachine.reset()`, called `fullScreenState.reset()` on new window creation in `show(_:)`, replaced `QLPreviewView(...)!` with `guard let ... else { throw Failure.unavailable }`, guarded `windowWillClose(_:)` and cleared `delegate`/`contentView` before nilling `window`, and added `$0.close()` in `NotchCover.apply()`. Added tests in `Tests/DroppyAppTests/FilePreviewLifecycleTests.swift`.
+- **Files changed:** `Sources/DroppyApp/Windows/FilePreviewWindow.swift`, `Sources/DroppyApp/Windows/NotchCover.swift`, `Tests/DroppyAppTests/FilePreviewLifecycleTests.swift`.
+- **Verification performed:** Swift lexer, ratchets (0), `git diff --check`.
+- **Remaining uncertainty:** `FilePreviewLifecycleTests` execution (`DROPPY_REAL_WINDOW_TESTS=1` for live AppKit transitions) pending macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+### Round 4 scope notes
+- `Sources/DroppyApp/Services/Ask/` is not present on this branch (no Ask files to audit).
+- `LazyContentPanel.unmountContent()` already replaces `contentView` with a bare `NSView` on `orderOut`, releasing SwiftUI hosting trees cleanly.
 
 ---
 
