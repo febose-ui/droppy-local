@@ -27,7 +27,9 @@ public enum CaptureTime {
     }
 
     public static func clock(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds.rounded(.down)))
+        guard seconds.isFinite, seconds > 0 else { return "00:00" }
+        let clamped = min(seconds, Double(Int32.max))
+        let total = max(0, Int(clamped.rounded(.down)))
         return String(format: "%02d:%02d", total / 60, total % 60)
     }
 }
@@ -181,11 +183,19 @@ public final class ScreenRecorder: ObservableObject {
 
     // MARK: Start
 
+    private var isBusy: Bool {
+        switch state {
+        case .requesting, .recording, .finishing: return true
+        default: return false
+        }
+    }
+
     /// Records a display. `preferredDisplayID` is only a preference — it is
     /// resolved inside the plan *after* permission loads the source catalogue,
     /// because before that the catalogue is empty and any early resolution
     /// produced the old dead Start button.
     public func start(preferredDisplayID: CGDirectDisplayID?, range: RecordingRange = .full) async {
+        guard !isBusy else { return }
         state = .requesting
         guard await startPlan.requestAccess() else {
             state = .denied(CaptureMessages.denied)
@@ -199,6 +209,7 @@ public final class ScreenRecorder: ObservableObject {
     }
 
     public func start(windowID: CGWindowID, range: RecordingRange = .full) async {
+        guard !isBusy else { return }
         state = .requesting
         guard await startPlan.requestAccess() else {
             state = .denied(CaptureMessages.denied)
@@ -207,6 +218,12 @@ public final class ScreenRecorder: ObservableObject {
         guard let native = CaptureService.shared.nativeContent,
               let window = native.windows.first(where: { $0.windowID == windowID }) else {
             state = .failed(L10n.s("That window is no longer available."))
+            return
+        }
+        guard window.frame.width.isFinite, window.frame.height.isFinite,
+              window.frame.width > 0, window.frame.height > 0,
+              window.frame.width < Double(Int.max / 2), window.frame.height < Double(Int.max / 2) else {
+            state = .failed(L10n.s("The selected source has no usable size."))
             return
         }
         let filter = SCContentFilter(desktopIndependentWindow: window)
@@ -264,6 +281,7 @@ public final class ScreenRecorder: ObservableObject {
                                        sampleHandlerQueue: DispatchQueue(label: "droppy.capture.video"))
             try await stream.startCapture()
         } catch {
+            output.owner = nil
             state = .failed(L10n.f("Couldn't start recording: %@", error.localizedDescription))
             return
         }
@@ -306,26 +324,30 @@ public final class ScreenRecorder: ObservableObject {
         state = .finishing
         stopTicking()
         let duration = elapsed
+        let recordedURL = liveURL
+        let activeOutput = output
+        defer { liveURL = nil }
         try? await stream?.stopCapture()
+        activeOutput?.owner = nil
         stream = nil
         output = nil
         await finishWriter()
 
-        guard let liveURL, FileManager.default.fileExists(atPath: liveURL.path) else {
+        guard let recordedURL, FileManager.default.fileExists(atPath: recordedURL.path) else {
             state = .failed(L10n.s("No frames were captured. Try again."))
             return
         }
         let final: URL
         switch range {
         case .full:
-            final = liveURL
+            final = recordedURL
         case .trimmed(let start, let end):
             guard let clamped = CaptureTime.clampedRange(start: start, end: end, duration: duration) else {
                 state = .failed(L10n.s("That trim range falls outside this recording."))
                 return
             }
             let trimmed = RecordingNaming.outputURL(baseName: "Droppy Recording (trimmed)")
-            guard await trim(source: liveURL, to: clamped, destination: trimmed) else {
+            guard await trim(source: recordedURL, to: clamped, destination: trimmed) else {
                 state = .failed(L10n.s("Couldn't trim the recording."))
                 return
             }
@@ -338,6 +360,7 @@ public final class ScreenRecorder: ObservableObject {
     /// Resets to idle so the next Start has a clean status and timer.
     public func reset() {
         stopTicking()
+        liveURL = nil
         finalURL = nil
         elapsed = 0
         state = .idle

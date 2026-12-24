@@ -158,6 +158,9 @@ public struct CaptureStudioView: View {
                 }
                 .pickerStyle(.menu)
                 .disabled(isBusy)
+                .onAppear {
+                    if selectedDisplayID == nil { selectedDisplayID = capture.catalog.displays.first?.id }
+                }
                 .onChange(of: capture.catalog.displays) { _, displays in
                     if selectedDisplayID == nil { selectedDisplayID = displays.first?.id }
                 }
@@ -221,16 +224,21 @@ public struct CaptureStudioView: View {
         }
     }
 
+    static func resolvedTrimRange(startText: String, endText: String) -> RecordingRange {
+        let startTrimmed = startText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let endTrimmed = endText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let start = Double(startTrimmed), let end = Double(endTrimmed),
+              start.isFinite, end.isFinite, start >= 0, end > start else {
+            return .full
+        }
+        return .trimmed(start: start, end: end)
+    }
+
     private func startRecording() {
         // The display id is resolved inside the gate — the catalogue is empty
         // until permission is granted in start(), so resolving here once left
         // Start dead.
-        let range: RecordingRange
-        if let start = Double(startText), let end = Double(endText), end > start {
-            range = .trimmed(start: start, end: end)
-        } else {
-            range = .full
-        }
+        let range = Self.resolvedTrimRange(startText: startText, endText: endText)
         Task { await recorder.start(preferredDisplayID: selectedDisplayID, range: range) }
     }
 
@@ -321,16 +329,24 @@ public struct CaptureStudioView: View {
 /// Hosts the recording panel in its own window so it can be opened from a
 /// shortcut or menu without changing the island's shell.
 @MainActor
-public final class CaptureStudioWindowController: NSObject {
+public final class CaptureStudioWindowController: NSObject, NSWindowDelegate {
     public static let shared = CaptureStudioWindowController()
 
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
 
     public func show() {
         if let window, window.isVisible {
             window.makeKeyAndOrderFront(nil)
             return
         }
+        let window = prepare()
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @discardableResult
+    func prepare() -> NSWindow {
+        close()
         let hosting = NSHostingController(rootView: CaptureStudioView())
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
@@ -341,13 +357,25 @@ public final class CaptureStudioWindowController: NSObject {
         window.title = L10n.s("Capture Studio")
         window.contentViewController = hosting
         window.isReleasedWhenClosed = false
-        window.center()
-        window.makeKeyAndOrderFront(nil)
+        window.delegate = self
         self.window = window
+        return window
     }
 
     public func close() {
-        window?.close()
+        guard let closing = window else { return }
         window = nil
+        closing.delegate = nil
+        closing.orderOut(nil)
+        closing.close()
+        closing.contentViewController = nil
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
+        let closing = window
+        window = nil
+        closing?.delegate = nil
+        closing?.contentViewController = nil
     }
 }

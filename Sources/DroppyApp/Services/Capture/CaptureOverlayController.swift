@@ -329,9 +329,8 @@ final class CaptureOverlayController {
         // soon as the pick is done.
         NSApp.activate()
         for panel in panels { panel.orderFront(nil) }
-        if let underPointer = panels.first(where: { NotchPanel.pointerHolds(NSEvent.mouseLocation, frame: $0.frame, margin: 0) }) {
-            underPointer.makeKeyAndOrderFront(nil)
-        }
+        let keyPanel = panels.first(where: { NotchPanel.pointerHolds(NSEvent.mouseLocation, frame: $0.frame, margin: 0) }) ?? panels.first
+        keyPanel?.makeKeyAndOrderFront(nil)
         return true
     }
 
@@ -339,6 +338,7 @@ final class CaptureOverlayController {
         for panel in panels {
             panel.orderOut(nil)
             panel.close()
+            panel.contentView = nil
         }
         panels = []
         views = []

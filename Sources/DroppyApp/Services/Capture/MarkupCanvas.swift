@@ -138,8 +138,11 @@ public enum MarkupGeometry {
     /// produce coarser blocks; the result is never below two pixels.
     public static func pixelationBlockSize(imageSize: CGSize, targetBlocks: Int = 40) -> Int {
         let longest = max(imageSize.width, imageSize.height)
+        guard longest.isFinite, longest > 0 else { return 2 }
         let blocks = max(1, targetBlocks)
-        return max(2, Int((longest / CGFloat(blocks)).rounded(.toNearestOrAwayFromZero)))
+        let scaled = (longest / CGFloat(blocks)).rounded(.toNearestOrAwayFromZero)
+        guard scaled.isFinite, scaled > 0 else { return 2 }
+        return max(2, Int(min(scaled, CGFloat(Int32.max))))
     }
 }
 
@@ -155,7 +158,10 @@ public enum MarkupHistory {
 /// Converts a pointer location in a fitted SwiftUI view into image pixels.
 public enum MarkupCanvasLayout {
     public static func fitScale(viewSize: CGSize, imageSize: CGSize) -> CGFloat {
-        guard imageSize.width > 0, imageSize.height > 0 else { return 1 }
+        guard viewSize.width.isFinite, viewSize.height.isFinite,
+              imageSize.width.isFinite, imageSize.height.isFinite,
+              viewSize.width > 0, viewSize.height > 0,
+              imageSize.width > 0, imageSize.height > 0 else { return 1 }
         return min(viewSize.width / imageSize.width, viewSize.height / imageSize.height)
     }
 
