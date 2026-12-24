@@ -63,6 +63,11 @@ final class DropletsParityATests: XCTestCase {
         XCTAssertEqual(reading?.unit, "°C")
         XCTAssertEqual(reading?.description, "Partly cloudy")
         XCTAssertNotNil(reading?.observedAt)
+        let fractionalJSON = #"""
+        {"current":{"temperature_2m":12.0,"weather_code":0,"is_day":0,"time":"2026-11-21T12:00:05.250Z"},
+         "current_units":{"temperature_2m":"°C"}}
+        """#
+        XCTAssertNotNil(WeatherParser.parse(Data(fractionalJSON.utf8))?.observedAt)
         XCTAssertNil(WeatherParser.parse(Data("not json".utf8)))
         XCTAssertNil(WeatherParser.parse(Data(#"{"current":{}}"#.utf8)))
         XCTAssertEqual(WeatherParser.describe(code: 999), "Unknown conditions")

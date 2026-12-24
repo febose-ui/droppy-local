@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Asynchronous client for CLIProxyAPI's `/v0/management` endpoints.
 /// Never reads provider credential files; uses only the management key passed in.
@@ -301,6 +302,23 @@ actor CLIProxyClient {
         return data
     }
 
+    private static let retryAfterFormattersLock: OSAllocatedUnfairLock<[DateFormatter]> = {
+        let gmt = TimeZone(identifier: "GMT")
+        let posix = Locale(identifier: "en_US_POSIX")
+        let formatters = [
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",
+            "EEE MMM d HH:mm:ss yyyy",
+        ].map { format -> DateFormatter in
+            let formatter = DateFormatter()
+            formatter.locale = posix
+            formatter.timeZone = gmt
+            formatter.dateFormat = format
+            return formatter
+        }
+        return OSAllocatedUnfairLock(initialState: formatters)
+    }()
+
     /// Parses `Retry-After` as delta-seconds or an HTTP-date (IMF-fixdate,
     /// RFC 850, or asctime). Returns nil when absent or unparseable; the caller
     /// never retries on its own either way.
@@ -311,20 +329,15 @@ actor CLIProxyClient {
         if let seconds = Double(text), seconds.isFinite {
             return max(0, seconds)
         }
-        for format in [
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEEE, dd-MMM-yy HH:mm:ss zzz",
-            "EEE MMM d HH:mm:ss yyyy",
-        ] {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone(identifier: "GMT")
-            formatter.dateFormat = format
-            if let date = formatter.date(from: text) {
-                return max(0, date.timeIntervalSince(now))
+        let normalized = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return retryAfterFormattersLock.withLock { formatters in
+            for formatter in formatters {
+                if let date = formatter.date(from: normalized) {
+                    return max(0, date.timeIntervalSince(now))
+                }
             }
+            return nil
         }
-        return nil
     }
 
     private static func extractErrorMessage(from data: Data) -> String? {
