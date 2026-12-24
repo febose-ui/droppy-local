@@ -725,28 +725,6 @@ private extension Duration {
     var millisecondsD: Double {
         Double(components.seconds) * 1_000 + Double(components.attoseconds) / 1e15
     }
-
-    @MainActor
-    func testActivationFailureStaysOpenAndSaysWhatHappened() {
-        let center = LauncherCenter(defaults: TestDefaults.make().defaults)
-        let missing = LauncherItem(LauncherCandidate(id: "ghost", title: "Ghost App", symbol: "app",
-                                                     group: .apps, kind: .app,
-                                                     payload: .app(path: "/nonexistent-path/Ghost.app")), score: 0)
-        center.activate(missing)
-        XCTAssertNotNil(center.actionFailure, "a missing app must produce user-visible feedback")
-        XCTAssertTrue(center.actionFailure?.contains("isn't there any more") == true,
-                      "the message says what happened and how to recover")
-        XCTAssertFalse(center.isOpen == false && center.actionFailure == nil,
-                       "the panel must not silently close on failure")
-
-        // Window activation against an app that is not running also fails loudly.
-        let windowItem = LauncherItem(LauncherCandidate(id: "w", title: "GhostWindow", symbol: "app",
-                                                        group: .windows, kind: .window,
-                                                        payload: .window(owner: "definitely-not-running-app-xyz")), score: 0)
-        center.activate(windowItem)
-        XCTAssertNotNil(center.actionFailure)
-    }
-
 }
 
 private extension LauncherEvaluation {
@@ -768,6 +746,42 @@ private extension LauncherEvaluation {
 
 @MainActor
 extension LauncherTests {
+    func testActivationFailureStaysOpenAndSaysWhatHappened() {
+        let center = LauncherCenter(defaults: TestDefaults.make().defaults)
+        let missing = LauncherItem(LauncherCandidate(id: "ghost", title: "Ghost App", symbol: "app",
+                                                     group: .apps, kind: .app,
+                                                     payload: .app(path: "/nonexistent-path/Ghost.app")), score: 0)
+        center.activate(missing)
+        XCTAssertNotNil(center.actionFailure, "a missing app must produce user-visible feedback")
+        XCTAssertTrue(center.actionFailure?.contains("isn't there any more") == true,
+                      "the message says what happened and how to recover")
+        XCTAssertFalse(center.isOpen == false && center.actionFailure == nil,
+                       "the panel must not silently close on failure")
+
+        // Window activation against an app that is not running also fails loudly.
+        let windowItem = LauncherItem(LauncherCandidate(id: "w", title: "GhostWindow", symbol: "app",
+                                                        group: .windows, kind: .window,
+                                                        payload: .window(owner: "definitely-not-running-app-xyz")), score: 0)
+        center.activate(windowItem)
+        XCTAssertNotNil(center.actionFailure)
+    }
+
+    func testEvaluatorGuardsDeepNestingUnaryErrorsAndNonFiniteInputs() async {
+        XCTAssertEqual(LauncherEvaluator.evaluateArithmetic("-(1 / 0)").errorMessage, "Can’t divide by zero.")
+        let nestedParens = String(repeating: "(", count: 120) + "1" + String(repeating: ")", count: 120)
+        XCTAssertEqual(LauncherEvaluator.evaluateArithmetic(nestedParens).errorMessage, "Check the expression.")
+        let nestedMinus = String(repeating: "-", count: 120) + "1"
+        XCTAssertEqual(LauncherEvaluator.evaluateArithmetic(nestedMinus).errorMessage, "Check the expression.")
+        let hugeLiteral = "1" + String(repeating: "0", count: 400) + " + 1"
+        XCTAssertEqual(LauncherEvaluator.evaluateArithmetic(hugeLiteral).errorMessage, "Check the expression.")
+
+        XCTAssertNil(LauncherEvaluator.parseConversion("inf km to m"))
+        XCTAssertNil(LauncherEvaluator.parseConversion("nan usd to eur"))
+        XCTAssertNil(LauncherUnitTable.convert(1e308, from: "km", to: "mm"))
+        let overflowCurrency = await LauncherEvaluator.evaluate(query: "1e308 usd to eur", rateProvider: { _, _ in 10 })
+        XCTAssertEqual(overflowCurrency?.errorMessage, LauncherEvaluator.currencyUnavailableMessage)
+    }
+
     /// The snapshot renderer seeds Pulse with fixed rows. A focused TextField
     /// can write its binding back (the same query string), which used to start
     /// a real search — settings-only rows, then Spotlight — and replace the

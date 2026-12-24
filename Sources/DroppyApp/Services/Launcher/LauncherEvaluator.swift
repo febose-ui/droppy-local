@@ -89,9 +89,11 @@ enum LauncherUnitTable {
     }
 
     static func convert(_ value: Double, from source: String, to target: String) -> Double? {
-        guard let a = unit(for: source), let b = unit(for: target), a.category == b.category else { return nil }
+        guard value.isFinite,
+              let a = unit(for: source), let b = unit(for: target), a.category == b.category else { return nil }
         let base = (value - a.offset) * a.factor
-        return base / b.factor + b.offset
+        let result = base / b.factor + b.offset
+        return result.isFinite ? result : nil
     }
 
     private static let currencies: Set<String> = [
@@ -139,7 +141,7 @@ private struct Scanner {
                         break
                     }
                 }
-                guard let value = Double(literal) else { return .failure(.invalid) }
+                guard let value = Double(literal), value.isFinite else { return .failure(.invalid) }
                 tokens.append(.number(value))
                 continue
             }
@@ -162,6 +164,7 @@ private struct Scanner {
 /// Recursive-descent parser: expression → term → factor → primary.
 /// `%` is modulo (fmod), not "percent of".
 private struct ExpressionParser {
+    private static let maxDepth = 64
     private let tokens: [Token]
     private var position = 0
 
@@ -169,7 +172,7 @@ private struct ExpressionParser {
 
     mutating func parse() -> Result<Double, LauncherCalcError> {
         guard !tokens.isEmpty else { return .failure(.invalid) }
-        let value = parseExpression()
+        let value = parseExpression(depth: 0)
         switch value {
         case .failure(let error):
             // Preserve the specific reason (division by zero) so the UI can
@@ -182,13 +185,14 @@ private struct ExpressionParser {
         }
     }
 
-    private mutating func parseExpression() -> Result<Double, LauncherCalcError> {
-        var left = parseTerm()
+    private mutating func parseExpression(depth: Int) -> Result<Double, LauncherCalcError> {
+        guard depth <= Self.maxDepth else { return .failure(.invalid) }
+        var left = parseTerm(depth: depth)
         while case .success(let lhs) = left, position < tokens.count {
             let op = tokens[position]
             guard op == .plus || op == .minus else { break }
             position += 1
-            let right = parseTerm()
+            let right = parseTerm(depth: depth)
             switch right {
             case .success(let rhs):
                 left = .success(op == .plus ? lhs + rhs : lhs - rhs)
@@ -198,13 +202,13 @@ private struct ExpressionParser {
         return left
     }
 
-    private mutating func parseTerm() -> Result<Double, LauncherCalcError> {
-        var left = parseFactor()
+    private mutating func parseTerm(depth: Int) -> Result<Double, LauncherCalcError> {
+        var left = parseFactor(depth: depth)
         while case .success(let lhs) = left, position < tokens.count {
             let op = tokens[position]
             if op == .leftParen {
                 // Implicit multiplication, e.g. 2(3 + 4).
-                let right = parseFactor()
+                let right = parseFactor(depth: depth)
                 switch right {
                 case .success(let rhs): left = .success(lhs * rhs)
                 case .failure: return right
@@ -213,7 +217,7 @@ private struct ExpressionParser {
             }
             guard op == .times || op == .divide || op == .modulo else { break }
             position += 1
-            let right = parseFactor()
+            let right = parseFactor(depth: depth)
             switch right {
             case .success(let rhs):
                 switch op {
@@ -232,25 +236,25 @@ private struct ExpressionParser {
         return left
     }
 
-    private mutating func parseFactor() -> Result<Double, LauncherCalcError> {
-        guard position < tokens.count else { return .failure(.invalid) }
+    private mutating func parseFactor(depth: Int) -> Result<Double, LauncherCalcError> {
+        guard depth <= Self.maxDepth, position < tokens.count else { return .failure(.invalid) }
         switch tokens[position] {
         case .plus:
             position += 1
-            return parseFactor()
+            return parseFactor(depth: depth + 1)
         case .minus:
             position += 1
-            switch parseFactor() {
+            switch parseFactor(depth: depth + 1) {
             case .success(let value): return .success(-value)
-            case .failure: return .failure(.invalid)
+            case .failure(let error): return .failure(error)
             }
         default:
-            return parsePrimary()
+            return parsePrimary(depth: depth)
         }
     }
 
-    private mutating func parsePrimary() -> Result<Double, LauncherCalcError> {
-        guard position < tokens.count else { return .failure(.invalid) }
+    private mutating func parsePrimary(depth: Int) -> Result<Double, LauncherCalcError> {
+        guard depth <= Self.maxDepth, position < tokens.count else { return .failure(.invalid) }
         let token = tokens[position]
         switch token {
         case .number(let value):
@@ -258,7 +262,7 @@ private struct ExpressionParser {
             return .success(value)
         case .leftParen:
             position += 1
-            let inner = parseExpression()
+            let inner = parseExpression(depth: depth + 1)
             guard position < tokens.count, tokens[position] == .rightParen else { return .failure(.invalid) }
             position += 1
             return inner
@@ -322,7 +326,7 @@ enum LauncherEvaluator {
         for separator in separators.reversed() {
             let left = Array(tokens[..<separator.offset])
             let right = Array(tokens[(separator.offset + 1)...])
-            guard left.count >= 2, let value = Double(left[0]) else { continue }
+            guard left.count >= 2, let value = Double(left[0]), value.isFinite else { continue }
             let from = left.dropFirst().joined(separator: " ")
             let to = right.joined(separator: " ")
             guard !from.isEmpty, !to.isEmpty else { continue }
@@ -353,9 +357,10 @@ enum LauncherEvaluator {
                 try await liveRate(from, to)
             }
             let rate = try await provider(source, target)
-            guard rate.isFinite, rate > 0 else { return .error(currencyUnavailableMessage) }
+            let converted = conversion.value * rate
+            guard rate.isFinite, rate > 0, converted.isFinite else { return .error(currencyUnavailableMessage) }
             return .currency(value: conversion.value, from: source, to: target,
-                             result: conversion.value * rate)
+                             result: converted)
         } catch {
             return .error(currencyUnavailableMessage)
         }

@@ -87,6 +87,7 @@ final class LauncherCenter: ObservableObject {
     func stop() {
         hotKeys.unregisterAll()
         hotkeyRegistration = .inactive
+        searchGeneration += 1
         fileSearch.cancel()
         searchTask?.cancel()
         searchTask = nil
@@ -182,10 +183,15 @@ final class LauncherCenter: ObservableObject {
 
     func open() {
         guard isEnabled else { return }
+        searchGeneration += 1
+        searchTask?.cancel()
+        searchTask = nil
+        fileSearch.cancel()
         query = ""
         sections = []
         evaluation = nil
         selectedID = nil
+        actionFailure = nil
         panel.placeAndShow()
         isOpen = true
         refreshApps()
@@ -246,14 +252,14 @@ final class LauncherCenter: ObservableObject {
 
         if LauncherEvaluator.looksEvaluable(text) {
             let resolved = await LauncherEvaluator.evaluate(query: text)
-            guard generation == searchGeneration else { return }
+            guard !Task.isCancelled, generation == searchGeneration else { return }
             evaluation = resolved
         } else {
             evaluation = nil
         }
 
         let hits = await fileSearch.search(text)
-        guard generation == searchGeneration else { return }
+        guard !Task.isCancelled, generation == searchGeneration else { return }
         candidates += LauncherSources.fileCandidates(hits)
         publish(candidates, query: text)
     }
