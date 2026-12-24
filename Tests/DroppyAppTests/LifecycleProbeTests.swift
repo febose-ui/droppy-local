@@ -258,6 +258,22 @@ final class WindowLifecycleExpansionTests: XCTestCase {
         }
     }
 
+    func testDropRecipesPreparedPanelIgnoresStaleCloseAndReleases() {
+        LifecycleProbe.assertReleased("drop recipes prepared panel") {
+            let defaults = TestDefaults.make("drop-recipes-prepared").defaults
+            let store = DropRecipeStore(defaults: defaults)
+            let history = DropRecipeHistoryStore(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("drop-recipes-prepared-\(UUID().uuidString).json"))
+            let session = DropRecipeSession(store: store, historyStore: history, revealOutputs: { _ in })
+            let controller = DropRecipesWindowController(store: store, session: session, historyStore: history, onOpenSettings: {})
+            controller.prepare()
+            controller.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: NSWindow()))
+            controller.prepare()
+            return controller
+        } close: { controller in
+            controller.close()
+        }
+    }
+
     func testPopoverAndHostingControllerReleaseAfterClose() {
         LifecycleProbe.assertReleased("popover") {
             let popover = NSPopover()

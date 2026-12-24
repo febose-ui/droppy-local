@@ -40,6 +40,7 @@ enum VideoTransform {
             duration: CMTime(seconds: range.end - range.start, preferredTimescale: 600)
         )
         let output = TransformOutputNaming.uniqueFile(stem: url.deletingPathExtension().lastPathComponent, extension: "mp4", in: folder ?? url.deletingLastPathComponent())
+        try Task.checkCancellation()
         guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
             throw TransformError.exportFailed
         }
@@ -47,6 +48,10 @@ enum VideoTransform {
         session.outputFileType = .mp4
         session.timeRange = timeRange
         await session.exportReportingProgress(progress)
+        if session.status == .cancelled || Task.isCancelled {
+            try? FileManager.default.removeItem(at: output)
+            throw CancellationError()
+        }
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: output)
             throw TransformError.exportFailed

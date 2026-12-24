@@ -93,12 +93,17 @@ enum MediaCompress {
         let bitrate = targetBitrate(targetBytes: targetBytes, durationSeconds: duration ?? 0)
         let preset = preset(forBitrate: bitrate)
         let output = TransformOutputNaming.uniqueFile(stem: url.deletingPathExtension().lastPathComponent, extension: "mp4", in: folder ?? url.deletingLastPathComponent())
+        try Task.checkCancellation()
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else {
             throw TransformError.exportFailed
         }
         session.outputURL = output
         session.outputFileType = .mp4
         await session.exportReportingProgress(progress)
+        if session.status == .cancelled || Task.isCancelled {
+            try? FileManager.default.removeItem(at: output)
+            throw CancellationError()
+        }
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: output)
             throw TransformError.exportFailed

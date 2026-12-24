@@ -22,7 +22,7 @@ enum GifMaker {
     /// Scale a size down so its longest edge is at most `maxDimension`.
     static func scaledSize(for size: CGSize, maxDimension: CGFloat = GifMaker.maxDimension) -> CGSize {
         let longest = max(size.width, size.height)
-        guard longest > maxDimension, maxDimension > 0 else { return size }
+        guard longest.isFinite, maxDimension.isFinite, longest > maxDimension, maxDimension > 0 else { return size }
         let scale = maxDimension / longest
         return CGSize(width: size.width * scale, height: size.height * scale)
     }
@@ -41,6 +41,7 @@ enum GifMaker {
             var images: [CGImage] = []
             progress?(.of(0, total))
             for (index, url) in urls.prefix(maxFrames).enumerated() {
+                if Task.isCancelled { throw CancellationError() }
                 guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                       let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
                     throw TransformError.unreadableInput(url.lastPathComponent)
@@ -49,6 +50,7 @@ enum GifMaker {
                 progress?(.of(index + 1, total))
             }
             guard !images.isEmpty else { throw TransformError.unreadable }
+            if Task.isCancelled { throw CancellationError() }
 
             let parent = folder ?? urls[0].deletingLastPathComponent()
             let output = TransformOutputNaming.uniqueFile(stem: "Animation", extension: "gif", in: parent)
@@ -66,7 +68,10 @@ enum GifMaker {
             for image in images {
                 CGImageDestinationAddImage(destination, image, frameProperties)
             }
-            guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
+            guard CGImageDestinationFinalize(destination) else {
+                try? FileManager.default.removeItem(at: output)
+                throw TransformError.exportFailed
+            }
             progress?(.finished)
             return TransformResult.single(output, note: L10n.f("%lld frames · %lldcs", images.count, delay))
         }

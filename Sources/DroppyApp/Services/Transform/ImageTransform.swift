@@ -98,12 +98,20 @@ enum ImageTransform {
             output as CFURL, UTType.png.identifier as CFString, 1, nil
         ) else { throw TransformError.exportFailed }
         CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
+        guard CGImageDestinationFinalize(destination) else {
+            try? FileManager.default.removeItem(at: output)
+            throw TransformError.exportFailed
+        }
         return output
     }
 
     private static func context(size: CGSize) -> CGContext? {
-        CGContext(
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0,
+              size.width <= Double(Int32.max), size.height <= Double(Int32.max) else {
+            return nil
+        }
+        return CGContext(
             data: nil,
             width: max(1, Int(size.width.rounded())),
             height: max(1, Int(size.height.rounded())),

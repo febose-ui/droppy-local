@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Detection and labelling for optional archive tools. 7z and RAR are not
 /// shipped with macOS, so those transforms are dimmed with a clear reason
@@ -60,6 +61,7 @@ enum ArchiveService {
     /// Two sources with the same name in different folders would collide as
     /// bare names, so those are stored relative to their shared ancestor.
     static func sourcesByParent(_ sources: [URL]) -> [(parent: URL, names: [String])] {
+        guard !sources.isEmpty else { return [] }
         let sources = sources.map(\.standardizedFileURL)
         guard Set(sources.map(\.lastPathComponent)).count == sources.count else {
             var ancestor = sources[0].deletingLastPathComponent().pathComponents
@@ -155,27 +157,86 @@ enum ArchiveService {
 
     // MARK: Execution
 
-    static func run(executable: String, arguments: [String], currentDirectory: URL? = nil) async throws {
-        try await StructuredOffMain.immediate(priority: .userInitiated) {
-            guard FileManager.default.isExecutableFile(atPath: executable) else {
-                throw TransformError.notAvailable(comingLaterLabel)
+    private struct ProcessCancelState: Sendable {
+        var cancelled = false
+        var launched = false
+        var process: UncheckedSendableBox<Process>?
+    }
+
+    private static func readBoundedStderr(_ handle: FileHandle, limit: Int = 64 * 1024) -> Data {
+        var collected = Data()
+        collected.reserveCapacity(min(limit, 4096))
+        while let chunk = try? handle.read(upToCount: 4096), !chunk.isEmpty {
+            if collected.count < limit {
+                collected.append(chunk.prefix(limit - collected.count))
             }
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: executable)
-            process.arguments = arguments
-            process.currentDirectoryURL = currentDirectory
-            let errorPipe = Pipe()
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = errorPipe
-            try process.run()
-            // Drained before waiting: a tool that fills the pipe would
-            // otherwise block on its write and never exit.
-            let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else {
-                let text = String(data: data, encoding: .utf8)?
-                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                throw TransformError.commandFailed(text.isEmpty ? L10n.s("Unknown error") : text)
+        }
+        return collected
+    }
+
+    static func run(executable: String, arguments: [String], currentDirectory: URL? = nil) async throws {
+        try Task.checkCancellation()
+        let state = OSAllocatedUnfairLock(initialState: ProcessCancelState())
+        try await withTaskCancellationHandler {
+            try await StructuredOffMain.immediate(priority: .userInitiated) {
+                guard FileManager.default.isExecutableFile(atPath: executable) else {
+                    throw TransformError.notAvailable(comingLaterLabel)
+                }
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: executable)
+                process.arguments = arguments
+                process.currentDirectoryURL = currentDirectory
+                let errorPipe = Pipe()
+                process.standardOutput = FileHandle.nullDevice
+                process.standardError = errorPipe
+                let shouldStart = state.withLock { current -> Bool in
+                    guard !current.cancelled else { return false }
+                    current.process = UncheckedSendableBox(process)
+                    return true
+                }
+                guard shouldStart else {
+                    try? errorPipe.fileHandleForReading.close()
+                    try? errorPipe.fileHandleForWriting.close()
+                    throw CancellationError()
+                }
+                defer {
+                    state.withLock { $0.process = nil }
+                    try? errorPipe.fileHandleForReading.close()
+                }
+                do {
+                    try process.run()
+                } catch {
+                    try? errorPipe.fileHandleForWriting.close()
+                    throw error
+                }
+                try? errorPipe.fileHandleForWriting.close()
+                let terminateNow = state.withLock { current -> Bool in
+                    current.launched = true
+                    return current.cancelled
+                }
+                if terminateNow, process.isRunning {
+                    process.terminate()
+                }
+                // Drained before waiting: a tool that fills the pipe would
+                // otherwise block on its write and never exit.
+                let data = readBoundedStderr(errorPipe.fileHandleForReading)
+                process.waitUntilExit()
+                if Task.isCancelled || state.withLock({ $0.cancelled }) {
+                    throw CancellationError()
+                }
+                guard process.terminationStatus == 0 else {
+                    let text = String(data: data, encoding: .utf8)?
+                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    throw TransformError.commandFailed(text.isEmpty ? L10n.s("Unknown error") : text)
+                }
+            }
+        } onCancel: {
+            let proc = state.withLock { current -> UncheckedSendableBox<Process>? in
+                current.cancelled = true
+                return current.launched ? current.process : nil
+            }
+            if let proc, proc.value.isRunning {
+                proc.value.terminate()
             }
         }
     }

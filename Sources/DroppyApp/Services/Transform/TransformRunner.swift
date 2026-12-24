@@ -76,6 +76,7 @@ enum TransformRunner {
 
     @discardableResult
     static func run(_ kind: TransformKind, on urls: [URL], options: Options = Options(), progress: TransformProgressHandler? = nil) async throws -> TransformResult {
+        guard !urls.isEmpty else { throw TransformError.unreadable }
         switch kind {
         case .zip: return try await ArchiveService.zip(urls, folder: options.folder, progress: progress)
         case .tarArchive: return try await ArchiveService.tar(urls, folder: options.folder, progress: progress)

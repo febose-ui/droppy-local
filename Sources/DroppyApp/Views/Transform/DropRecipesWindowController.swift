@@ -54,6 +54,18 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
     }
 
     func show(activate: Bool = true) {
+        prepare()
+        if activate {
+            panel?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            panel?.orderFrontRegardless()
+        }
+    }
+
+    /// Creates the panel and attaches the root SwiftUI view without ordering
+    /// it on screen so lifecycle tests can exercise close and teardown offline.
+    func prepare() {
         if panel == nil {
             let frame = NSRect(x: 0, y: 0, width: 420, height: 520)
             let created = NSPanel(
@@ -82,12 +94,6 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
         requestedInitialTab = .run
         requestedExpandedBatchID = nil
         panel?.contentViewController = NSHostingController(rootView: root)
-        if activate {
-            panel?.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-        } else {
-            panel?.orderFrontRegardless()
-        }
     }
 
     /// Opens the exact durable Recent batch when it is still represented in the
@@ -113,11 +119,14 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSPanel === panel else { return }
         tearDownPanel()
     }
 
     private func tearDownPanel() {
-        panel?.contentViewController = nil
+        let existing = panel
         panel = nil
+        existing?.delegate = nil
+        existing?.contentViewController = nil
     }
 }
