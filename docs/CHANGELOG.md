@@ -1,3 +1,5 @@
+- 2026-12-24 Drop Recipes: saved-draft and interrupted-part cards have a clearer layout and no longer call an unchecked draft ready, show progress while their files are checked, and the drop area grows to fit long recipe names. Pressing Return in a receipt no longer replaces the clipboard.
+
 - 2026-11-29 smoothness/UI: Core Audio hardware reads and output switches no longer block the main thread, Home’s empty agenda fills its fixed-height area with an intentional quiet state, and note/homework/music controls have real hit targets while hidden hover menus no longer intercept clicks.
 
 - 2026-11-29 smoothness: Command Center scrolling now works across the whole pinned glass canopy — including over its controls — with native momentum/rubber-banding while clicks remain blocked from invisible tiles, and the menu popup opens with a compositor-scale SwiftUI morph instead of resizing its window frame every animation frame.
