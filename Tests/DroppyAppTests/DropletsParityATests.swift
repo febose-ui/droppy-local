@@ -268,4 +268,29 @@ final class DropletsParityATests: XCTestCase {
             XCTAssertTrue(DropletRegistry.capability(for: "Translate")?.summary.contains("Coming later") == true)
         }
     }
+
+    func testWindowSnapRejectsInvalidFramesAndNonFiniteGap() {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let left = SnapGeometry.frame(for: .left, in: screen, gap: .nan)
+        XCTAssertEqual(left, CGRect(x: 0, y: 0, width: 500, height: 800))
+        XCTAssertEqual(SnapGeometry.fullFrame(in: screen, gap: .infinity), screen)
+        XCTAssertTrue(WindowSnapDropletService.isValidPlacementFrame(left))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(.zero))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: 0, y: 0, width: -10, height: 100)))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: .nan, y: 0, width: 100, height: 100)))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: 0, y: 0, width: .infinity, height: 100)))
+    }
+
+    @MainActor
+    func testTranslateInvalidPairReportsErrorWithoutOutput() async {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: DropletKeys.translate)
+        let service = TranslateService(defaults: defaults)
+        service.sourceLanguage = "en"
+        service.targetLanguage = "en"
+        service.inputText = "hello"
+        await service.translate()
+        XCTAssertTrue(service.outputText.isEmpty)
+        XCTAssertEqual(service.statusText, L10n.s("Pick two different supported languages."))
+    }
 }

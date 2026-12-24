@@ -47,8 +47,10 @@ final class CameraMirrorService: NSObject, ObservableObject, DropletStartable {
     }
 
     func stop() {
-        guard session.isRunning else { return }
-        session.stopRunning()
+        if session.isRunning {
+            session.stopRunning()
+        }
+        clearInputs()
         isRunning = false
     }
 
@@ -98,17 +100,33 @@ final class CameraMirrorService: NSObject, ObservableObject, DropletStartable {
         }
     }
 
+    private func clearInputs() {
+        guard !session.inputs.isEmpty else { return }
+        session.beginConfiguration()
+        for existing in session.inputs {
+            session.removeInput(existing)
+        }
+        session.commitConfiguration()
+    }
+
     private func startSession() {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
         guard !session.isRunning else { return }
         guard let chosen = CameraSelection.pick(candidates()),
               let device = AVCaptureDevice(uniqueID: chosen.uniqueID),
-              let input = try? AVCaptureDeviceInput(device: device),
-              session.canAddInput(input) else {
+              let input = try? AVCaptureDeviceInput(device: device) else {
             statusText = L10n.s("No usable camera was found on this Mac.")
             return
         }
         session.beginConfiguration()
+        for existing in session.inputs {
+            session.removeInput(existing)
+        }
+        guard session.canAddInput(input) else {
+            session.commitConfiguration()
+            statusText = L10n.s("No usable camera was found on this Mac.")
+            return
+        }
         session.addInput(input)
         session.commitConfiguration()
         session.startRunning()

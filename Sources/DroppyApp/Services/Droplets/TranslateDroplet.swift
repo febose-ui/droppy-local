@@ -88,6 +88,7 @@ final class TranslateService: ObservableObject, DropletStartable {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { outputText = ""; return }
         guard TranslateDroplet.isValidPair(from: sourceLanguage, to: targetLanguage) else {
+            outputText = ""
             statusText = L10n.s("Pick two different supported languages.")
             return
         }
@@ -99,7 +100,10 @@ final class TranslateService: ObservableObject, DropletStartable {
         statusText = ""
         do {
             let translated = try await translator(sourceLanguage, targetLanguage, text)
+            guard !Task.isCancelled else { return }
             outputText = translated
+        } catch is CancellationError {
+            return
         } catch {
             statusText = L10n.s("Translation didn't finish. Try again.")
             outputText = ""
@@ -118,6 +122,7 @@ final class TranslateService: ObservableObject, DropletStartable {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { outputText = ""; return }
         guard TranslateDroplet.isValidPair(from: sourceLanguage, to: targetLanguage) else {
+            outputText = ""
             statusText = L10n.s("Pick two different supported languages.")
             return
         }
@@ -132,7 +137,10 @@ final class TranslateService: ObservableObject, DropletStartable {
         statusText = ""
         do {
             let response = try await session.translate(text)
+            guard !Task.isCancelled else { return }
             outputText = response.targetText
+        } catch is CancellationError {
+            return
         } catch {
             outputText = ""
             statusText = L10n.s("Translation didn't finish. Try again.")

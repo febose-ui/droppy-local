@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -52,6 +53,7 @@ final class TeleprompterDroplet: ObservableObject {
     static let shared = TeleprompterDroplet()
     nonisolated static let enabledKey = "settings.droplet.teleprompter"
     nonisolated static let wpmKey = "settings.droplet.teleprompter.wpm"
+    nonisolated static let maxScriptBytes = 2 * 1024 * 1024
 
     @Published var text: String = ""
     @Published var wordsPerMinute: Int = TeleprompterMath.defaultWPM
@@ -65,12 +67,17 @@ final class TeleprompterDroplet: ObservableObject {
     private var timer: Timer?
     private var lastTick: Date?
     private var uiVisible = false
+    private var loadTask: Task<Void, Never>?
 
     static var isEnabled: Bool { SettingsKey.bool(enabledKey, default: false) }
 
     func start() { settingsChanged() }
 
-    func stop() { pause() }
+    func stop() {
+        loadTask?.cancel()
+        loadTask = nil
+        pause()
+    }
 
     func settingsChanged() {
         let saved = SettingsKey.double(Self.wpmKey, default: Double(TeleprompterMath.defaultWPM))
@@ -83,12 +90,31 @@ final class TeleprompterDroplet: ObservableObject {
 
     /// Owner pasted text into the page.
     func load(text: String) {
+        loadTask?.cancel()
+        loadTask = nil
         self.text = text
         loadedFileName = nil
         reset()
         message = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? L10n.s("Paste a script or open a text file to begin.")
             : nil
+    }
+
+    nonisolated static func readScriptFile(at url: URL, limit: Int = maxScriptBytes) -> String? {
+        guard url.isFileURL, limit > 0 else { return nil }
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var st = stat()
+        guard fstat(fd, &st) == 0,
+              (st.st_mode & S_IFMT) == S_IFREG,
+              st.st_size >= 0,
+              st.st_size <= limit else { return nil }
+        let expected = Int(st.st_size)
+        guard let data = try? handle.read(upToCount: expected + 1),
+              data.count == expected else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     /// Owner picked a plain text file; nothing is read without the dialog.
@@ -101,16 +127,23 @@ final class TeleprompterDroplet: ObservableObject {
         panel.message = L10n.s("Choose a plain text script. It is read locally, nothing is uploaded.")
         panel.begin { [weak self] reply in
             guard reply == .OK, let url = panel.url else { return }
-            let contents = try? String(contentsOf: url, encoding: .utf8)
             onMain {
                 guard let self else { return }
-                if let contents {
-                    self.text = contents
-                    self.loadedFileName = url.lastPathComponent
-                    self.reset()
-                    self.message = nil
-                } else {
-                    self.message = L10n.s("That file could not be read as plain text.")
+                self.loadTask?.cancel()
+                self.loadTask = Task { @MainActor [weak self] in
+                    let contents = await StructuredOffMain.immediate(priority: .userInitiated) {
+                        Self.readScriptFile(at: url)
+                    }
+                    guard !Task.isCancelled, let self else { return }
+                    self.loadTask = nil
+                    if let contents {
+                        self.text = contents
+                        self.loadedFileName = url.lastPathComponent
+                        self.reset()
+                        self.message = nil
+                    } else {
+                        self.message = L10n.s("That file could not be read as plain text.")
+                    }
                 }
             }
         }

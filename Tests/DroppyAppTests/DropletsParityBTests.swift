@@ -282,6 +282,36 @@ final class DropletsParityBTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: images.path))
     }
 
+    func testBatteryParsingRejectsBooleansAndHandlesHugeCapacities() {
+        XCTAssertNil(BatteriesDroplet.parsePowerSource([
+            BatteryKeys.current: NSNumber(value: true),
+            BatteryKeys.max: 100,
+        ]))
+        XCTAssertNil(BatteriesDroplet.parsePowerSource([
+            BatteryKeys.current: 50,
+            BatteryKeys.max: NSNumber(value: 1e30),
+        ]))
+        let huge = Int.max / 2
+        let device = BatteriesDroplet.parsePowerSource([
+            BatteryKeys.current: huge,
+            BatteryKeys.max: huge,
+        ])
+        XCTAssertEqual(device?.level, 100)
+    }
+
+    func testTeleprompterReadScriptFileRejectsSymlinksAndOversizedFiles() throws {
+        let dir = try makeTemporaryDirectory(named: "script")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let script = dir.appendingPathComponent("script.txt")
+        try Data("Hello teleprompter".utf8).write(to: script)
+        XCTAssertEqual(TeleprompterDroplet.readScriptFile(at: script, limit: 64), "Hello teleprompter")
+        XCTAssertNil(TeleprompterDroplet.readScriptFile(at: script, limit: 5))
+
+        let link = dir.appendingPathComponent("link.txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: script)
+        XCTAssertNil(TeleprompterDroplet.readScriptFile(at: link, limit: 64))
+    }
+
     // MARK: - Fixture helpers
 
     private func makeTemporaryDirectory(named: String) throws -> URL {

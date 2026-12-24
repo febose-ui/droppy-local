@@ -28,11 +28,12 @@ enum SnapEdge: String, Hashable, Sendable {
 /// caller using SwiftUI-style coordinates gets the expected result.
 enum SnapGeometry {
     static func frame(for region: SnapRegion, in screen: CGRect, gap: CGFloat = 8) -> CGRect {
-        let usable = screen.insetBy(dx: gap, dy: gap)
+        let safeGap = gap.isFinite ? gap : 0
+        let usable = screen.insetBy(dx: safeGap, dy: safeGap)
         let halfWidth = max(0, usable.width / 2)
-        let halfHeight = max(0, (usable.height - gap) / 2)
+        let halfHeight = max(0, (usable.height - safeGap) / 2)
         let rightX = usable.minX + halfWidth
-        let bottomY = usable.minY + halfHeight + gap
+        let bottomY = usable.minY + halfHeight + safeGap
         switch region {
         case .left:
             return CGRect(x: usable.minX, y: usable.minY, width: halfWidth, height: usable.height)
@@ -50,7 +51,8 @@ enum SnapGeometry {
     }
 
     static func fullFrame(in screen: CGRect, gap: CGFloat = 8) -> CGRect {
-        screen.insetBy(dx: gap, dy: gap)
+        let safeGap = gap.isFinite ? gap : 0
+        return screen.insetBy(dx: safeGap, dy: safeGap)
     }
 
     /// Which region an edge-drag resolves to. Returns nil when the pointer is
@@ -142,7 +144,8 @@ final class WindowSnapDropletService: ObservableObject, DropletStartable {
             refreshStatus()
             return false
         }
-        let frame = SnapGeometry.frame(for: region, in: screen ?? NSScreen.main?.visibleFrame ?? .zero)
+        guard let targetScreen = screen ?? NSScreen.main?.visibleFrame else { return false }
+        let frame = SnapGeometry.frame(for: region, in: targetScreen)
         guard let window = frontWindow() else { return false }
         let placed = place(window, at: frame)
         if placed { lastRegion = region }
@@ -151,8 +154,10 @@ final class WindowSnapDropletService: ObservableObject, DropletStartable {
 
     @discardableResult
     func maximize(screen: CGRect? = nil) -> Bool {
-        guard isEnabled, Self.isTrusted, let window = frontWindow() else { return false }
-        return place(window, at: SnapGeometry.fullFrame(in: screen ?? NSScreen.main?.visibleFrame ?? .zero))
+        guard isEnabled, Self.isTrusted,
+              let targetScreen = screen ?? NSScreen.main?.visibleFrame,
+              let window = frontWindow() else { return false }
+        return place(window, at: SnapGeometry.fullFrame(in: targetScreen))
     }
 
     /// Convenience for a global drag monitor the lead wires: resolve an edge
@@ -163,16 +168,24 @@ final class WindowSnapDropletService: ObservableObject, DropletStartable {
         return snap(region, screen: screen)
     }
 
+    nonisolated static func isValidPlacementFrame(_ frame: CGRect) -> Bool {
+        frame.origin.x.isFinite && frame.origin.y.isFinite
+            && frame.width.isFinite && frame.height.isFinite
+            && frame.width > 0 && frame.height > 0
+    }
+
     private func frontWindow() -> AXUIElement? {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
         let app = AXUIElementCreateApplication(pid)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success,
-              let value else { return nil }
+              let value,
+              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return unsafeBitCast(value, to: AXUIElement.self)
     }
 
     private func place(_ window: AXUIElement, at frame: CGRect) -> Bool {
+        guard Self.isValidPlacementFrame(frame) else { return false }
         var position = CGPoint(x: frame.minX, y: frame.minY)
         var size = CGSize(width: frame.width, height: frame.height)
         guard let positionValue = (withUnsafePointer(to: &position) { AXValueCreate(.cgPoint, $0) }),
