@@ -136,6 +136,17 @@ final class FilePreviewLifecycleTests: XCTestCase {
         machine.didExitFullScreen()
         machine.close()
         XCTAssertEqual(machine.phase, .closed)
+        XCTAssertFalse(machine.beginPendingFullScreenEntry(), "closed state stays closed until reset")
+        machine.reset()
+        XCTAssertEqual(machine.phase, .windowed)
+        XCTAssertTrue(machine.beginPendingFullScreenEntry())
+    }
+
+    func testFilePreviewWindowIgnoresStaleWindowWillCloseNotification() {
+        let dummy = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+        FilePreviewWindow.shared.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: dummy))
+        XCTAssertNil(FilePreviewWindow.shared.window)
     }
 
     func testRealPreviewWindowPDFSequenceFromTodaysFiles() throws {

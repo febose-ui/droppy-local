@@ -17,7 +17,10 @@ final class NotchCover {
         let screens = wanted ? NSScreen.screens.filter { $0.safeAreaInsets.top > 0 } : []
         let frames = screens.map(Self.stripFrame)
         guard frames != shownFor else { return }
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach {
+            $0.orderOut(nil)
+            $0.close()
+        }
         windows = frames.map(Self.makeWindow)
         windows.forEach { $0.orderFrontRegardless() }
         shownFor = frames

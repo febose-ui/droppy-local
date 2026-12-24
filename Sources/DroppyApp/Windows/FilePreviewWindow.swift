@@ -69,6 +69,10 @@ final class PreviewWindowStateMachine {
         phase = .closed
     }
 
+    func reset() {
+        phase = .windowed
+    }
+
     func escapeAction() -> EscapeAction {
         switch phase {
         case .pendingFullScreenEntry:
@@ -128,6 +132,10 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         do {
             let file = try Self.validatedURL(url)
             if window == nil {
+                guard let preview = QLPreviewView(frame: NSRect(x: 0, y: 0, width: 720, height: 520), style: .normal) else {
+                    throw Failure.unavailable
+                }
+                fullScreenState.reset()
                 let frame = NSRect(x: 0, y: 0, width: 720, height: 520)
                 let style = Self.preferredWindowStyle()
                 // An isolated review must not put a window in front of the
@@ -158,7 +166,6 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
                     installFullScreenAccessory(on: window)
                     configureWindowChrome(window)
                 }
-                let preview = QLPreviewView(frame: frame, style: .normal)!
                 preview.autostarts = false
                 preview.autoresizingMask = [.width, .height]
                 window.contentView = preview
@@ -321,12 +328,15 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
+        let closing = window
         fullScreenState.close()
         restoreActivationPolicyIfNeeded()
         fullScreenButton = nil
         preview?.previewItem = nil
         preview?.close()
-        window?.contentView = nil
+        closing?.delegate = nil
+        closing?.contentView = nil
         preview = nil
         window = nil
     }
