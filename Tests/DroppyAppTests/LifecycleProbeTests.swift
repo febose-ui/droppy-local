@@ -44,8 +44,75 @@ final class LifecycleProbeTests: XCTestCase {
     }
 
     func testTransformControllersReleaseAfterClose() throws {
+        let fixture = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lifecycle-transform-\(UUID().uuidString).txt")
+        try Data("transform".utf8).write(to: fixture)
+        defer { try? FileManager.default.removeItem(at: fixture) }
+        var closedPanel: NSPanel?
         LifecycleProbe.assertReleased("transform window controller") {
-            TransformWindowController()
+            let controller = TransformWindowController()
+            let panel = controller.prepare([fixture])
+            XCTAssertNotNil(panel)
+            XCTAssertNotNil(panel?.contentViewController)
+            panel?.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            panel?.orderBack(nil)
+            closedPanel = panel
+            return controller
+        } close: { controller in
+            controller.close()
+        }
+        XCTAssertNil(closedPanel?.contentViewController)
+        XCTAssertNil(closedPanel?.delegate)
+    }
+
+    func testTransformControllerReopenAfterCloseRebuildsPanelAndReleases() throws {
+        let fixture = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lifecycle-transform-reopen-\(UUID().uuidString).txt")
+        try Data("transform-reopen".utf8).write(to: fixture)
+        defer { try? FileManager.default.removeItem(at: fixture) }
+        var firstPanel: NSPanel?
+        var secondPanel: NSPanel?
+        LifecycleProbe.assertReleased("transform window controller reopen") {
+            let controller = TransformWindowController()
+            let first = controller.prepare([fixture])
+            first?.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            first?.orderBack(nil)
+            firstPanel = first
+            controller.close()
+            XCTAssertNil(first?.contentViewController)
+            XCTAssertNil(first?.delegate)
+
+            let second = controller.prepare([fixture])
+            XCTAssertNotNil(second)
+            XCTAssertFalse(second === first)
+            XCTAssertNotNil(second?.contentViewController)
+            second?.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+            second?.orderBack(nil)
+            secondPanel = second
+            return controller
+        } close: { controller in
+            controller.close()
+        }
+        XCTAssertNil(firstPanel?.contentViewController)
+        XCTAssertNil(secondPanel?.contentViewController)
+        XCTAssertNil(secondPanel?.delegate)
+    }
+
+    func testTransformControllerIgnoresStaleWindowWillCloseNotification() throws {
+        let fixture = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lifecycle-transform-stale-\(UUID().uuidString).txt")
+        try Data("transform-stale".utf8).write(to: fixture)
+        defer { try? FileManager.default.removeItem(at: fixture) }
+        LifecycleProbe.assertReleased("transform stale close guard") {
+            let controller = TransformWindowController()
+            let panel = controller.prepare([fixture])
+            let unrelated = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80),
+                                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            unrelated.isReleasedWhenClosed = false
+            controller.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: unrelated))
+            XCTAssertNotNil(panel?.contentViewController, "unrelated close notifications must not tear down the active panel")
+            unrelated.close()
+            return controller
         } close: { controller in
             controller.close()
         }
