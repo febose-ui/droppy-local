@@ -15,7 +15,7 @@ Everything below was implemented on branch `antigravity/droppy-revolution-contin
 ## 1. Focused regression tests (single worker — shared preferences domain)
 
 ```sh
-swift test --jobs 1 --no-parallel --filter 'LifecycleProbeTests|SettingsWindowLifecycleTests|PerfRuntimeEnergyProbeTests|DropRecipeRecordCardTests|AgentHubTests|LocalizationTests|CalendarServiceTests|CLIProxyServiceTests|ClipboardSyncLifecycleTests'
+swift test --jobs 1 --no-parallel --filter 'LifecycleProbeTests|SettingsWindowLifecycleTests|PerfRuntimeEnergyProbeTests|DropRecipeRecordCardTests|AgentHubTests|LocalizationTests|CalendarServiceTests|CLIProxyServiceTests|ClipboardSyncLifecycleTests|CaptureStudioTests|LauncherTests|DropletsParityATests'
 ```
 
 Verify specifically:
@@ -24,9 +24,12 @@ Verify specifically:
 - `RuntimeEnergyProbe`: `testTransformFixtureIsSeparateFromActionFileAndCreatedOnce` (plus existing allowlist tests).
 - `DropRecipeRecordCardTests`: `testCardsRenderInEveryStateSizeAndLanguage` (optionally with `DROPPY_RECORD_CARD_SHOT_DIR=/tmp/droppy-record-cards` for visual review), `testOpeningADraftReportsTheFileCheckUntilThePreviewAppears`, `testUncheckedDraftCardNeverClaimsReadyToSaveAndReceiptAvoidsDefaultActionCopy`.
 - `AgentHubTests`: case-insensitive `AlwaysAllowRule` rejection, expanded `neverAlways`, `SecretRedactor` tokens/headers, `isCommit` dry-run/help/echo rejections, `testDecisionsAreClearedWhenCheckpointerReturnsNil`, and live Unix-socket `bin/agent-hook` round-trip.
-- `CLIProxyServiceTests` / `ClipboardSyncLifecycleTests`: `testNormalizedBaseURLUsesHTTPSForRemoteHostsAndGuardsNonFiniteWindows`, `retryAfterLabel` on `.nan`/`.infinity`/`1e20`, and `testReadOthersSkipsSymlinksOversizedFilesAndSurvivesExtremeDates`.
+- `CLIProxyServiceTests` / `ClipboardSyncLifecycleTests`: `testNormalizedBaseURLUsesHTTPSForRemoteHostsAndGuardsNonFiniteWindows`, `retryAfterLabel` on `.nan`/`.infinity`/`1e20`, IMF-fixdate/RFC 850/asctime (double-space) `parseRetryAfter` checks, and `testReadOthersSkipsSymlinksOversizedFilesAndSurvivesExtremeDates`.
+- `CaptureStudioTests`: `testNonFiniteGeometryClockAndTrimInputsFailSafely`, `testScreenRecorderIgnoresReentrantStartWhileRequesting`, and `testCaptureWindowControllersIgnoreStaleCloseAndClearContentOnClose` (offscreen `prepare()` seam).
+- `LauncherTests`: rescued `testActivationFailureStaysOpenAndSaysWhatHappened` (previously inside `private extension Duration`, never run by XCTest), `testEvaluatorGuardsDeepNestingUnaryErrorsAndNonFiniteInputs`, plus confirm `LauncherView` displays `actionFailure` and sets `.isSelected` on the active row.
+- `DropletsParityATests`: `testWeatherParsesOpenMeteoAndRejectsGarbage` including fractional-seconds ISO8601 timestamp via cached formatters.
 - `LocalizationTests`: catalog schema, `pt-PT` `"Utilizador: %@"`, `"Playback position"`, zero missing keys, zero hardcoded literals.
-- `NowPlayingLockView` / `TrayFileTile` / `DroppyRulerSlider` (R10): confirm VoiceOver exposes `"Playback position"` with adjustable ±5% seek, active lyric line reports `.isSelected`, Reduce Transparency suppresses blurred artwork, Reduce Motion scrolls without animation, Basket remove button speaks `"Remove from Basket"`, and `DroppyRulerSlider` avoids `NaN` on zero width / zero span / non-positive step.
+- `NowPlayingLockView` / `TrayFileTile` / `DroppyRulerSlider` / `NoteEditorCard` (R10): confirm VoiceOver exposes `"Playback position"` with adjustable ±5% seek, active lyric line reports `.isSelected`, Reduce Transparency suppresses blurred artwork, Reduce Motion scrolls without animation, Basket remove button speaks `"Remove from Basket"`, `DroppyRulerSlider` avoids `NaN` on zero width / zero span / non-positive step, and checklist rows expose `"Remove checklist item"` without requiring hover.
 - `SettingsClipboardPane.importHistory` (R11): confirm large export reads off the main actor via `OffMainValueLoader` and preserves the exact toast messages.
 
 ## 2. Full gates and strict concurrency
@@ -42,7 +45,7 @@ git diff --check
 
 Confirm:
 - `scripts/check-scripts.sh` reports `check-scripts: PASS` including `idle-sample.c`, `probe-open-latency-post.c`, `probe-hangs-helper.swift`, `probe-runtime-cycles.py --self-test`, `test-probe-runtime-cycles.py`, and `test-agent-hook.py`.
-- Zero new strict-concurrency diagnostics (`strict unique=0` preserved).
+- Zero new strict-concurrency diagnostics (`strict unique=0` preserved — specifically verify `OSAllocatedUnfairLock<[DateFormatter]>` in `CLIProxyClient.swift` and `OSAllocatedUnfairLock<ISO8601DateFormatter>` in `WeatherService.swift` match existing `TimetableSource`/`NoteDates`/`NotesDatabase` locks).
 - `Task.detached`, `@unchecked Sendable`, and `try!` ratchets did not increase.
 - Release app bundle builds and `codesign --verify --deep --strict "build/Droppy Local.app"` passes.
 
@@ -75,8 +78,10 @@ Record for every run:
 
 - Render `DropRecipeRecordCardTests` captures in `en` and `pt-PT`, widths `360` and `640`, dark and light.
 - Verify `NowPlayingLockWindow` under VoiceOver, Reduce Motion, and Reduce Transparency.
+- Verify `LauncherView` error card presentation when `actionFailure` is set and `.isSelected` readout on result rows.
+- Verify `CaptureStudioView` pre-selects the first display when opened with an already-populated catalog, and `NoteEditorCard` exposes `"Remove checklist item"` via VoiceOver without hover.
 - Confirm R3 `HostedAXPrecondition` reports `result=ready` (unlocked session + AX trust) before trusting AX audit results; report locked runs as `UNVERIFIED`.
-- Verify `SettingsClipboardPane.swift` import behavior on a large synthetic export (optional R11 follow-up: move `Data(contentsOf:)` off the main actor).
+- Verify `SettingsClipboardPane.importHistory` on a large synthetic export (off-main read via `OffMainValueLoader`).
 
 ## 5. Integration readiness
 

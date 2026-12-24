@@ -5,7 +5,7 @@
 - **Upstream `main` observed:** `cf59bc3b2aaea3992a475092544912c19542b8cb` (1 behind, 490 ahead at base)
 - **Worktree:** `/home/antigravity/droppy-relay10-worktree` (separate from `/home/antigravity/febose-ui/droppy-local` on `main`, whose uncommitted edits were left untouched)
 - **Remote host:** Ubuntu 24.04 Linux VM (`4 vCPU`, `15 GiB RAM`, no `swift`, `swiftc`, `xcodebuild`, or macOS SDK)
-- **GitHub / PR #90 status:** untouched (no push, merge, rebase, force-push, or PR status change)
+- **GitHub / PR #90 status:** PR #90 untouched; draft PR #91 previously pushed at `efd6f7c`; Round 3 commits below remain local until push is authorized.
 
 ## Status taxonomy
 
@@ -27,6 +27,10 @@
 | `df81482` | R7 `ClipboardSync`, `CLIProxy`, and `LyricsService` input/URL/size/overflow hardening | `IMPLEMENTED — MAC VALIDATION PENDING` |
 | `cff8db6` | R10 `TrayFileTile` remove accessibilityLabel + `DroppyRulerSlider` NaN/step safety | `IMPLEMENTED — MAC VALIDATION PENDING` |
 | `0f9cf26` | R11 Move `SettingsClipboardPane.importHistory` read/parse off main actor | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `efd6f7c` | R13 Update continuation docs for Round 2 fixes | `IMPLEMENTED AND VERIFIED` |
+| `2416831` | R7 Harden `Capture/` lifecycles, re-entry, cancellation, and geometry guards | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `d6011ef` | R7/R8/R10 Surface `LauncherView` `actionFailure`, fix `stop()`/`open()` races and parser bounds, rescue dead test | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `3763a18` | R10/R11 Cache HTTP/ISO8601 date formatters, pin POSIX backup locale, add non-hover checklist remove action | `IMPLEMENTED — MAC VALIDATION PENDING` |
 
 ---
 
@@ -130,6 +134,51 @@
 - **Verification performed:** Verified `ClipboardService.parseImport` is `nonisolated`, `OffMainValueLoader` accepts `@Sendable () -> Value`, delimiter/string lexer, and zero new ratchets.
 - **Remaining uncertainty:** Compilation and large-export UX check pending macOS.
 - **Potential overlap with the Mac worktree:** Low.
+
+### 10. R7 — `Capture/` lifecycles, re-entry, cancellation, and geometry guards (`2416831`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - `MarkupEditorWindowController` and `CaptureStudioWindowController` did not conform to `NSWindowDelegate`, did not clear `delegate`/`contentViewController`/`window` on close, and could overwrite a previous window (including retained Retina `NSImage`s in the markup editor).
+  - `ScreenRecorder.start(preferredDisplayID:range:)` and `start(windowID:range:)` lacked an `isBusy` re-entry guard, `start(windowID:range:)` converted unguarded `window.frame` sizes to `Int`, `output.owner` was not cleared on failure/stop, and `liveURL` remained set after `stop()`/`reset()`.
+  - `CaptureCoordinator` used `try? await Task.sleep(...)`, silently proceeding to capture after task cancellation.
+  - `CaptureOverlayController.begin(mode:)` skipped `makeKeyAndOrderFront` when the pointer was outside every screen frame and did not clear `panel.contentView` in `teardown()`.
+  - `CaptureGeometry.pixelRect`/`pixelSize`, `captureArea`/`captureWindow`, `CaptureTime.clock`, `MarkupGeometry.pixelationBlockSize`, `MarkupCanvasLayout.fitScale`, and `MarkupEditorView.canvasAspect` lacked `.isFinite`/overflow guards before `Int(...)` or layout division.
+  - `CaptureStudioView` only populated `selectedDisplayID` in `onChange` (leaving it `nil` if the catalog was already loaded on appear) and did not trim whitespace or check `.isFinite` / `start >= 0` on trim inputs.
+- **Implementation:** Fixed all items above; extracted internal offscreen `prepare(...)` helpers on both window controllers (matching `TransformWindowController.prepare`). Added `testNonFiniteGeometryClockAndTrimInputsFailSafely`, deterministic `testScreenRecorderIgnoresReentrantStartWhileRequesting`, and offscreen `testCaptureWindowControllersIgnoreStaleCloseAndClearContentOnClose` in `Tests/DroppyAppTests/CaptureStudioTests.swift`.
+- **Files changed:** `Sources/DroppyApp/Services/Capture/CaptureCoordinator.swift`, `CaptureOverlayController.swift`, `CaptureService.swift`, `MarkupCanvas.swift`, `ScreenRecorder.swift`, `Sources/DroppyApp/Views/Capture/CaptureStudioView.swift`, `MarkupEditorView.swift`, `Tests/DroppyAppTests/CaptureStudioTests.swift`.
+- **Verification performed:** Swift delimiter/string/interpolation lexer (18/18 OK), R2/R5 ratchets (0), `L10n` key check (0 missing), `git diff --check`.
+- **Remaining uncertainty:** Compilation, AppKit `NSWindowDelegate` runtime checks, and invalid-trim user feedback UX (intentionally skipped new `L10n` strings to avoid `.xcstrings` conflicts) pending macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+### 11. R7/R8/R10 — `LauncherView` `actionFailure`, `stop()`/`open()` races, parser bounds, and dead test rescue (`d6011ef`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - `LauncherCenter.actionFailure` documented keeping Pulse open so activation errors are visible, yet `LauncherView.swift` never rendered it.
+  - `LauncherCenter.stop()` cancelled `searchTask`/`fileSearch` without incrementing `searchGeneration`, `open()` did not cancel pending searches or clear `actionFailure`, and `runSearch` did not check `!Task.isCancelled` after awaits.
+  - `LauncherEvaluator.ExpressionParser` had no recursion depth limit (deeply nested parens/unary minus risk stack overflow), swallowed `.divisionByZero` under unary minus (`-(1/0)`), and lacked `.isFinite` checks on numeric literals, unit conversions, `parseConversion`, and currency products.
+  - `LauncherView.resultRow` lacked `.accessibilityAddTraits(selected ? .isSelected : [])`.
+  - `testActivationFailureStaysOpenAndSaysWhatHappened()` sat inside `private extension Duration` (`Tests/DroppyAppTests/LauncherTests.swift:730`), so XCTest never discovered or ran it (confirmed via repo-wide misplaced-test scan as the only such method).
+- **Implementation:** Fixed all items above, moved `testActivationFailureStaysOpenAndSaysWhatHappened()` into `@MainActor extension LauncherTests`, and added `testEvaluatorGuardsDeepNestingUnaryErrorsAndNonFiniteInputs()`.
+- **Files changed:** `Sources/DroppyApp/Services/Launcher/LauncherCenter.swift`, `LauncherEvaluator.swift`, `Sources/DroppyApp/Views/Launcher/LauncherView.swift`, `Tests/DroppyAppTests/LauncherTests.swift`.
+- **Verification performed:** Misplaced-test scan, Swift lexer, ratchets (0), `L10n` check (0 missing), `git diff --check`.
+- **Remaining uncertainty:** Visual spacing of the `actionFailure` card and `LauncherTests` execution pending macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+### 12. R10/R11 — Formatter caching, POSIX backup locale, and non-hover checklist remove action (`3763a18`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - `CLIProxyClient.parseRetryAfter` allocated up to three `DateFormatter`s per HTTP-date parse (and did not normalize RFC 9110 double-space asctime dates).
+  - `WeatherParser.parseTime` allocated and mutated an `ISO8601DateFormatter` on every call (up to 3 calls per `WeatherParser.parse`).
+  - `NotesDatabase.backupDateFormatterLock` did not pin `en_US_POSIX` on its `"yyyyMMdd-HHmmss"` backup filename formatter.
+  - `NoteEditorCard` hid the checklist item remove button from both pointer and accessibility until hovered.
+- **Implementation:** Cached the 3 HTTP-date `DateFormatter`s under `OSAllocatedUnfairLock<[DateFormatter]>` with whitespace normalization in `CLIProxyClient.swift`; cached fractional and plain `ISO8601DateFormatter`s under two `OSAllocatedUnfairLock<ISO8601DateFormatter>` properties in `WeatherService.swift`; pinned `en_US_POSIX` in `NotesDatabase.swift`; added `.accessibilityAction(named: L10n.s("Remove checklist item"))` on checklist rows in `NoteEditorCard.swift`; expanded `CLIProxyServiceTests` (RFC 850 + double-space asctime) and `DropletsParityATests` (fractional ISO8601).
+- **Files changed:** `Sources/DroppyApp/Services/CLIProxyClient.swift`, `Sources/DroppyApp/Services/Droplets/WeatherService.swift`, `Sources/DroppyApp/Services/Notes/NotesDatabase.swift`, `Sources/DroppyApp/Views/NoteEditorCard.swift`, `Tests/DroppyAppTests/CLIProxyServiceTests.swift`, `Tests/DroppyAppTests/DropletsParityATests.swift`.
+- **Verification performed:** Weekday check (`2026-12-08` is Tuesday), `OSAllocatedUnfairLock<` repo-pattern check, Swift lexer, ratchets (0), `L10n` check (0 missing), `git diff --check`.
+- **Remaining uncertainty:** `-strict-concurrency=complete` check on `OSAllocatedUnfairLock<[DateFormatter]>` / `OSAllocatedUnfairLock<ISO8601DateFormatter>` and VoiceOver verification pending macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+### False positives verified and skipped in Round 3
+- `Sources/DroppyApp/Services/TimetableSource.swift:293`: `key` is a constant `private let key = "cadence_curated_schedule_v11"` (no SQL injection).
+- `Sources/DroppyApp/Services/TimetableSource.swift:26`, `NoteDates.swift:238`, `NotesDatabase.swift:212`: `DateFormatter` instances were already cached under `OSAllocatedUnfairLock`.
+- `Sources/DroppyApp/Views/Capture/MarkupEditorView.swift:69-71`: `canvasSurface` already has `.accessibilityElement(children: .ignore)`, `.accessibilityLabel`, and `.accessibilityHint`.
+- `Sources/DroppyApp/Views/Settings/SettingsUsagePane+RowsAndActions.swift:295` and `AgentHookInstaller.swift:244`: cold user-triggered paths (`exportStamp` once/twice per copy click; `AgentHookInstaller` already pins `en_US_POSIX`), left untouched to avoid churn.
 
 ---
 
