@@ -52,19 +52,6 @@ final class CalendarService: ObservableObject {
     /// came from; a newer read lifts the 20s skip in `load`.
     private var publishedGeneration = -1
     private var previewMode = false
-    private struct DayEventsCacheKey: Hashable {
-        let startOfDay: Date
-        let usesFullToday: Bool
-        let calendarIdentifier: Calendar.Identifier
-        let timeZoneIdentifier: String
-    }
-    private var dayEventsCache: [DayEventsCacheKey: [CalendarEntry]] = [:]
-    private var dayScheduleGroupsCache: [DayEventsCacheKey: [(category: ScheduleCategory, entries: [CalendarEntry])]] = [:]
-
-    private func invalidateDayCaches() {
-        dayEventsCache.removeAll(keepingCapacity: true)
-        dayScheduleGroupsCache.removeAll(keepingCapacity: true)
-    }
 
     /// Pre-indexed day buckets for O(1) `events(on:)` / `hasEvents(on:)` lookups
     /// instead of scanning and re-sorting `monthEntries` on every SwiftUI render.
@@ -322,7 +309,6 @@ final class CalendarService: ObservableObject {
         let compact = todayEvents.filter { !$0.isAllDay && $0.category != "canvas-homework" }
         if entries != compact { entries = compact }
         loadedRange = DateInterval(start: start, end: end)
-        invalidateDayCaches()
         lastRefresh = Date()
         publishedGeneration = generation
     }
@@ -344,7 +330,6 @@ final class CalendarService: ObservableObject {
         // at refresh time), so previews must seed it too or they show live data.
         homework = items.filter { $0.category == "canvas-homework" }
         loadedRange = hasLoadedRange ? DateInterval(start: .distantPast, end: .distantFuture) : nil
-        invalidateDayCaches()
         accessGranted = !denied
         accessDenied = denied
         isLoading = loading

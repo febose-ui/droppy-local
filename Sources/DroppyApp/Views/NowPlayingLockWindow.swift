@@ -53,12 +53,13 @@ struct NowPlayingLockView: View {
     @ObservedObject private var lyrics = LyricsService.shared
     @ObservedObject private var awake = AwakeService.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let close: () -> Void
 
     var body: some View {
         ZStack {
             Color.black
-            if let artwork = player.artwork {
+            if !reduceTransparency, let artwork = player.artwork {
                 Image(nsImage: artwork)
                     .resizable()
                     .scaledToFill()
@@ -117,6 +118,16 @@ struct NowPlayingLockView: View {
                     )
                 }
                 .frame(height: 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.s("Playback position"))
+                .accessibilityValue("\(islandClock(player.elapsed)) / \(islandClock(player.duration))")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: player.seek(toFraction: min(1, player.progress + 0.05))
+                    case .decrement: player.seek(toFraction: max(0, player.progress - 0.05))
+                    @unknown default: break
+                    }
+                }
                 HStack {
                     Text(islandClock(player.elapsed))
                     Spacer()
@@ -176,6 +187,7 @@ struct NowPlayingLockView: View {
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityAddTraits(active ? .isSelected : [])
                                 .id(index)
                             }
                         }
@@ -183,8 +195,12 @@ struct NowPlayingLockView: View {
                     }
                     .onChange(of: activeLineIndex) { _, index in
                         guard let index else { return }
-                        withAnimation(reduceMotion ? .linear(duration: 0.01) : .easeOut(duration: 0.24)) {
+                        if reduceMotion {
                             proxy.scrollTo(index, anchor: .center)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.24)) {
+                                proxy.scrollTo(index, anchor: .center)
+                            }
                         }
                     }
                 }

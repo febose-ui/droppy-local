@@ -27,11 +27,13 @@ def main():
     paths = [p for p in sys.argv[1:] if p != "--check"] or sorted(glob.glob(MANIFEST_GLOB))
     if not paths:
         print("no manifests found"); return 0
-    catalog = json.load(open(CATALOG))
+    with open(CATALOG, encoding="utf-8") as handle:
+        catalog = json.load(handle)
     strings = catalog.setdefault("strings", {})
     added, filled, dupes = 0, 0, 0
     for path in paths:
-        manifest = json.load(open(path))
+        with open(path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
         scope = manifest.get("scope", os.path.basename(path))
         for s in manifest.get("strings", []):
             key, pt = s["key"], s["pt-PT"]
@@ -58,8 +60,9 @@ def main():
     for k in sorted(missing_pt)[:40]:
         print("  MISSING pt-PT:", k[:90])
     if not check:
-        json.dump(catalog, open(CATALOG, "w"), ensure_ascii=False, indent=2, sort_keys=True)
-        open(CATALOG, "a").write("\n")
+        with open(CATALOG, "w", encoding="utf-8") as handle:
+            json.dump(catalog, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
         print("wrote", CATALOG)
     return 1 if missing_pt else 0
 
