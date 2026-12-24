@@ -170,6 +170,7 @@ struct TrayFileTile: View {
                         }
                         .buttonStyle(DroppyPressStyle())
                         .help(L10n.s("Remove from Basket"))
+                        .accessibilityLabel(L10n.s("Remove from Basket"))
                     }
                 }
             }

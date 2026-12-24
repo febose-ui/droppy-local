@@ -52,9 +52,11 @@ public struct DroppyRulerSlider: View {
 
             // Ruler area
             GeometryReader { geo in
-                let width = geo.size.width
-                let clampedValue = min(range.upperBound, max(range.lowerBound, value))
-                let normalized = (clampedValue - range.lowerBound) / (range.upperBound - range.lowerBound)
+                let width = max(1, geo.size.width)
+                let span = max(Double.leastNormalMagnitude, range.upperBound - range.lowerBound)
+                let finiteValue = value.isFinite ? value : range.lowerBound
+                let clampedValue = min(range.upperBound, max(range.lowerBound, finiteValue))
+                let normalized = (clampedValue - range.lowerBound) / span
                 let pointerX = width * CGFloat(normalized)
 
                 ZStack(alignment: .bottom) {
@@ -127,9 +129,10 @@ public struct DroppyRulerSlider: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { gesture in
+                            let safeStep = step.isFinite && step > 0 ? step : 1.0
                             let fraction = max(0, min(1, gesture.location.x / width))
-                            let rawVal = range.lowerBound + Double(fraction) * (range.upperBound - range.lowerBound)
-                            let steppedVal = (rawVal / step).rounded() * step
+                            let rawVal = range.lowerBound + Double(fraction) * span
+                            let steppedVal = (rawVal / safeStep).rounded() * safeStep
                             value = min(range.upperBound, max(range.lowerBound, steppedVal))
                         }
                 )
@@ -138,18 +141,19 @@ public struct DroppyRulerSlider: View {
 
             // Right readout
             if showsReadout {
+                let finiteReadout = value.isFinite ? value : range.lowerBound
                 if let formatReadout {
-                    Text(formatReadout(value))
+                    Text(formatReadout(finiteReadout))
                         .font(DroppyUI.font(16, .bold, rounded: true))
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
-                } else if value <= range.lowerBound || isMutedStyle {
+                } else if finiteReadout <= range.lowerBound || isMutedStyle {
                     Text(L10n.s("Off"))
                         .font(DroppyUI.font(16, .bold, rounded: true))
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
                 } else {
-                    Text("\(Int(value))")
+                    Text("\(Int(finiteReadout))")
                         .font(DroppyUI.font(18, .bold, rounded: true))
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
@@ -173,10 +177,17 @@ public struct DroppyRulerSlider: View {
         // exposed as one adjustable element with a spoken value.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(range == 0...100 ? L10n.s("Volume") : L10n.s("Value"))
-        .accessibilityValue(formatReadout?(value) ?? (range == 0...100 ? L10n.f("%lld percent", Int(value)) : "\(Int(value))"))
+        .accessibilityValue(
+            formatReadout?(value.isFinite ? value : range.lowerBound)
+                ?? (range == 0...100
+                    ? L10n.f("%lld percent", Int(value.isFinite ? value : range.lowerBound))
+                    : "\(Int(value.isFinite ? value : range.lowerBound))")
+        )
         .accessibilityAdjustableAction { direction in
-            let delta = direction == .increment ? step : -step
-            value = min(range.upperBound, max(range.lowerBound, value + delta))
+            let safeStep = step.isFinite && step > 0 ? step : 1.0
+            let current = value.isFinite ? value : range.lowerBound
+            let delta = direction == .increment ? safeStep : -safeStep
+            value = min(range.upperBound, max(range.lowerBound, current + delta))
         }
     }
 }
