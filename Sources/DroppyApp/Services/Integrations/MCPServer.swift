@@ -123,6 +123,7 @@ final class MCPServer: ObservableObject {
     @discardableResult
     func startStdio(input: FileHandle = .standardInput, output: FileHandle = .standardOutput) -> Bool {
         guard isRunning, let engine else { return false }
+        stdio?.stop()
         let transport = MCPStdioTransport(input: input, output: output) { data in await engine.handle(data) }
         transport.start()
         stdio = transport

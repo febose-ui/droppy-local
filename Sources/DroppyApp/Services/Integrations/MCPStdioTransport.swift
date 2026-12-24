@@ -62,6 +62,7 @@ final class MCPStdioTransport: @unchecked Sendable {
 
     private func readLoop() {
         var line = Data()
+        var droppingOversizedLine = false
         while isActive {
             let chunk: Data
             do {
@@ -71,6 +72,11 @@ final class MCPStdioTransport: @unchecked Sendable {
             }
             if chunk.isEmpty { break }
             if chunk[0] == 0x0A {
+                if droppingOversizedLine {
+                    droppingOversizedLine = false
+                    line = Data()
+                    continue
+                }
                 let request = line
                 line = Data()
                 if !request.isEmpty {
@@ -108,9 +114,12 @@ final class MCPStdioTransport: @unchecked Sendable {
                     requestTasks[requestID] = task
                     lock.unlock()
                 }
-            } else {
+            } else if !droppingOversizedLine {
                 line.append(chunk)
-                if line.count > MCPProtocol.maxRequestBytes { line = Data() }
+                if line.count > MCPProtocol.maxRequestBytes {
+                    line = Data()
+                    droppingOversizedLine = true
+                }
             }
         }
     }
@@ -126,15 +135,19 @@ final class MCPStdioTransport: @unchecked Sendable {
     /// `write` reports no byte count, so the loop lives here.
     static func writeAll(_ data: Data, to handle: FileHandle) throws {
         try data.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { return }
             var written = 0
             while written < buffer.count {
                 let sent = Darwin.write(handle.fileDescriptor,
-                                        buffer.baseAddress! + written,
+                                        base + written,
                                         buffer.count - written)
-                guard sent > 0 else {
+                if sent > 0 {
+                    written += sent
+                } else if sent < 0 && errno == EINTR {
+                    continue
+                } else {
                     throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
                 }
-                written += sent
             }
         }
     }
