@@ -41,10 +41,17 @@ final class AgentConnection: @unchecked Sendable {
             buffer.append(contentsOf: chunk[0..<count])
             if let newline = buffer.firstIndex(of: UInt8(ascii: "\n")) {
                 gotLine = true
+                let length = buffer.distance(from: buffer.startIndex, to: newline)
+                guard length <= AgentWire.maxLineBytes else {
+                    buffer.removeAll()
+                    finish()
+                    return
+                }
                 let line = buffer[buffer.startIndex..<newline]
                 buffer.removeAll()
                 onLine(self, Data(line))
             } else if buffer.count > AgentWire.maxLineBytes {
+                buffer.removeAll()
                 finish()
             }
         } else if count == 0 || (errno != EAGAIN && errno != EINTR) {
@@ -59,13 +66,20 @@ final class AgentConnection: @unchecked Sendable {
             guard !finished, !replied else { return }
             replied = true
             let data = AgentWire.encode(message)
+            let maxEagainRetries = 200
             data.withUnsafeBytes { raw in
+                guard let baseAddress = raw.baseAddress else { return }
                 var offset = 0
+                var eagainRetries = 0
                 while offset < raw.count {
-                    let written = write(fd, raw.baseAddress! + offset, raw.count - offset)
-                    if written > 0 { offset += written; continue }
+                    let written = write(fd, baseAddress + offset, raw.count - offset)
+                    if written > 0 { offset += written; eagainRetries = 0; continue }
                     if written < 0, errno == EINTR { continue }
-                    if written < 0, errno == EAGAIN { usleep(1000); continue }
+                    if written < 0, errno == EAGAIN, eagainRetries < maxEagainRetries {
+                        eagainRetries += 1
+                        usleep(1000)
+                        continue
+                    }
                     break
                 }
             }

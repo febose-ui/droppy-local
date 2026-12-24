@@ -219,7 +219,12 @@ final class AgentHub: ObservableObject {
         let cutoff = date.addingTimeInterval(-Self.sessionLifetime)
         let waiting = Set(pending.map(\.request.agentId))
         let stale = sessions.values.filter { $0.lastEventAt < cutoff && !waiting.contains($0.id) }
-        for session in stale { sessions[session.id] = nil; receipts[session.id] = nil }
+        for session in stale {
+            sessions[session.id] = nil
+            receipts[session.id] = nil
+            queuedSteers[session.id] = nil
+            dirty.remove(session.id)
+        }
     }
 
     func update(_ id: String, _ change: (inout HookSession) -> Void) {
