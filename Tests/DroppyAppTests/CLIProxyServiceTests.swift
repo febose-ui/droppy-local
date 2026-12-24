@@ -715,6 +715,25 @@ final class CLIProxyServiceTests: XCTestCase {
         XCTAssertNil(CLIProxyClient.parseRetryAfter("not a date", now: now))
         XCTAssertEqual(CLIProxyError.retryAfterLabel(45), "45s")
         XCTAssertEqual(CLIProxyError.retryAfterLabel(180), "3m")
+        XCTAssertEqual(CLIProxyError.retryAfterLabel(.nan), "0s")
+        XCTAssertEqual(CLIProxyError.retryAfterLabel(.infinity), "365d")
+        XCTAssertEqual(CLIProxyError.retryAfterLabel(1e20), "365d")
+    }
+
+    func testNormalizedBaseURLUsesHTTPSForRemoteHostsAndGuardsNonFiniteWindows() {
+        XCTAssertEqual(CLIProxySettings.normalizedBaseURL("127.0.0.1:8317")?.scheme, "http")
+        XCTAssertEqual(CLIProxySettings.normalizedBaseURL("localhost:8317")?.scheme, "http")
+        XCTAssertEqual(CLIProxySettings.normalizedBaseURL("[::1]:8317")?.scheme, "http")
+        XCTAssertEqual(CLIProxySettings.normalizedBaseURL("proxy.example.com")?.scheme, "https")
+        XCTAssertEqual(CLIProxySettings.normalizedBaseURL("http://proxy.example.com")?.scheme, "http")
+        XCTAssertNil(CLIProxySettings.normalizedBaseURL("ftp://proxy.example.com"))
+
+        let nonFinite = CLIProxyLimitWindow(id: "nf", label: "NF", remainingFraction: .nan, resetAt: nil, remainingSeconds: .infinity)
+        XCTAssertEqual(nonFinite.remainingPercent, 0)
+        XCTAssertEqual(nonFinite.quotaTier, .critical)
+        XCTAssertNil(nonFinite.resetCountdown())
+        let huge = CLIProxyLimitWindow(id: "h", label: "H", remainingFraction: 0.5, resetAt: nil, remainingSeconds: 1e20)
+        XCTAssertEqual(huge.resetCountdown(), "365d")
     }
 
     func testFallbackDecisionSuppressesDuplicateCallOnlyForExplicitThrottlingErrors() {

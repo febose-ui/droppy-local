@@ -166,8 +166,14 @@ final class ClipboardSync: ObservableObject {
 
     /// Clip identity is its text plus the time it was copied, so a clip that
     /// appears later with an older date is still recognised as new.
+    nonisolated static let maxPeerFileBytes = 2 * 1024 * 1024
+
     nonisolated private static func identity(of clip: SharedClip) -> String {
-        "\(Int((clip.date.timeIntervalSince1970 * 1000).rounded()))|\(clip.text)"
+        let ms = (clip.date.timeIntervalSince1970 * 1000).rounded()
+        if ms.isFinite, abs(ms) < Double(Int.max / 2) {
+            return "\(Int(ms))|\(clip.text)"
+        }
+        return "raw:\(clip.date.timeIntervalSince1970.bitPattern)|\(clip.text)"
     }
 
     nonisolated static func readOthers(in folder: URL, excluding own: String, mergedUpTo merged: [String: Double],
@@ -175,20 +181,31 @@ final class ClipboardSync: ObservableObject {
         var merged = merged
         var seen = seen
         var incoming: [SharedClip] = []
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
         for file in files where file.pathExtension == "json" && file.lastPathComponent != own {
-            guard let data = try? Data(contentsOf: file),
+            guard let attrs = try? file.resourceValues(forKeys: Set(keys)),
+                  attrs.isSymbolicLink != true,
+                  attrs.isRegularFile == true,
+                  (attrs.fileSize ?? 0) <= maxPeerFileBytes,
+                  let data = try? Data(contentsOf: file),
+                  data.count <= maxPeerFileBytes,
                   let clips = try? JSONDecoder().decode([SharedClip].self, from: data) else { continue }
             let name = file.lastPathComponent
             let known = Set(seen[name] ?? [])
-            let identities = Set(clips.map(identity(of:)))
-            incoming += clips.filter { !known.contains(identity(of: $0)) }
+            var identities: Set<String> = []
+            identities.reserveCapacity(clips.count)
+            for clip in clips {
+                let id = identity(of: clip)
+                identities.insert(id)
+                if !known.contains(id) { incoming.append(clip) }
+            }
             // Only identities still in the peer's file can come back, so keep exactly
             // those: a capped union could evict a clock-stepped clip and re-offer it.
             seen[name] = identities.sorted()
             // The watermark stays for older installs and diagnostics, but it no
             // longer decides what is new — the identity set does.
-            if let newest = clips.map(\.date.timeIntervalSince1970).max() {
+            if let newest = clips.map(\.date.timeIntervalSince1970).filter(\.isFinite).max() {
                 merged[name] = max(merged[name] ?? 0, newest)
             }
         }

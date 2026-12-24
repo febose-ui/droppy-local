@@ -223,4 +223,29 @@ final class ClipboardSyncLifecycleTests: XCTestCase {
         XCTAssertEqual(image.size.width, 400)
         XCTAssertGreaterThan(image.size.height, 30)
     }
+
+    func testReadOthersSkipsSymlinksOversizedFilesAndSurvivesExtremeDates() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("sync-safe-\(UUID())")
+        let folder = root.appendingPathComponent("Clipboard", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let outside = root.appendingPathComponent("outside.json")
+        let secret = [ClipboardSync.SharedClip(text: "outside", date: Date(timeIntervalSince1970: 100))]
+        try JSONEncoder().encode(secret).write(to: outside)
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("LINK.json"), withDestinationURL: outside)
+
+        let huge = folder.appendingPathComponent("HUGE.json")
+        try Data(repeating: UInt8(ascii: " "), count: ClipboardSync.maxPeerFileBytes + 1).write(to: huge)
+
+        let extreme = folder.appendingPathComponent("EXTREME.json")
+        let extremeClip = [ClipboardSync.SharedClip(text: "far", date: Date(timeIntervalSince1970: 1e18))]
+        try JSONEncoder().encode(extremeClip).write(to: extreme)
+
+        let (incoming, _, seen) = ClipboardSync.readOthers(in: folder, excluding: "ME.json", mergedUpTo: [:], seenUpTo: [:])
+        XCTAssertEqual(incoming.map(\.text), ["far"])
+        XCTAssertNil(seen["LINK.json"])
+        XCTAssertNil(seen["HUGE.json"])
+        XCTAssertEqual(seen["EXTREME.json"]?.count, 1)
+    }
 }
