@@ -15,7 +15,7 @@ Everything below was implemented on branch `antigravity/droppy-revolution-contin
 ## 1. Focused regression tests (single worker — shared preferences domain)
 
 ```sh
-swift test --jobs 1 --no-parallel --filter 'LifecycleProbeTests|SettingsWindowLifecycleTests|PerfRuntimeEnergyProbeTests|DropRecipeRecordCardTests|AgentHubTests|LocalizationTests|CalendarServiceTests'
+swift test --jobs 1 --no-parallel --filter 'LifecycleProbeTests|SettingsWindowLifecycleTests|PerfRuntimeEnergyProbeTests|DropRecipeRecordCardTests|AgentHubTests|LocalizationTests|CalendarServiceTests|CLIProxyServiceTests|ClipboardSyncLifecycleTests'
 ```
 
 Verify specifically:
@@ -24,8 +24,10 @@ Verify specifically:
 - `RuntimeEnergyProbe`: `testTransformFixtureIsSeparateFromActionFileAndCreatedOnce` (plus existing allowlist tests).
 - `DropRecipeRecordCardTests`: `testCardsRenderInEveryStateSizeAndLanguage` (optionally with `DROPPY_RECORD_CARD_SHOT_DIR=/tmp/droppy-record-cards` for visual review), `testOpeningADraftReportsTheFileCheckUntilThePreviewAppears`, `testUncheckedDraftCardNeverClaimsReadyToSaveAndReceiptAvoidsDefaultActionCopy`.
 - `AgentHubTests`: case-insensitive `AlwaysAllowRule` rejection, expanded `neverAlways`, `SecretRedactor` tokens/headers, `isCommit` dry-run/help/echo rejections, `testDecisionsAreClearedWhenCheckpointerReturnsNil`, and live Unix-socket `bin/agent-hook` round-trip.
+- `CLIProxyServiceTests` / `ClipboardSyncLifecycleTests`: `testNormalizedBaseURLUsesHTTPSForRemoteHostsAndGuardsNonFiniteWindows`, `retryAfterLabel` on `.nan`/`.infinity`/`1e20`, and `testReadOthersSkipsSymlinksOversizedFilesAndSurvivesExtremeDates`.
 - `LocalizationTests`: catalog schema, `pt-PT` `"Utilizador: %@"`, `"Playback position"`, zero missing keys, zero hardcoded literals.
-- `NowPlayingLockView` (R10): confirm VoiceOver exposes `"Playback position"` with adjustable ±5% seek, active lyric line reports `.isSelected`, Reduce Transparency suppresses blurred artwork, and Reduce Motion scrolls without animation.
+- `NowPlayingLockView` / `TrayFileTile` / `DroppyRulerSlider` (R10): confirm VoiceOver exposes `"Playback position"` with adjustable ±5% seek, active lyric line reports `.isSelected`, Reduce Transparency suppresses blurred artwork, Reduce Motion scrolls without animation, Basket remove button speaks `"Remove from Basket"`, and `DroppyRulerSlider` avoids `NaN` on zero width / zero span / non-positive step.
+- `SettingsClipboardPane.importHistory` (R11): confirm large export reads off the main actor via `OffMainValueLoader` and preserves the exact toast messages.
 
 ## 2. Full gates and strict concurrency
 

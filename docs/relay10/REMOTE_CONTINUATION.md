@@ -23,6 +23,10 @@
 | `d5d3e40` | Port `cf59bc3b2` Drop Recipes record cards into split architecture | `IMPLEMENTED — MAC VALIDATION PENDING` |
 | `28be1e8` | R7 Agent hook, approval rules, IPC writes, hub bounds, and secret redactor | `bin/agent-hook` + `scripts/test-agent-hook.py`: `IMPLEMENTED AND VERIFIED`; Swift agent fixes: `IMPLEMENTED — MAC VALIDATION PENDING` |
 | `c73faaf` | R8–R12 Lock-player accessibility, pt-PT wording, dead calendar caches, script checks | Python/JSON/scripts: `IMPLEMENTED AND VERIFIED`; Swift fixes: `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `969ac3f` | R13 Initial remote continuation log and macOS validation checklist | `IMPLEMENTED AND VERIFIED` |
+| `df81482` | R7 `ClipboardSync`, `CLIProxy`, and `LyricsService` input/URL/size/overflow hardening | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `cff8db6` | R10 `TrayFileTile` remove accessibilityLabel + `DroppyRulerSlider` NaN/step safety | `IMPLEMENTED — MAC VALIDATION PENDING` |
+| `0f9cf26` | R11 Move `SettingsClipboardPane.importHistory` read/parse off main actor | `IMPLEMENTED — MAC VALIDATION PENDING` |
 
 ---
 
@@ -99,9 +103,39 @@
 
 ---
 
+### 7. R7 — `ClipboardSync`, `CLIProxy`, and `LyricsService` safety hardening (`df81482`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:**
+  - `ClipboardSync.readOthers`: read any `.json` file in the sync folder with no symlink/regular-file check or byte cap, computed `identity(of:)` twice per clip, and passed `clip.date.timeIntervalSince1970 * 1000` straight to `Int(...)` (fatal trap on extreme/corrupt peer timestamps).
+  - `CLIProxySettings.normalizedBaseURL`: defaulted bare non-loopback hosts (e.g. `proxy.example.com`) to plaintext `http://`, risking cleartext management-key transmission; `CLIProxyLimitWindow.remainingPercent`, `resetCountdown`, and `CLIProxyError.retryAfterLabel` converted unguarded `TimeInterval`/`Double` values to `Int(...)` (trap on `.infinity` or huge JSON values).
+  - `LyricsService`: used `URLComponents(string: ...)!`, passed unguarded `duration` to `Int(duration.rounded())`, and accepted unbounded LRC/HTTP payloads.
+- **Implementation:** Added `maxPeerFileBytes = 2 MiB`, resource-value symlink/regular-file/size guards, single-pass `identity(of:)`, and overflow-safe fallback in `ClipboardSync.swift`; defaulted bare loopback hosts (`127.0.0.1`, `localhost`, `::1`, `[::1]`) to `http://` and bare remote hosts to `https://` plus `.isFinite`/365-day caps in `CLIProxyService.swift`; added `duration.isFinite`/7-day caps, `512 KiB` LRC cap, `2 MiB` HTTP response cap, and safe `guard var components` in `LyricsService.swift`.
+- **Files changed:** `Sources/DroppyApp/Services/ClipboardSync.swift`, `Sources/DroppyApp/Services/CLIProxyService.swift`, `Sources/DroppyApp/Services/LyricsService.swift`, `Tests/DroppyAppTests/CLIProxyServiceTests.swift`, `Tests/DroppyAppTests/ClipboardSyncLifecycleTests.swift`.
+- **Regression coverage:** Added `testNormalizedBaseURLUsesHTTPSForRemoteHostsAndGuardsNonFiniteWindows`, `retryAfterLabel` non-finite/overflow assertions, and `testReadOthersSkipsSymlinksOversizedFilesAndSurvivesExtremeDates`.
+- **Verification performed:** Static tracing, delimiter/string lexer, R2/R5 ratchets, and `git diff --check`.
+- **Remaining uncertainty:** `swift test` execution on macOS required (especially confirming `URL.resourceValues` symlink handling on APFS and `CLIProxyClient` end-to-end tests).
+- **Potential overlap with the Mac worktree:** Low.
+
+### 8. R10 — `TrayFileTile` accessibility & `DroppyRulerSlider` NaN/step safety (`cff8db6`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:** The Basket remove button (`xmark.circle.fill`) in `TrayFileTile.swift` had `.help(L10n.s("Remove from Basket"))` without `.accessibilityLabel`. `DroppyRulerSlider.swift` divided by unguarded `geo.size.width`, `range.upperBound - range.lowerBound`, and `step`, and passed unguarded `value` to `Int(...)`.
+- **Implementation:** Added `.accessibilityLabel(L10n.s("Remove from Basket"))` in `TrayFileTile.swift`; added `max(1, geo.size.width)`, `max(Double.leastNormalMagnitude, ...)`, `safeStep`, and finite `value` guards across layout, drag, readout, and `.accessibilityAdjustableAction` in `DroppyRulerSlider.swift`.
+- **Files changed:** `Sources/DroppyApp/Views/Shelf/TrayFileTile.swift`, `Sources/DroppyApp/Views/DroppyRulerSlider.swift`.
+- **Verification performed:** Static tracing, `L10n` key check (`"Remove from Basket"`, `"Volume"`, `"Value"`, `"Off"`, `"%lld percent"` all present in catalog), delimiter/string lexer.
+- **Remaining uncertainty:** VoiceOver and offscreen rendering check pending macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+### 9. R11 — Off-main clipboard history import (`0f9cf26`) — `IMPLEMENTED — MAC VALIDATION PENDING`
+- **Problem and evidence:** `SettingsClipboardPane.importHistory()` read `Data(contentsOf: url)` and ran `ClipboardService.parseImport(data)` synchronously on `@MainActor` (duplicating `NSOpenPanel` setup), whereas `importMaccy()` and `importRaycast()` directly below already used `OffMainValueLoader`.
+- **Implementation:** Reused `chooseImportFile` and moved the disk read and `nonisolated static func parseImport` onto `OffMainValueLoader<[String]?>`, preserving exact toast messages (and skipping `"No clips found"` when reading fails).
+- **Files changed:** `Sources/DroppyApp/Views/Settings/SettingsClipboardPane.swift`.
+- **Verification performed:** Verified `ClipboardService.parseImport` is `nonisolated`, `OffMainValueLoader` accepts `@Sendable () -> Value`, delimiter/string lexer, and zero new ratchets.
+- **Remaining uncertainty:** Compilation and large-export UX check pending macOS.
+- **Potential overlap with the Mac worktree:** Low.
+
+---
+
 ## Remaining roadmap items & open investigations
 
 - **R6.4 runtime isolation (`INVESTIGATED — EVIDENCE INSUFFICIENT`):** Missing the five local `docs/measurements/*r6-gh-20261214-040907.json` files and independent release measurements for `floating`, `launcher`, `command`, and island/pages/Basket.
-- **R7 macOS soak/fuzz execution (`BLOCKED — EXTERNAL DEPENDENCY`):** Requires running macOSxctest/soak tests with live `FileManager`, `AVFoundation`, `Vision`, `ScreenCaptureKit`, and `SQLite`.
-- **R8–R11 full GUI/AX/perf sweeps (`BLOCKED — EXTERNAL DEPENDENCY`):** Requires macOS build, offscreen snapshot matrix (`7 × 119 = 833` PNGs), unlocked hosted AX probe, and `proc_pid_rusage` / `idle-sample` measurements. Notable R11 static follow-up spotted during scan: `SettingsClipboardPane.swift` lines 198, 229, and 240 read user-chosen import files synchronously via `Data(contentsOf:)` on the main actor (safe for small files, candidate for off-main reading on large exports).
+- **R7 macOS soak/fuzz execution (`BLOCKED — EXTERNAL DEPENDENCY`):** Requires running macOS xctest/soak tests with live `FileManager`, `AVFoundation`, `Vision`, `ScreenCaptureKit`, and `SQLite`.
+- **R8–R11 full GUI/AX/perf sweeps (`BLOCKED — EXTERNAL DEPENDENCY`):** Requires macOS build, offscreen snapshot matrix (`7 × 119 = 833` PNGs), unlocked hosted AX probe, and `proc_pid_rusage` / `idle-sample` measurements.
 - **R13 branch integration (`BLOCKED — EXTERNAL DEPENDENCY`):** `origin/main` (`cf59bc3b2`) and `origin/relay10/droppy-revolution-dec13-r5-gh` (`d8547ea76`) remain diverged (`1` behind, `490` ahead). Reconcile PR #90 conflicts only with owner authorization after validating the Mac worktree.
