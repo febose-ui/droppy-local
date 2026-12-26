@@ -63,7 +63,7 @@ enum TransformKind: String, CaseIterable, Identifiable, Sendable {
         case .zip: "doc.zipper"
         case .unzip: "square.on.square"
         case .tarArchive, .untar: "archivebox"
-        case .extract7zRAR: "archivebox.extract"
+        case .extract7zRAR: "arrow.up.bin"
         case .compressImage, .compressVideo: "arrow.down.right.and.arrow.up.left"
         case .resizeImage: "aspectratio"
         case .rotateImage: "rotate.right"

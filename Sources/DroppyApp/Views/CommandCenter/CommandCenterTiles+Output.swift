@@ -32,8 +32,8 @@ struct BrightnessCommandTile: View {
                 Text(L10n.s("Adjusting needs a private API · coming later"))
                     .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .help(L10n.s("Adjusting needs a private API · coming later"))
             }
             .accessibilityElement(children: .ignore)

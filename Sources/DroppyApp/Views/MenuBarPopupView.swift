@@ -97,6 +97,7 @@ struct MenuBarPopupView: View {
         .onChange(of: dynamicTypeSize) { _, size in
             DroppyUI.updateTypeScale(size)
         }
+        .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
     }
 

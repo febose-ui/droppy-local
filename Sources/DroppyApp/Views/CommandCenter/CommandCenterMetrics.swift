@@ -25,7 +25,7 @@ enum CommandCenterMetrics {
     static func maximumTileAreaHeight(scale: CGFloat = DroppyUI.typeScale,
                                       page: CommandCenterPage = .playback,
                                       layout: CommandCenterLayout = .grid) -> CGFloat {
-        if layout == .list { return 280 * scale }
+        if layout == .list { return 316 * scale }
         return (page == .playback ? 196 : 220) * scale
     }
     static var rowPitch: CGFloat { rowPitch(scale: DroppyUI.typeScale) }

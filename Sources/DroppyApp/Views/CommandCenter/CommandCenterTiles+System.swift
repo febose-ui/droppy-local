@@ -64,7 +64,7 @@ struct StayAwakeCommandTile: View {
             symbol: "cup.and.saucer.fill",
             tint: awakeIsActive ? DroppyUI.mint : DroppyUI.textSecondary
         ) {
-            HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(awakePrimaryText)
                         .font(DroppyUI.bodyFont(.medium))
@@ -74,18 +74,12 @@ struct StayAwakeCommandTile: View {
                         .help(awakePrimaryText)
                     Text(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                         .font(DroppyUI.captionFont())
+                        .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                         .help(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                 }
-                Spacer(minLength: 2)
-                VStack(alignment: .trailing, spacing: 3) {
-                    Toggle(L10n.s("Stay awake"), isOn: $store.stayAwakeEnabled)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                        .tint(store.accentColor)
-                        .help(L10n.s("Keep the display and Mac awake while you work."))
-                        .accessibilityHint(L10n.s("Keep the display and Mac awake while you work."))
+                HStack(spacing: 6) {
                     Menu {
                         ForEach(StayAwakeDuration.allCases) { duration in
                             Button(duration.title) { store.stayAwakeDurationMinutes = duration.minutes }
@@ -93,6 +87,7 @@ struct StayAwakeCommandTile: View {
                     } label: {
                         Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
                             .font(DroppyUI.captionFont(.medium))
+                            .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                     }
                     .menuStyle(.borderlessButton)
@@ -100,6 +95,14 @@ struct StayAwakeCommandTile: View {
                     .help(L10n.s("Duration"))
                     .accessibilityLabel(L10n.s("Duration"))
                     .accessibilityValue(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
+                    Spacer(minLength: 2)
+                    Toggle(L10n.s("Stay awake"), isOn: $store.stayAwakeEnabled)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .tint(store.accentColor)
+                        .help(L10n.s("Keep the display and Mac awake while you work."))
+                        .accessibilityHint(L10n.s("Keep the display and Mac awake while you work."))
                 }
             }
         }
@@ -143,14 +146,15 @@ struct ConnectivityCommandTile: View {
                         .help(localizedNetworkName)
                 }
                 HStack(spacing: 5) {
-                    Image(systemName: "bluetooth")
+                    Image(systemName: "dot.radiowaves.left.and.right")
                         .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
                         .accessibilityHidden(true)
                     Text(L10n.s("Bluetooth needs a private API"))
                         .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .help(L10n.s("Bluetooth needs a private API"))
                     Spacer(minLength: 2)
                     Button {

@@ -62,6 +62,9 @@ struct AboutPane: View {
                             SSetUp(label: L10n.s("Export…"), chevron: false, action: exportSettings)
                             SSetUp(label: L10n.s("Import…"), chevron: false, action: importSettings)
                         }
+                        // Each setup button can expand to 260pt; keep the pair
+                        // at label width so "Transfer settings" never truncates.
+                        .fixedSize(horizontal: true, vertical: false)
                     }
                     SButtonRow(title: L10n.s("Reset panel size"), help: L10n.s("Return the island to its default size."), button: L10n.s("Reset…")) { confirmPanelReset = true }
                     SButtonRow(title: L10n.s("Hard reset"), help: L10n.s("Put the preferences in this window back to their defaults. Accent, surface and menu icon are kept."), button: L10n.s("Reset…")) { confirmReset = true }

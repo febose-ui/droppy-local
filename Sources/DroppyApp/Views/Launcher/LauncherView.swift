@@ -94,10 +94,12 @@ struct LauncherView: View {
                 Text(L10n.s("esc"))
                     .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
                     .background(DroppyUI.card, in: Capsule(style: .continuous))
-                    .frame(width: 28, height: 28)
+                    .frame(minWidth: 28, minHeight: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
