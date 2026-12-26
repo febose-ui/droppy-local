@@ -182,7 +182,7 @@ final class WindowSnapDropletService: ObservableObject, DropletStartable {
         guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success,
               let value,
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return unsafeBitCast(value, to: AXUIElement.self)
+        return unsafeDowncast(value, to: AXUIElement.self)
     }
 
     private func place(_ window: AXUIElement, at frame: CGRect) -> Bool {
