@@ -264,7 +264,7 @@ struct ShelfMusicPage: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: active)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.s("Playback position"))
-            .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
+            .accessibilityValue(L10n.f("%lld percent", Int((player.progress * 100).rounded())))
             .accessibilityAdjustableAction { direction in
                 guard canSeek else { return }
                 player.seek(toFraction: IslandAccessibility.seekFraction(

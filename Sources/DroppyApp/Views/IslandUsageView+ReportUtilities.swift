@@ -165,16 +165,17 @@ extension IslandUsageView {
     /// "Synced 2m ago", "Stale · 2h ago" past ten minutes. Pure display math —
     /// nothing here asks CLIProxyAPI for anything.
     static func freshness(forAge age: TimeInterval) -> Freshness {
-        let stale = age >= 10 * 60
+        let safeAge = (age.isFinite && age > 0) ? min(age, Double(Int32.max - 1) * 86_400) : 0
+        let stale = safeAge >= 10 * 60
         let relative: String
-        if age < 60 {
+        if safeAge < 60 {
             relative = L10n.s("just now")
-        } else if age < 3_600 {
-            relative = L10n.f("%@ ago", L10n.f("%lldm", max(1, Int(age / 60))))
-        } else if age < 86_400 {
-            relative = L10n.f("%@ ago", L10n.f("%lldh", max(1, Int(age / 3_600))))
+        } else if safeAge < 3_600 {
+            relative = L10n.f("%@ ago", L10n.f("%lldm", max(1, Int(safeAge / 60))))
+        } else if safeAge < 86_400 {
+            relative = L10n.f("%@ ago", L10n.f("%lldh", max(1, Int(safeAge / 3_600))))
         } else {
-            relative = L10n.f("%@ ago", L10n.f("%lldd", max(1, Int(age / 86_400))))
+            relative = L10n.f("%@ ago", L10n.f("%lldd", max(1, Int(safeAge / 86_400))))
         }
         return Freshness(
             label: stale ? L10n.f("Stale · %@", relative) : L10n.f("Synced %@", relative),
@@ -256,7 +257,7 @@ extension IslandUsageView {
         } else {
             remaining = nil
         }
-        guard let remaining else { return .none }
+        guard let remaining, remaining.isFinite else { return .none }
         return remaining > 0 ? .counting(remaining) : .resetting
     }
 
@@ -277,7 +278,8 @@ extension IslandUsageView {
 
     /// "2h 5m", "3d", "45m". Minutes round up so a countdown never shows "<1m".
     static func compactDuration(_ seconds: TimeInterval) -> String {
-        let totalMinutes = max(1, Int((seconds / 60).rounded(.up)))
+        let safeSeconds = (seconds.isFinite && seconds > 0) ? min(seconds, Double(Int32.max - 1) * 60) : 0
+        let totalMinutes = max(1, Int((safeSeconds / 60).rounded(.up)))
         let days = totalMinutes / 1_440
         let hours = (totalMinutes % 1_440) / 60
         let mins = totalMinutes % 60

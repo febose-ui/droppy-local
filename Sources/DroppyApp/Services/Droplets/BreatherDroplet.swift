@@ -20,7 +20,9 @@ enum BreatherSchedule {
     static func statusText(intervalMinutes: Int, focusActive: Bool, nextDate: Date?, now: Date) -> String {
         if focusActive { return L10n.s("Paused while a Focus is on.") }
         guard let nextDate else { return L10n.s("Breather is off.") }
-        let minutes = max(0, Int((nextDate.timeIntervalSince(now) / 60).rounded(.up)))
+        let raw = nextDate.timeIntervalSince(now)
+        let safe = (raw.isFinite && raw > 0) ? min(raw, Double(Int32.max - 1) * 60) : 0
+        let minutes = max(0, Int((safe / 60).rounded(.up)))
         if minutes <= 0 { return L10n.s("Time for a break.") }
         return L10n.f("Next break in %lld min · every %lld min.", minutes, clampedInterval(intervalMinutes))
     }

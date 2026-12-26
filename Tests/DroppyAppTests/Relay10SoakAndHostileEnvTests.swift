@@ -301,5 +301,49 @@ final class Relay10SoakAndHostileEnvTests: XCTestCase {
         let hostileStats = AgentStatsSummary(agentMinutes: .infinity, handsOnMinutes: .nan, stepIns: 0, commits: 0, sessions: 1)
         XCTAssertNil(hostileStats.leverage)
         XCTAssertEqual(hostileStats.handsOnText, "\u{2014}")
+
+        let extremePast = Date(timeIntervalSince1970: -1e25)
+        let extremeFuture = Date(timeIntervalSince1970: 1e25)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertFalse(NoteDates.ago(extremePast, now: now).isEmpty)
+        XCTAssertEqual(NoteDates.ago(extremeFuture, now: now), "just now")
+        XCTAssertFalse(ClipKind.ago(extremePast, now: now).isEmpty)
+        XCTAssertEqual(ClipKind.ago(extremeFuture, now: now), "Just now")
+        for invalid in [-10.0, -.infinity, .infinity, .nan] {
+            XCTAssertEqual(agentDuration(invalid), "0s")
+            XCTAssertEqual(agentShortElapsed(invalid, finished: false), "<1m")
+            XCTAssertFalse(IslandUsageView.freshness(forAge: invalid).stale)
+            XCTAssertFalse(IslandUsageView.compactDuration(invalid).isEmpty)
+        }
+        XCTAssertFalse(agentDuration(1e20).isEmpty)
+        XCTAssertFalse(agentShortElapsed(1e20, finished: true).isEmpty)
+        XCTAssertTrue(IslandUsageView.freshness(forAge: 1e20).stale)
+        XCTAssertFalse(IslandUsageView.compactDuration(1e20).isEmpty)
+        XCTAssertFalse(SettingsUsagePane.compactAge(since: extremePast, now: now).isEmpty)
+        XCTAssertEqual(SettingsUsagePane.compactAge(since: extremeFuture, now: now), "<1m")
+        XCTAssertFalse(BreatherSchedule.statusText(intervalMinutes: 30, focusActive: false, nextDate: extremeFuture, now: now).isEmpty)
+        XCTAssertTrue(DevinAgentReader.query(since: extremeFuture).contains("SELECT"))
+    }
+
+    func testDevinAgentReaderLockRejectsSymlinksAndOversizedFiles() throws {
+        let home = try makeTempFolder("devin-lock")
+        let locksDir = DevinAgentReader.locksDirectory(home: home)
+        try FileManager.default.createDirectory(at: locksDir, withIntermediateDirectories: true)
+
+        let outside = home.appendingPathComponent("outside.txt")
+        try "4242".write(to: outside, atomically: true, encoding: .utf8)
+        let symlinkLock = locksDir.appendingPathComponent("sym-session.lock")
+        try FileManager.default.createSymbolicLink(at: symlinkLock, withDestinationURL: outside)
+        XCTAssertNil(DevinAgentReader.lockPID(session: "sym-session", home: home),
+                     "symlinked lock files must be rejected")
+
+        let hugeLock = locksDir.appendingPathComponent("huge-session.lock")
+        try Data(repeating: 0x31, count: 4096).write(to: hugeLock)
+        XCTAssertNil(DevinAgentReader.lockPID(session: "huge-session", home: home),
+                     "oversized lock files must be rejected")
+
+        let validLock = locksDir.appendingPathComponent("good-session.lock")
+        try "4242\n".write(to: validLock, atomically: true, encoding: .utf8)
+        XCTAssertEqual(DevinAgentReader.lockPID(session: "good-session", home: home), 4242)
     }
 }

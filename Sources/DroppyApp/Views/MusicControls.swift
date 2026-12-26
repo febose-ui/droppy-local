@@ -27,8 +27,8 @@ struct IslandVolumeSlider: View {
     var enabled: Bool = true
     @State private var lastAudible: Double = 0.5
 
-    private var isMuted: Bool { player.volume <= 0.005 }
-    private var percent: Double { player.volume * 100 }
+    private var isMuted: Bool { !player.volume.isFinite || player.volume <= 0.005 }
+    private var percent: Double { player.volume.isFinite ? min(100, max(0, player.volume * 100)) : 0 }
     private var speaker: String {
         if isMuted { return "speaker.slash.fill" }
         switch player.volume {
@@ -72,7 +72,7 @@ struct IslandVolumeSlider: View {
     }
 
     private func remember(_ value: Double) {
-        if value > 0.005 { lastAudible = value }
+        if value.isFinite, value > 0.005 { lastAudible = min(1, value) }
     }
 
     private func toggleMute() {
@@ -100,7 +100,7 @@ private struct VolumeRuler: View {
     var body: some View {
         GeometryReader { proxy in
             let width = max(1, proxy.size.width)
-            let clamped = min(100, max(0, percent))
+            let clamped = percent.isFinite ? min(100, max(0, percent)) : 0
             ZStack(alignment: .bottomLeading) {
                 ticks(width: width, clamped: clamped)
                 pointer
@@ -121,7 +121,7 @@ private struct VolumeRuler: View {
         .help(L10n.s("Volume"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.s("Volume"))
-        .accessibilityValue(percent <= 0 ? L10n.s("Off") : L10n.f("%lld percent", Int(percent.rounded())))
+        .accessibilityValue((!percent.isFinite || percent <= 0) ? L10n.s("Off") : L10n.f("%lld percent", Int(min(100, max(0, percent)).rounded())))
         .accessibilityAdjustableAction { direction in
             guard enabled else { return }
             onChange(MusicVolumeKeyboard.adjustedPercent(current: percent, forward: direction == .increment))

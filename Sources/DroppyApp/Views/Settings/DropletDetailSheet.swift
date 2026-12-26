@@ -100,7 +100,7 @@ private struct AIStatsDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             if loaded {
                 let numbers: [(String, String)] = [
-                    (L10n.s("Agent time"), L10n.f("%lld min", Int(summary.agentMinutes.rounded()))),
+                    (L10n.s("Agent time"), L10n.f("%lld min", Int((summary.agentMinutes.isFinite && summary.agentMinutes > 0 ? min(summary.agentMinutes, Double(Int32.max - 1)) : 0).rounded()))),
                     (L10n.s("Hands on"), summary.handsOnText),
                     (L10n.s("Step-ins"), "\(summary.stepIns)"),
                     (L10n.s("Commits"), "\(summary.commits)"),

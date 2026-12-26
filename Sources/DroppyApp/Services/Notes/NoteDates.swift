@@ -341,7 +341,9 @@ enum NoteDue {
 
     /// "2h ago", "just now", "3d ago".
     static func ago(_ date: Date, now: Date = Date()) -> String {
-        let seconds = max(0, now.timeIntervalSince(date))
+        let raw = now.timeIntervalSince(date)
+        guard raw.isFinite, raw > 0 else { return "just now" }
+        let seconds = min(raw, Double(Int32.max - 1) * 86_400)
         if seconds < 60 { return "just now" }
         if seconds < 3600 { return "\(Int(seconds / 60))m ago" }
         if seconds < 86_400 { return "\(Int(seconds / 3600))h ago" }

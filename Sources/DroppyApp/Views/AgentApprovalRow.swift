@@ -317,7 +317,8 @@ private struct ChoiceButton: View {
 }
 
 func agentDuration(_ interval: TimeInterval, showsSeconds: Bool = true) -> String {
-    let total = max(0, Int(interval))
+    let clamped = (interval.isFinite && interval > 0) ? min(interval, Double(Int32.max - 1)) : 0
+    let total = Int(clamped)
     if total < 60 { return "\(total)s" }
     if total < 3600 { return showsSeconds ? "\(total / 60)m \(total % 60)s" : "\(total / 60)m" }
     if total < 86400 { return "\(total / 3600)h \((total % 3600) / 60)m" }
@@ -327,7 +328,8 @@ func agentDuration(_ interval: TimeInterval, showsSeconds: Bool = true) -> Strin
 /// A row's time: "<1m", "4m", "1h 5m", "2d" while working; "4m ago" once it
 /// finished. Minutes only, so the text changes at most once a minute.
 func agentShortElapsed(_ interval: TimeInterval, finished: Bool) -> String {
-    let total = max(0, Int(interval))
+    let clamped = (interval.isFinite && interval > 0) ? min(interval, Double(Int32.max - 1)) : 0
+    let total = Int(clamped)
     if total < 60 { return finished ? L10n.s("just now") : "<1m" }
     let text = total < 3600 ? "\(total / 60)m"
         : total < 86400 ? "\(total / 3600)h \((total % 3600) / 60)m"

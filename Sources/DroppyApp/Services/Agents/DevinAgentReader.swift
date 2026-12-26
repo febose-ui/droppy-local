@@ -28,7 +28,9 @@ enum DevinAgentReader {
     /// can run longer than the activity horizon without new rows, so liveness
     /// must not depend on `last_activity_at` alone.
     static func query(since: Date) -> String {
-        let seconds = Int64(since.timeIntervalSince1970)
+        let raw = since.timeIntervalSince1970
+        let clamped = raw.isFinite ? min(Double(Int64.max / 2), max(Double(Int64.min / 2), raw)) : 0
+        let seconds = Int64(clamped)
         return """
         SELECT s.id AS id, s.title AS title, s.working_directory AS directory, s.model AS model, \
         s.created_at AS created, s.last_activity_at AS updated, \
@@ -102,10 +104,14 @@ enum DevinAgentReader {
         // the filename so a hostile id can't escape the locks directory.
         guard !id.isEmpty, !id.contains("/"), !id.contains("..") else { return nil }
         let url = locksDirectory(home: home).appendingPathComponent("\(id).lock")
-        guard let data = fileManager.contents(atPath: url.path),
+        guard let attrs = try? fileManager.attributesOfItem(atPath: url.path),
+              (attrs[.type] as? FileAttributeType) == .typeRegular,
+              let size = (attrs[.size] as? NSNumber)?.int64Value,
+              size > 0, size <= 1024,
+              let data = fileManager.contents(atPath: url.path),
               let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
               let pid = Int32(text), pid > 0 else { return nil }
-        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        let modified = (attrs[.modificationDate] as? Date) ?? .distantPast
         return (pid, modified)
     }
 

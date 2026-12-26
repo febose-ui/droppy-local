@@ -6,7 +6,8 @@ struct MenuBarStatsStrip: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let cpuPercent = Int((stats.cpuUsageFraction * 100).rounded())
+        let clampedCPU = stats.cpuUsageFraction.isFinite ? min(1, max(0, stats.cpuUsageFraction)) : 0
+        let cpuPercent = Int((clampedCPU * 100).rounded())
         Group {
             if DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: dynamicTypeSize)) {
                 VStack(alignment: .leading, spacing: 4) {

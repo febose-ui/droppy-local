@@ -265,7 +265,9 @@ extension SettingsUsagePane {
     static let quotaStaleAfter: TimeInterval = 10 * 60
 
     static func compactAge(since date: Date, now: Date) -> String {
-        let seconds = max(0, now.timeIntervalSince(date))
+        let raw = now.timeIntervalSince(date)
+        guard raw.isFinite, raw > 0 else { return "<1m" }
+        let seconds = min(raw, Double(Int32.max - 1) * 60)
         if seconds < 60 { return "<1m" }
         let minutes = Int(seconds / 60)
         if minutes < 60 { return "\(minutes)m" }

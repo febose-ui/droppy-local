@@ -92,7 +92,9 @@ enum ClipKind: Equatable {
 
     /// "Just now", "2 min. ago", "3 hr. ago", then days.
     static func ago(_ date: Date, now: Date = Date()) -> String {
-        let seconds = max(0, now.timeIntervalSince(date))
+        let raw = now.timeIntervalSince(date)
+        guard raw.isFinite, raw > 0 else { return "Just now" }
+        let seconds = min(raw, Double(Int32.max - 1) * 86_400)
         if seconds < 60 { return "Just now" }
         if seconds < 3600 { return "\(Int(seconds / 60)) min. ago" }
         if seconds < 86400 { return "\(Int(seconds / 3600)) hr. ago" }
