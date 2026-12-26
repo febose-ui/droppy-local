@@ -41,13 +41,15 @@ struct AgentStatsSummary: Equatable, Sendable {
     /// Agent time divided by hands-on time; nil when hands-on is unmeasured or
     /// zero, so the UI never invents a leverage number.
     var leverage: Double? {
-        guard let handsOnMinutes, handsOnMinutes > 0 else { return nil }
-        return agentMinutes / handsOnMinutes
+        guard let handsOnMinutes, handsOnMinutes.isFinite, agentMinutes.isFinite, handsOnMinutes > 0 else { return nil }
+        let ratio = agentMinutes / handsOnMinutes
+        return ratio.isFinite ? ratio : nil
     }
 
     var handsOnText: String {
-        guard let handsOnMinutes else { return "\u{2014}" }
-        return "\(Int(handsOnMinutes.rounded())) min"
+        guard let handsOnMinutes, handsOnMinutes.isFinite else { return "\u{2014}" }
+        let clamped = min(max(0, handsOnMinutes), Double(Int32.max - 1))
+        return "\(Int(clamped.rounded())) min"
     }
 }
 

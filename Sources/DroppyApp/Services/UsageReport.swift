@@ -210,7 +210,9 @@ enum UsageFormatting {
     }
 
     static func minutes(_ value: Double) -> String {
-        let rounded = Int(value.rounded())
+        guard value.isFinite, value > 0 else { return "0 min" }
+        let clamped = min(value, Double(Int32.max - 1))
+        let rounded = Int(clamped.rounded())
         if rounded >= 120 {
             let hours = rounded / 60
             let mins = rounded % 60

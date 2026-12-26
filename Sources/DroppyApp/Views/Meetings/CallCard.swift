@@ -136,8 +136,10 @@ struct CallCard: View {
         .accessibilityValue(unavailable == nil ? "" : L10n.s("Unavailable"))
     }
 
-    private static func clock(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds.rounded())
+    static func clock(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds > 0 else { return "0:00" }
+        let clamped = min(seconds, Double(Int32.max - 1))
+        let total = Int(clamped.rounded())
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 }

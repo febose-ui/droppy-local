@@ -282,4 +282,24 @@ final class Relay10SoakAndHostileEnvTests: XCTestCase {
             XCTAssertEqual(actual, expected, "clipboard fast search disagreed with reference for query '\(query)'")
         }
     }
+
+    // MARK: - 6. Hostile numeric / timestamp boundaries never trap
+
+    func testHostileTimestampsAndNonFiniteMetricsClampSafely() {
+        XCTAssertEqual(DropRecipeOutputSignet.nanoseconds(for: .distantFuture), Int64.max)
+        XCTAssertEqual(DropRecipeOutputSignet.nanoseconds(for: .distantPast), Int64.min)
+        XCTAssertEqual(DropRecipeOutputSignet.nanoseconds(for: Date(timeIntervalSince1970: 1_700_000_000)), 1_700_000_000_000_000_000)
+
+        for invalid in [-5.0, -.infinity, .infinity, .nan] {
+            XCTAssertEqual(CallCard.clock(invalid), "0:00")
+            XCTAssertEqual(UsageFormatting.minutes(invalid), "0 min")
+        }
+        XCTAssertEqual(CallCard.clock(125), "2:05")
+        XCTAssertFalse(CallCard.clock(1e20).isEmpty)
+        XCTAssertFalse(UsageFormatting.minutes(1e20).isEmpty)
+
+        let hostileStats = AgentStatsSummary(agentMinutes: .infinity, handsOnMinutes: .nan, stepIns: 0, commits: 0, sessions: 1)
+        XCTAssertNil(hostileStats.leverage)
+        XCTAssertEqual(hostileStats.handsOnText, "\u{2014}")
+    }
 }
