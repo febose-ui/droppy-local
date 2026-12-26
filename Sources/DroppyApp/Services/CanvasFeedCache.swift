@@ -24,8 +24,14 @@ enum CanvasFeedCache {
     /// is no usable cache: missing, unreadable, malformed, or demo data (the
     /// sync serves sample assignments before a feed is configured, and those
     /// must never show up as real homework).
+    static let maxFeedBytes = 16 * 1024 * 1024
+
     static func events(atPath path: String) -> [[String: Any]]? {
-        guard let data = FileManager.default.contents(atPath: path) else { return nil }
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+              (attrs[.type] as? FileAttributeType) == .typeRegular,
+              let size = (attrs[.size] as? NSNumber)?.int64Value,
+              size > 0, size <= Int64(maxFeedBytes),
+              let data = FileManager.default.contents(atPath: path) else { return nil }
         return events(from: data)
     }
 
@@ -66,6 +72,11 @@ enum CanvasFeedCache {
     }
 
     private static func isDay(_ text: String) -> Bool {
-        text.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
+        let bytes = Array(text.utf8)
+        guard bytes.count == 10, bytes[4] == 45, bytes[7] == 45 else { return false }
+        for index in [0, 1, 2, 3, 5, 6, 8, 9] {
+            if bytes[index] < 48 || bytes[index] > 57 { return false }
+        }
+        return true
     }
 }

@@ -126,7 +126,7 @@ final class NotesDatabase: @unchecked Sendable {
         guard exec("BEGIN IMMEDIATE") else { return false }
         var ok = true
         for note in changed {
-            let data = next[note.id]!
+            guard let data = next[note.id] else { continue }
             ok = ok && run("""
             INSERT INTO notes(id, sort_index, created_at, due_at, completed_at, is_completed, data) VALUES(?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET sort_index = excluded.sort_index, created_at = excluded.created_at, due_at = excluded.due_at,

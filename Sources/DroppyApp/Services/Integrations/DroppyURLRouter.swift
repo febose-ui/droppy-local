@@ -65,7 +65,7 @@ enum DroppyURLRouter {
 
         switch (host, path) {
         case ("open", "/island"):
-            guard keys.isEmpty else { return .failure(.unexpectedQueryKey(keys.sorted().first!)) }
+            if let extra = keys.sorted().first { return .failure(.unexpectedQueryKey(extra)) }
             return .success(.openIsland)
 
         case ("open", "/settings"):
@@ -73,14 +73,14 @@ enum DroppyURLRouter {
                 return .success(.openSettings)
             }
             guard keys == ["route"] else {
-                let extra = keys.subtracting(["route"]).sorted().first!
-                return .failure(.unexpectedQueryKey(extra))
+                if let extra = keys.subtracting(["route"]).sorted().first {
+                    return .failure(.unexpectedQueryKey(extra))
+                }
+                return .failure(.missingValue("route"))
             }
-            let values = items.filter { $0.name == "route" }.compactMap(\.value)
-            if values.isEmpty { return .failure(.missingValue("route")) }
-            guard values.count == 1, let rawRoute = values.first else {
-                return .failure(.duplicateValue("route"))
-            }
+            let rawItems = items.filter { $0.name == "route" }
+            guard rawItems.count == 1 else { return .failure(.duplicateValue("route")) }
+            guard let rawRoute = rawItems[0].value else { return .failure(.missingValue("route")) }
             guard let route = SettingsRoute(rawValue: rawRoute) else {
                 return .failure(.invalidTab)
             }
@@ -91,9 +91,9 @@ enum DroppyURLRouter {
                 if let extra = keys.subtracting(["tab"]).sorted().first { return .failure(.unexpectedQueryKey(extra)) }
                 return .failure(.missingValue("tab"))
             }
-            let values = items.filter { $0.name == "tab" }.compactMap(\.value)
-            if values.isEmpty { return .failure(.missingValue("tab")) }
-            guard values.count == 1, let tab = values.first else { return .failure(.duplicateValue("tab")) }
+            let rawItems = items.filter { $0.name == "tab" }
+            guard rawItems.count == 1 else { return .failure(.duplicateValue("tab")) }
+            guard let tab = rawItems[0].value else { return .failure(.missingValue("tab")) }
             guard allowedTabs.contains(tab) else { return .failure(.invalidTab) }
             return .success(.openPage(tab: tabAliases[tab] ?? tab))
 
@@ -120,9 +120,9 @@ enum DroppyURLRouter {
                 if let extra = keys.subtracting(["text"]).sorted().first { return .failure(.unexpectedQueryKey(extra)) }
                 return .failure(.missingValue("text"))
             }
-            let values = items.compactMap { $0.name == "text" ? $0.value : nil }
-            if values.isEmpty { return .failure(.missingValue("text")) }
-            guard values.count == 1, let text = values.first else { return .failure(.duplicateValue("text")) }
+            let rawItems = items.filter { $0.name == "text" }
+            guard rawItems.count == 1 else { return .failure(.duplicateValue("text")) }
+            guard let text = rawItems[0].value else { return .failure(.missingValue("text")) }
             guard !text.isEmpty else { return .failure(.emptyText) }
             guard text.count <= maxTextCharacters else { return .failure(.textTooLong) }
             return .success(.copyText(text))

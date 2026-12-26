@@ -158,4 +158,22 @@ final class Pass24CanvasFeedTests: XCTestCase {
         XCTAssertEqual(events?.first?["category"] as? String, "canvas-homework")
         XCTAssertEqual(events?.first?["startTime"] as? String, "09:00")
     }
+
+    func testFeedCacheRejectsSymlinksAndNonASCIIOrMalformedDates() throws {
+        let realFeed = try cache([assignment("sym", 1)])
+        let link = try directory().appendingPathComponent("canvas-link.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: realFeed)
+        XCTAssertNil(CanvasFeedCache.events(atPath: link.path),
+                     "symlinked canvas cache must be rejected")
+
+        let badDates = Data("""
+        {"events":[
+            {"id":"canvas:a","date":"2026-12-09","title":"OK"},
+            {"id":"canvas:b","date":"2026/12/09","title":"Slashes"},
+            {"id":"canvas:c","date":"2026-12-0a","title":"Alpha"},
+            {"id":"canvas:d","date":"2026-12-090","title":"Too long"}
+        ],"demo":false}
+        """.utf8)
+        XCTAssertEqual(CanvasFeedCache.events(from: badDates)?.compactMap { $0["id"] as? String }, ["canvas:a"])
+    }
 }

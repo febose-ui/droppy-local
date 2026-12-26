@@ -27,7 +27,7 @@ final class ShortcutCenter: ObservableObject {
         var result: [ShortcutAction: KeyCombo] = [:]
         for action in ShortcutAction.allCases {
             let stored = defaults.string(forKey: action.storageKey)
-            let combo = stored == nil ? action.defaultCombo : KeyCombo(stored: stored!)
+            let combo: KeyCombo? = if let stored { KeyCombo(stored: stored) } else { action.defaultCombo }
             if let combo { result[action] = combo }
         }
         return result

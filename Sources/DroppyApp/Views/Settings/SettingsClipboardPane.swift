@@ -193,7 +193,7 @@ struct ClipboardPane: View {
     private func importHistory() {
         guard let url = chooseImportFile(message: L10n.s("Choose a clipboard history export")) else { return }
         let loader = OffMainValueLoader<[String]?> {
-            guard let data = try? Data(contentsOf: url) else { return nil }
+            guard let data = Self.readBoundedImport(from: url) else { return nil }
             return ClipboardService.parseImport(data)
         }
         let ticket = loader.loadFresh()
@@ -230,7 +230,7 @@ struct ClipboardPane: View {
     private func importMaccy() {
         guard let url = chooseImportFile(message: L10n.s("Choose a Maccy history export")) else { return }
         let loader = OffMainValueLoader<[String]> {
-            ClipImporters.parseMaccy((try? Data(contentsOf: url)) ?? Data())
+            ClipImporters.parseMaccy(Self.readBoundedImport(from: url) ?? Data())
         }
         finishImport(loader: loader, source: .maccy, fileName: url.lastPathComponent)
     }
@@ -241,7 +241,7 @@ struct ClipboardPane: View {
         let isDatabase = ["sqlite", "sqlite3", "db"].contains(url.pathExtension.lowercased())
         let loader = OffMainValueLoader<[String]> {
             if isDatabase { return ClipImporters.raycastDatabaseTexts(database: url) }
-            return ClipImporters.parseRaycastExport((try? Data(contentsOf: url)) ?? Data())
+            return ClipImporters.parseRaycastExport(Self.readBoundedImport(from: url) ?? Data())
         }
         finishImport(loader: loader, source: .raycast, fileName: url.lastPathComponent)
     }
@@ -256,6 +256,13 @@ struct ClipboardPane: View {
             model.show(added == 0 ? L10n.f("No new clips in %@", fileName)
                                   : L10n.f(added == 1 ? "Imported %lld clip from %@" : "Imported %lld clips from %@", added, source.label))
         }
+    }
+
+    nonisolated private static func readBoundedImport(from url: URL, maxBytes: Int = 50 * 1024 * 1024) -> Data? {
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              values.isRegularFile == true,
+              let size = values.fileSize, size > 0, size <= maxBytes else { return nil }
+        return try? Data(contentsOf: url)
     }
 }
 

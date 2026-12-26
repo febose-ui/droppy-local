@@ -172,8 +172,15 @@ enum SettingsTransfer {
     /// `applyLanguage` re-applies an imported `settings.language` immediately;
     /// inject a recorder in tests — a test-domain import has no live locale to
     /// retarget, so the seam exists instead of a `.droppy`-only call.
+    static let maxImportBytes = 10 * 1024 * 1024
+
     static func importSettings(from url: URL, defaults: UserDefaults = .droppy,
-                               applyLanguage: ((String) -> Void)? = nil) throws {
+                               applyLanguage: ((String) -> Void)? = nil,
+                               maxBytes: Int = maxImportBytes) throws {
+        let valuesMeta = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard valuesMeta.isRegularFile == true,
+              let fileSize = valuesMeta.fileSize,
+              fileSize > 0, fileSize <= maxBytes else { throw Failure.notSettings }
         let data = try Data(contentsOf: url)
         guard let values = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.notSettings }
         let settings = values.filter { $0.key.hasPrefix("settings.") }

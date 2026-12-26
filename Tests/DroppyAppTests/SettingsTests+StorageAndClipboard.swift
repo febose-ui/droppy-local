@@ -75,6 +75,13 @@ extension SettingsTests {
         XCTAssertThrowsError(try SettingsTransfer.importSettings(from: url, defaults: freshDefaults()))
     }
 
+    func testImportRejectsOversizedFileBeforeReading() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(#"{"settings.export.version":1,"settings.a":"value"}"#.utf8).write(to: url)
+        XCTAssertThrowsError(try SettingsTransfer.importSettings(from: url, defaults: freshDefaults(), maxBytes: 16))
+    }
+
     func testResetLeavesOtherDataAlone() {
         let defaults = freshDefaults()
         defaults.set(true, forKey: "settings.a")
