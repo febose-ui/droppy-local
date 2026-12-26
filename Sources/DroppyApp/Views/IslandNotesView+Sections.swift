@@ -83,8 +83,14 @@ extension IslandNotesView {
                 .transition(handoffTransition)
             }
         }
-        .onChange(of: agents.sessions.map(\.id) + agents.sessions.map { $0.isWorking ? "w" : "i" }) { _, _ in
-            recordFinishedHandoffs(agents.sessions)
+        .onReceive(agents.$sessions) { sessions in
+            let hasHandoffs = handoffNoteID != nil || store.notes.contains(where: { $0.handoff != nil })
+            guard hasHandoffs else { return }
+            let digest = sessions.map { "\($0.id):\($0.isWorking ? "w" : "i")" }.joined(separator: "|")
+            if digest != handoffSessionsDigest {
+                handoffSessionsDigest = digest
+            }
+            recordFinishedHandoffs(sessions)
         }
     }
 
@@ -153,7 +159,7 @@ extension IslandNotesView {
                                          tint: Color = .white.opacity(0.45), total: Int? = nil,
                                          @ViewBuilder trailing: () -> Trailing = { EmptyView() }) -> some View {
         if !notes.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            LazyVStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(title)
                         .font(DroppyUI.bodyFont(.semibold))

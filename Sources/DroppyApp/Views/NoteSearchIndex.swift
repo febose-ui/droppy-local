@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Incremental folded-document cache for Notes search. A note's searchable
@@ -12,6 +13,8 @@ final class NoteSearchIndex {
     private struct Entry {
         let note: IslandNote
         let document: String
+        let utf8: [UInt8]
+        let isASCII: Bool
     }
 
     private var cache: [UUID: Entry] = [:]
@@ -28,9 +31,9 @@ final class NoteSearchIndex {
         let words = Self.foldedWords(query)
         guard !words.isEmpty else {
             lastFoldedQuery = ""
-            lastMatchIDs = Set(notes.map(\.id))
+            lastMatchIDs = []
             lastCandidateCount = 0
-            hasQueryBase = true
+            hasQueryBase = false
             return notes
         }
 
@@ -45,6 +48,11 @@ final class NoteSearchIndex {
         let candidates = canNarrow ? notes.filter { lastMatchIDs.contains($0.id) } : notes
         lastCandidateCount = candidates.count
 
+        let preparedWords: [(text: String, utf8: [UInt8], isASCII: Bool)] = words.map { word in
+            let bytes = Array(word.utf8)
+            return (word, bytes, bytes.allSatisfy { $0 < 0x80 })
+        }
+
         var matches: [IslandNote] = []
         matches.reserveCapacity(candidates.count)
         for note in candidates {
@@ -52,10 +60,25 @@ final class NoteSearchIndex {
             if let cached = cache[note.id], cached.note == note {
                 entry = cached
             } else {
-                entry = Entry(note: note, document: Self.document(for: note))
+                let doc = Self.document(for: note)
+                let bytes = Array(doc.utf8)
+                entry = Entry(note: note, document: doc, utf8: bytes, isASCII: bytes.allSatisfy { $0 < 0x80 })
                 cache[note.id] = entry
             }
-            if words.allSatisfy({ entry.document.contains($0) }) {
+            var allMatched = true
+            for word in preparedWords {
+                if entry.isASCII && word.isASCII {
+                    let matched = word.utf8.withUnsafeBufferPointer { needle in
+                        guard let needleBase = needle.baseAddress, !needle.isEmpty else { return true }
+                        return ClipboardService.utf8Contains(entry.utf8, needleBase: needleBase, needleCount: needle.count)
+                    }
+                    if !matched { allMatched = false; break }
+                } else if !entry.document.contains(word.text) {
+                    allMatched = false
+                    break
+                }
+            }
+            if allMatched {
                 matches.append(note)
             }
         }
@@ -63,9 +86,12 @@ final class NoteSearchIndex {
         // Full passes see every live note, so use them to evict deleted ids.
         // Narrow passes deliberately keep the rest: backspacing may need them.
         if !canNarrow {
-            cache = Dictionary(uniqueKeysWithValues: notes.compactMap { note in
-                cache[note.id].map { (note.id, $0) }
-            })
+            var nextCache: [UUID: Entry] = [:]
+            nextCache.reserveCapacity(notes.count)
+            for note in notes {
+                if let entry = cache[note.id] { nextCache[note.id] = entry }
+            }
+            cache = nextCache
         } else if cache.count > max(64, notes.count * 2) {
             let live = Set(notes.map(\.id))
             cache = cache.filter { live.contains($0.key) }

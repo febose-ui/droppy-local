@@ -185,6 +185,7 @@ struct IslandClipboardView: View {
 
     var body: some View {
         let filtered = clipboard.filteredItems
+        let filteredRevision = clipboard.filteredRevision
         return IslandPageTemplate(
             icon: "doc.on.clipboard.fill",
             iconTint: Self.tint,
@@ -205,11 +206,13 @@ struct IslandClipboardView: View {
             island.isEditingText = focused == .search
             island.lastInteraction = Date()
         }
-        .onChange(of: filtered.map(\.id)) { _, ids in
-            if let selectedClipID, !ids.contains(selectedClipID) { self.selectedClipID = nil }
+        .onChange(of: filteredRevision) { _, _ in
+            if let selectedClipID, !clipboard.filteredItems.contains(where: { $0.id == selectedClipID }) {
+                self.selectedClipID = nil
+            }
         }
-        .onChange(of: clipboard.items) { _, newItems in
-            availability.reconcile(with: newItems)
+        .onChange(of: clipboard.itemsRevision) { _, _ in
+            availability.reconcile(with: clipboard.items)
         }
         .onAppear {
             sourceIcons.startObserving()
@@ -222,7 +225,7 @@ struct IslandClipboardView: View {
             availability.cancelAll()
             sourceIcons.stopObserving()
         }
-        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: SettingsKey.clipboardAnimationSpeed), dampingFraction: 0.85), reduceMotion: reduceMotion), value: filtered.map(\.id))
+        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: SettingsKey.clipboardAnimationSpeed), dampingFraction: 0.85), reduceMotion: reduceMotion), value: filteredRevision)
     }
 
     // MARK: Header
@@ -445,7 +448,7 @@ struct IslandClipboardView: View {
                 focus = .search
             }
         default:
-            let ids = filtered.map(\.id)
+            let ids = clipboard.filteredItemIDs
             guard let target = ClipKeyboardNavigation.targetID(ids: ids, selected: selectedClipID, key: press.key, columns: columns) else {
                 return .ignored
             }

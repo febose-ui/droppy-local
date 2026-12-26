@@ -84,6 +84,7 @@ public final class ClipboardService: ObservableObject {
     }
     var filteredCacheKey: FilteredCacheKey?
     var filteredCacheItems: [ClipboardItem] = []
+    var filteredRevision: UInt64 = 0
     /// Incremental-search state: when the query grows by typing, substring
     /// containment is monotonic, so only the survivors of the previous pass
     /// can still match. This is the previous pre-ordering result set plus the
@@ -94,6 +95,7 @@ public final class ClipboardService: ObservableObject {
     var narrowingResult: [Int] = []
     var lastSearchCandidateCount = 0
     var filteredCacheIDs: [UUID] = []
+    var filteredCacheIDsRevision: UInt64 = 0
     struct TodaysFilesCacheKey: Equatable {
         let revision: UInt64
         let startOfDay: Date
@@ -105,7 +107,15 @@ public final class ClipboardService: ObservableObject {
     var countCacheRevision: UInt64?
     var countCache: [ClipboardItemType: Int] = [:]
     var searchDocumentRevision: UInt64?
-    var searchDocumentCache: [(key: ClipboardSearchDocumentKey, text: String)] = []
+    struct SearchDocument {
+        let key: ClipboardSearchDocumentKey
+        let text: String
+        let utf8: [UInt8]
+        let asciiLow: UInt64
+        let asciiHigh: UInt64
+        let isASCII: Bool
+    }
+    var searchDocumentCache: [SearchDocument] = []
     struct PendingRemoval {
         let text: String
         let type: ClipboardItemType

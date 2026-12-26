@@ -54,27 +54,30 @@ enum ScheduleDayNavigationLayout {
     static let returnTargetWidth: CGFloat = 52
 }
 
-/// Isolated observer for battery updates so SystemStatsService ticks never
-/// invalidate the Schedule timetable or week strip.
+/// Isolated observer for battery updates so SystemStatsService CPU/memory ticks
+/// never invalidate the Schedule timetable, week strip, or even this pill.
 private struct ScheduleBatteryPill: View {
-    @ObservedObject private var stats = SystemStatsService.shared
+    @State private var battery = SystemStatsService.shared.battery
 
     var body: some View {
-        if stats.battery.hasBattery {
-            HStack(spacing: 3) {
-                Image(systemName: stats.battery.symbolName)
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
-                Text(L10n.f("%lld%%", stats.battery.level))
-                    .font(DroppyUI.number(9, .medium))
-                    .foregroundStyle(DroppyUI.textSecondary)
+        Group {
+            if battery.hasBattery {
+                HStack(spacing: 3) {
+                    Image(systemName: battery.symbolName)
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
+                    Text(L10n.f("%lld%%", battery.level))
+                        .font(DroppyUI.number(9, .medium))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(battery.isCharging ? L10n.f("Battery %lld percent, charging", battery.level) : L10n.f("Battery %lld percent", battery.level))
+                .padding(.horizontal, 6.5)
+                .padding(.vertical, 3)
+                .background(Color.white.opacity(0.06), in: Capsule())
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(stats.battery.isCharging ? L10n.f("Battery %lld percent, charging", stats.battery.level) : L10n.f("Battery %lld percent", stats.battery.level))
-            .padding(.horizontal, 6.5)
-            .padding(.vertical, 3)
-            .background(Color.white.opacity(0.06), in: Capsule())
         }
+        .onReceive(SystemStatsService.shared.$battery.removeDuplicates()) { battery = $0 }
     }
 }
 

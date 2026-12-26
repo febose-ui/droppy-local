@@ -62,25 +62,202 @@ enum HomeworkBoard {
         }
     }
 
+    private struct BucketBounds {
+        let now: Date
+        let startOfTomorrow: Date
+        let startOfDayAfterTomorrow: Date
+        let startOfNextWeek: Date
+
+        init(now: Date, calendar: Calendar) {
+            let today = calendar.startOfDay(for: now)
+            self.now = now
+            self.startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(24 * 3600)
+            self.startOfDayAfterTomorrow = calendar.date(byAdding: .day, value: 2, to: today) ?? today.addingTimeInterval(48 * 3600)
+            self.startOfNextWeek = calendar.date(byAdding: .day, value: 7, to: today) ?? today.addingTimeInterval(7 * 24 * 3600)
+        }
+
+        func bucket(_ due: Date) -> HomeworkBucket {
+            if due < now { return .overdue }
+            if due < startOfTomorrow { return .today }
+            if due < startOfDayAfterTomorrow { return .tomorrow }
+            if due < startOfNextWeek { return .thisWeek }
+            return .later
+        }
+    }
+
+    static func partition(_ items: [CalendarEntry], isDone: (CalendarEntry) -> Bool) -> (pending: [CalendarEntry], done: [CalendarEntry]) {
+        var pending: [CalendarEntry] = []
+        var done: [CalendarEntry] = []
+        pending.reserveCapacity(items.count)
+        for item in items {
+            if isDone(item) {
+                done.append(item)
+            } else {
+                pending.append(item)
+            }
+        }
+        return (pending, done)
+    }
+
+    /// True when entries are already in `sorted(_:)` order — avoids redundant
+    /// O(N log N) copies/sorts when `store.allHomework` already sorted them.
+    private static func isAlreadySorted(_ items: [CalendarEntry]) -> Bool {
+        guard items.count > 1 else { return true }
+        for index in 1..<items.count {
+            let lhs = items[index - 1]
+            let rhs = items[index]
+            if lhs.start > rhs.start { return false }
+            if lhs.start == rhs.start && lhs.title > rhs.title { return false }
+        }
+        return true
+    }
+
     /// Soonest first; ties keep a stable order by title.
     static func sorted(_ items: [CalendarEntry]) -> [CalendarEntry] {
-        items.sorted { lhs, rhs in
+        guard !isAlreadySorted(items) else { return items }
+        return items.sorted { lhs, rhs in
             lhs.start != rhs.start ? lhs.start < rhs.start : lhs.title < rhs.title
         }
     }
 
-    static func groups(_ pending: [CalendarEntry], now: Date, calendar: Calendar = .current) -> [(bucket: HomeworkBucket, items: [CalendarEntry])] {
-        let ordered = sorted(pending)
-        return HomeworkBucket.allCases.compactMap { bucket in
-            let items = ordered.filter { Self.bucket($0.start, now: now, calendar: calendar) == bucket }
-            return items.isEmpty ? nil : (bucket, items)
+    enum FlatRow: Identifiable, Sendable {
+        case header(HomeworkBucket, count: Int)
+        case entry(CalendarEntry)
+
+        var id: String {
+            switch self {
+            case .header(let bucket, _): "hdr-\(bucket.rawValue)"
+            case .entry(let entry): entry.id
+            }
         }
+    }
+
+    struct BoardSnapshot {
+        let pendingCount: Int
+        let done: [CalendarEntry]
+        let overdueCount: Int
+        let dueThisWeekCount: Int
+        let tonightCount: Int
+        let visiblePendingIDs: [String]
+        let visiblePendingCount: Int
+        let flatRows: [FlatRow]
+    }
+
+    /// Single-pass partition, counts, grouping, and flat lazy-row projection
+    /// for `IslandHomeworkView` so 300+ assignments never trigger repeated
+    /// calendar/sort passes or nested SwiftUI `ForEach` eager materialization.
+    static func snapshot(
+        _ all: [CalendarEntry],
+        isDone: (CalendarEntry) -> Bool,
+        tonightOnly: Bool,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> BoardSnapshot {
+        let ordered = sorted(all)
+        let bounds = BucketBounds(now: now, calendar: calendar)
+        var done: [CalendarEntry] = []
+        var overdue: [CalendarEntry] = []
+        var today: [CalendarEntry] = []
+        var tomorrow: [CalendarEntry] = []
+        var thisWeek: [CalendarEntry] = []
+        var later: [CalendarEntry] = []
+        var pendingCount = 0
+
+        for item in ordered {
+            if isDone(item) {
+                done.append(item)
+                continue
+            }
+            pendingCount += 1
+            switch bounds.bucket(item.start) {
+            case .overdue: overdue.append(item)
+            case .today: today.append(item)
+            case .tomorrow: tomorrow.append(item)
+            case .thisWeek: thisWeek.append(item)
+            case .later: later.append(item)
+            }
+        }
+
+        let overdueCount = overdue.count
+        let tonightCount = overdueCount + today.count
+        let dueThisWeekCount = tonightCount + tomorrow.count + thisWeek.count
+        let visiblePendingCount = tonightOnly ? tonightCount : pendingCount
+
+        var flatRows: [FlatRow] = []
+        var visiblePendingIDs: [String] = []
+        flatRows.reserveCapacity(visiblePendingCount + 5)
+        visiblePendingIDs.reserveCapacity(visiblePendingCount)
+
+        func appendBucket(_ bucket: HomeworkBucket, _ entries: [CalendarEntry]) {
+            guard !entries.isEmpty else { return }
+            flatRows.append(.header(bucket, count: entries.count))
+            for entry in entries {
+                flatRows.append(.entry(entry))
+                visiblePendingIDs.append(entry.id)
+            }
+        }
+
+        appendBucket(.overdue, overdue)
+        appendBucket(.today, today)
+        if !tonightOnly {
+            appendBucket(.tomorrow, tomorrow)
+            appendBucket(.thisWeek, thisWeek)
+            appendBucket(.later, later)
+        }
+
+        return BoardSnapshot(
+            pendingCount: pendingCount,
+            done: done,
+            overdueCount: overdueCount,
+            dueThisWeekCount: dueThisWeekCount,
+            tonightCount: tonightCount,
+            visiblePendingIDs: visiblePendingIDs,
+            visiblePendingCount: visiblePendingCount,
+            flatRows: flatRows
+        )
+    }
+
+    static func hasTonight(_ pending: [CalendarEntry], now: Date, calendar: Calendar = .current) -> Bool {
+        guard !pending.isEmpty else { return false }
+        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+            ?? calendar.startOfDay(for: now).addingTimeInterval(24 * 3600)
+        return pending.contains { $0.start < startOfTomorrow }
+    }
+
+    static func groups(_ pending: [CalendarEntry], now: Date, calendar: Calendar = .current) -> [(bucket: HomeworkBucket, items: [CalendarEntry])] {
+        guard !pending.isEmpty else { return [] }
+        let bounds = BucketBounds(now: now, calendar: calendar)
+        let ordered = sorted(pending)
+        var overdue: [CalendarEntry] = []
+        var today: [CalendarEntry] = []
+        var tomorrow: [CalendarEntry] = []
+        var thisWeek: [CalendarEntry] = []
+        var later: [CalendarEntry] = []
+        for item in ordered {
+            switch bounds.bucket(item.start) {
+            case .overdue: overdue.append(item)
+            case .today: today.append(item)
+            case .tomorrow: tomorrow.append(item)
+            case .thisWeek: thisWeek.append(item)
+            case .later: later.append(item)
+            }
+        }
+        var result: [(bucket: HomeworkBucket, items: [CalendarEntry])] = []
+        result.reserveCapacity(5)
+        if !overdue.isEmpty { result.append((.overdue, overdue)) }
+        if !today.isEmpty { result.append((.today, today)) }
+        if !tomorrow.isEmpty { result.append((.tomorrow, tomorrow)) }
+        if !thisWeek.isEmpty { result.append((.thisWeek, thisWeek)) }
+        if !later.isEmpty { result.append((.later, later)) }
+        return result
     }
 
     /// Pending work due in the next seven days, overdue included: the number
     /// the pill and the page header show.
     static func dueThisWeek(_ pending: [CalendarEntry], now: Date, calendar: Calendar = .current) -> Int {
-        pending.filter { bucket($0.start, now: now, calendar: calendar) != .later }.count
+        guard !pending.isEmpty else { return 0 }
+        let bounds = BucketBounds(now: now, calendar: calendar)
+        return pending.reduce(0) { $0 + ($1.start < bounds.startOfNextWeek ? 1 : 0) }
     }
 
     static func overdueCount(_ pending: [CalendarEntry], now: Date) -> Int {

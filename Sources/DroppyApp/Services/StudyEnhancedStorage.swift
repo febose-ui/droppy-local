@@ -1,9 +1,12 @@
+import Darwin
 import Foundation
+import SQLite3
 
 /// Read-only access to the school app's (StudyEnhanced's) WebKit local storage:
 /// the timetable and the study decks. Droppy never writes to another app's data,
-/// so every query opens the database read-only.
+/// so every query opens the database read-only directly through libsqlite3.
 enum StudyEnhancedStorage {
+    private static let queryTimeoutNanos: UInt64 = 4_000_000_000
     /// The local-storage databases for StudyEnhanced's app bundles.
     static func databasePaths() -> [String] {
         let base = AppRuntime.home
@@ -28,8 +31,7 @@ enum StudyEnhancedStorage {
     }
 
     /// Every value whose key matches a SQL LIKE pattern, decoded from WebKit's
-    /// UTF-16 blobs. Keys and values are selected as hex so the pipe can't be
-    /// confused by the "|" StudyEnhanced puts in its keys.
+    /// UTF-16 blobs.
     static func values(matching pattern: String, paths: [String]) -> [String: String] {
         readValues(matching: pattern, paths: paths).values
     }
@@ -59,48 +61,75 @@ enum StudyEnhancedStorage {
     }
 
     private static func query(pattern: String, path: String) -> ([String: String], Bool) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        process.arguments = [
-            "-readonly",
-            "-cmd", ".timeout 1000",
-            path,
-            """
-            SELECT hex(key) || ':' || hex(value) FROM ItemTable \
-            WHERE value IS NOT NULL AND key LIKE '\(pattern)' LIMIT 500;
-            """,
-        ]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
+        let escaped = SQLiteJSON.uriEscapedPath(path)
+        let primary = runQuery(uri: "file:\(escaped)?mode=ro", pattern: pattern)
+        if primary.1 { return primary }
+        return runQuery(uri: "file:\(escaped)?mode=ro&immutable=1", pattern: pattern)
+    }
+
+    private static func runQuery(uri: String, pattern: String) -> ([String: String], Bool) {
+        var handle: OpaquePointer?
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX
+        guard sqlite3_open_v2(uri, &handle, flags, nil) == SQLITE_OK, let db = handle else {
+            if let handle { sqlite3_close(handle) }
             return ([:], false)
         }
-        // Drain before waiting: a hex blob can be larger than the pipe buffer.
-        // And never wait on a stuck reader: .timeout covers a busy lock, but a
-        // wedged sqlite3 would hang the caller's actor forever. Same guard the
-        // T3 and Grok readers carry.
-        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        stop.cancel()
-        guard process.terminationStatus == 0,
-              let dump = String(data: data, encoding: .utf8) else { return ([:], false) }
+        sqlite3_busy_timeout(db, 1000)
+        var deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &+ queryTimeoutNanos
+        return withUnsafeMutablePointer(to: &deadline) { deadlinePtr in
+            sqlite3_progress_handler(db, 10_000, { ctx in
+                guard let ctx else { return 0 }
+                let limit = ctx.assumingMemoryBound(to: UInt64.self).pointee
+                return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= limit ? 1 : 0
+            }, deadlinePtr)
+            defer {
+                sqlite3_progress_handler(db, 0, nil, nil)
+                sqlite3_close(db)
+            }
 
-        var values: [String: String] = [:]
-        for line in dump.split(separator: "\n") {
-            let halves = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
-            guard halves.count == 2,
-                  let keyData = Data(hexString: String(halves[0])),
-                  let key = text(from: keyData),
-                  let valueData = Data(hexString: String(halves[1])),
-                  let value = text(from: valueData) else { continue }
-            values[key] = value
+            let sql = "SELECT key, value FROM ItemTable WHERE value IS NOT NULL AND key LIKE ? LIMIT 500;"
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let stmt = statement else {
+                if let statement { sqlite3_finalize(statement) }
+                return ([:], false)
+            }
+            defer { sqlite3_finalize(stmt) }
+
+            let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+            guard sqlite3_bind_text(stmt, 1, pattern, -1, transient) == SQLITE_OK else {
+                return ([:], false)
+            }
+
+            var values: [String: String] = [:]
+            while true {
+                let rc = sqlite3_step(stmt)
+                if rc == SQLITE_ROW {
+                    guard let key = decodeColumn(stmt, index: 0),
+                          let value = decodeColumn(stmt, index: 1) else { continue }
+                    values[key] = value
+                } else if rc == SQLITE_DONE {
+                    return (values, true)
+                } else {
+                    return ([:], false)
+                }
+            }
         }
-        return (values, true)
+    }
+
+    private static func decodeColumn(_ stmt: OpaquePointer, index: Int32) -> String? {
+        switch sqlite3_column_type(stmt, index) {
+        case SQLITE_TEXT:
+            guard let ptr = sqlite3_column_text(stmt, index) else { return nil }
+            let length = Int(sqlite3_column_bytes(stmt, index))
+            let buffer = UnsafeBufferPointer(start: ptr, count: max(0, length))
+            return String(decoding: buffer, as: UTF8.self)
+        case SQLITE_BLOB:
+            guard let ptr = sqlite3_column_blob(stmt, index) else { return nil }
+            let length = Int(sqlite3_column_bytes(stmt, index))
+            return text(from: Data(bytes: ptr, count: max(0, length)))
+        default:
+            return nil
+        }
     }
 }
 

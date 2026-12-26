@@ -24,7 +24,8 @@ Generated for the current tree. "Bound" is the hard process-lifetime or on-disk 
 | Usage token parsed-file cache | 31-day retention plus existence/window pruning | `UsageReportTests` cache-age test |
 | Session-lap parsed-file cache | 8-day retention for rolling lap windows; all-time entries released on next rolling scan | `SessionLapTests/testSessionLapCacheExpiresLogsOlderThanTheWidestStatsWindow` |
 | Agent transcript digest cache | per-scan generation pruning; deleted/stale transcripts do not survive the scan that no longer needs them | session-soak digest-count assertion and AgentActivityReader tests |
-| Calendar day indexes | derived only from the bounded loaded month/week range plus today's snapshot; rebuilt on range/calendar changes, not accumulated by browsing | Calendar range/index tests; the unused `dayEventsCache` declarations are currently never written and are dead-code candidates for R12 rather than live growth |
+| Calendar day indexes | derived only from the bounded loaded month/week range plus today's snapshot; rebuilt on range/calendar changes, not accumulated by browsing (dead `dayEventsCache`/`dayScheduleGroupsCache` removed in R12) | Calendar range/index tests |
+| Settings navigation history (`SettingsModel.backStack`) | capped at 64 routes (`maximumHistoryDepth`), dropping oldest entries on push | `SettingsWindowLifecycleTests/testBackStackRemainsBoundedAcrossRepeatedNavigation` |
 | Launcher result sets | 5 per group, 12 total after ranking; index input ownership is separate from result display | `LauncherTests` limit tests |
 | Transform recent-batch history | 20 batches, at most 500 reports/batch, plus archive/journal byte limits | `DropRecipeHistoryTests` persistence and scale tests |
 | Transform recent search display | at most 200 displayed matches | `DropRecipeRecentSearchTests` |

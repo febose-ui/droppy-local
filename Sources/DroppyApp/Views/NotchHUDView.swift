@@ -86,7 +86,9 @@ struct NotchHUDView: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject var island: IslandState
     @ObservedObject var screenModel: IslandScreenModel
-    @ObservedObject private var calendar = CalendarService.shared
+    /// Observed inside school pages and the isolated Homework pager dot so
+    /// background timetable polls never invalidate the whole island shell.
+    private let calendar = CalendarService.shared
     let onExpand: (Bool) -> Void
     /// Files page history source. The running app uses the shared store; snapshot
     /// review injects fixtures so a render never reads the owner's copies.
@@ -375,9 +377,9 @@ struct NotchHUDView: View {
             symbol: item.icon,
             title: item.label,
             caption: item.shortLabel,
-            // Agents and Usage badges are observed inside isolated dock dot views
-            // so background agent polls and quota updates never invalidate NotchHUDView.
-            badge: item == .homework && !HomeworkBoard.tonight(pendingHomework, now: Date()).isEmpty,
+            // Agents, Usage and Homework badges are observed inside isolated
+            // dock dot views so background polls never invalidate NotchHUDView.
+            badge: false,
             tint: item.tint
         ) { select(item) }
     }
@@ -428,8 +430,6 @@ struct NotchHUDView: View {
     }
 
     // MARK: Homework
-
-    private var pendingHomework: [CalendarEntry] { store.pendingHomework(store.allHomework(calendar.homework)) }
 }
 
 

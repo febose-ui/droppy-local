@@ -66,12 +66,20 @@ struct LauncherCandidate: Hashable, Sendable {
     let normalizedTitle: String
     let normalizedSubtitle: String
     let normalizedKeywords: String
-    /// ASCII byte presence across the three normalized fields, split at bit 64.
-    /// Negative ASCII queries can then reject a candidate without rescanning
-    /// every searchable string on each keystroke. Derived only from the folded
-    /// fields above, so it carries no additional state or behaviour.
+    /// ASCII byte presence per field and combined across all three normalized
+    /// fields, split at bit 64. Allows rejecting non-matching fields and
+    /// candidates in two bitwise instructions without touching string memory.
+    let titleASCIILow: UInt64
+    let titleASCIIHigh: UInt64
+    let subtitleASCIILow: UInt64
+    let subtitleASCIIHigh: UInt64
+    let keywordsASCIILow: UInt64
+    let keywordsASCIIHigh: UInt64
     let normalizedASCIILow: UInt64
     let normalizedASCIIHigh: UInt64
+    /// True when all three normalized fields contain only 7-bit ASCII bytes,
+    /// allowing zero-ICU UTF-8 byte scans with identical matching semantics.
+    let normalizedIsASCII: Bool
 
     init(
         id: String,
@@ -91,22 +99,35 @@ struct LauncherCandidate: Hashable, Sendable {
         self.group = group
         self.kind = kind
         self.payload = payload
-        self.normalizedTitle = LauncherRanking.normalize(title)
-        self.normalizedSubtitle = LauncherRanking.normalize(subtitle ?? "")
-        self.normalizedKeywords = LauncherRanking.normalize(keywords ?? "")
-        var low: UInt64 = 0
-        var high: UInt64 = 0
-        for text in [normalizedTitle, normalizedSubtitle, normalizedKeywords] {
-            for byte in text.utf8 where byte < 128 {
-                if byte < 64 {
-                    low |= UInt64(1) << UInt64(byte)
-                } else {
-                    high |= UInt64(1) << UInt64(byte - 64)
-                }
+        let nTitle = LauncherRanking.normalize(title)
+        let nSubtitle = LauncherRanking.normalize(subtitle ?? "")
+        let nKeywords = LauncherRanking.normalize(keywords ?? "")
+        self.normalizedTitle = nTitle
+        self.normalizedSubtitle = nSubtitle
+        self.normalizedKeywords = nKeywords
+        func mask(of text: String) -> (low: UInt64, high: UInt64, ascii: Bool) {
+            var low: UInt64 = 0
+            var high: UInt64 = 0
+            var ascii = true
+            for byte in text.utf8 {
+                if byte < 64 { low |= UInt64(1) << UInt64(byte) }
+                else if byte < 128 { high |= UInt64(1) << UInt64(byte - 64) }
+                else { ascii = false }
             }
+            return (low, high, ascii)
         }
-        self.normalizedASCIILow = low
-        self.normalizedASCIIHigh = high
+        let tm = mask(of: nTitle)
+        let sm = mask(of: nSubtitle)
+        let km = mask(of: nKeywords)
+        self.titleASCIILow = tm.low
+        self.titleASCIIHigh = tm.high
+        self.subtitleASCIILow = sm.low
+        self.subtitleASCIIHigh = sm.high
+        self.keywordsASCIILow = km.low
+        self.keywordsASCIIHigh = km.high
+        self.normalizedASCIILow = tm.low | sm.low | km.low
+        self.normalizedASCIIHigh = tm.high | sm.high | km.high
+        self.normalizedIsASCII = tm.ascii && sm.ascii && km.ascii
     }
 
     func normalizedFieldsContainASCIIByte(_ byte: UInt8) -> Bool {
@@ -115,6 +136,11 @@ struct LauncherCandidate: Hashable, Sendable {
             return (normalizedASCIILow & (UInt64(1) << UInt64(byte))) != 0
         }
         return (normalizedASCIIHigh & (UInt64(1) << UInt64(byte - 64))) != 0
+    }
+
+    @inline(__always)
+    func normalizedFieldsContainASCIIMask(low: UInt64, high: UInt64) -> Bool {
+        (normalizedASCIILow & low) == low && (normalizedASCIIHigh & high) == high
     }
 }
 

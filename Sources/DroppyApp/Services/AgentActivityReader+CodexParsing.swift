@@ -10,16 +10,24 @@ extension AgentActivityReader {
             home.appendingPathComponent(String(format: ".codex/sessions/%04d/%02d/%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0))
         }
 
+        let keySet: Set<URLResourceKey> = [.contentModificationDateKey]
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
         return folders.flatMap { folder -> [AgentSession] in
-            let keys: [URLResourceKey] = [.contentModificationDateKey]
             let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
             return files.compactMap { file -> AgentSession? in
                 guard file.pathExtension == "jsonl",
-                      let modified = try? file.resourceValues(forKeys: Set(keys)).contentModificationDate,
+                      let modified = try? file.resourceValues(forKeys: keySet).contentModificationDate,
                       now.timeIntervalSince(modified) < Self.codexQuietLimit else { return nil }
 
-                var digest = self.digest(of: file, knownModified: modified, using: Self.readCodexTail)
-                if digest.project == nil || digest.startedAt == nil || digest.cwd == nil { fillCodexHeader(of: file, into: &digest) }
+                // Parse header metadata inside the cached digest builder so an
+                // unchanged rollout never re-reads 1 MB from disk on every poll.
+                let digest = self.digest(of: file, knownModified: modified) { tail in
+                    var parsed = Self.readCodexTail(tail)
+                    if parsed.project == nil || parsed.startedAt == nil || parsed.cwd == nil {
+                        self.fillCodexHeader(of: file, into: &parsed)
+                    }
+                    return parsed
+                }
                 let project = digest.project ?? "Codex"
                 let startedAt = digest.startedAt ?? modified
 

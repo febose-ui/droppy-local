@@ -50,11 +50,13 @@ extension IslandNotesView {
     /// The live state of the session a note was handed to.
     func handoffStatus(_ note: IslandNote) -> NoteHandoffs.Status? {
         guard let handoff = note.handoff, !note.isCompleted else { return nil }
+        _ = handoffSessionsDigest
         return NoteHandoffs.status(handoff, session: NoteHandoffs.session(for: handoff, in: agents.sessions), now: clockNow)
     }
 
     /// Folders of earlier hand-offs, then where agents have worked lately, newest first.
     var recentFolders: [String] {
+        _ = handoffSessionsDigest
         let fromAgents = agents.sessions.sorted { $0.statusSince > $1.statusSince }.compactMap(\.repoPath)
         let fromNotes = store.notes.compactMap(\.handoff).sorted { $0.launchedAt > $1.launchedAt }.map(\.folder)
         var seen = Set<String>()

@@ -222,7 +222,7 @@ final class HomeworkDetailUITests: XCTestCase {
         now: Date,
         evidenceDirectory: URL?
     ) async throws -> NSBitmapImageRep {
-        let (_, defaults) = TestDefaults.make("HomeworkDetail-\(name)-\(UUID().uuidString)")
+        let (suiteName, defaults) = TestDefaults.make("HomeworkDetail-\(name)-\(UUID().uuidString)")
         let store = DroppyStore(defaults: defaults)
         let calendar = CalendarService()
         calendar.seedForPreview(items)
@@ -248,7 +248,7 @@ final class HomeworkDetailUITests: XCTestCase {
 
         let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28)
         let (window, hosting) = hostOffscreen(view, size: size)
-        let defaultsBefore = defaults.dictionaryRepresentation() as NSDictionary
+        let defaultsBefore = (defaults.persistentDomain(forName: suiteName) ?? [:]) as NSDictionary
         let completedBefore = store.completedHomework
         let localTasksBefore = store.localTasks
         let notesBefore = store.notes
@@ -262,7 +262,7 @@ final class HomeworkDetailUITests: XCTestCase {
         XCTAssertEqual(rep.size.height, size.height)
         XCTAssertTrue(hasVisibleContent(rep), "\(name) rendered blank")
 
-        XCTAssertEqual(defaults.dictionaryRepresentation() as NSDictionary, defaultsBefore,
+        XCTAssertEqual((defaults.persistentDomain(forName: suiteName) ?? [:]) as NSDictionary, defaultsBefore,
                        "passive rendering must not write preferences")
         XCTAssertEqual(store.completedHomework, completedBefore, "passive rendering must not toggle completion")
         XCTAssertEqual(store.localTasks, localTasksBefore, "passive rendering must not add or remove tasks")

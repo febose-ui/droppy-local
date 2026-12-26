@@ -9,14 +9,15 @@ struct IslandCompactPill: View {
     @ObservedObject var store: DroppyStore
     let geometry: NotchGeometry
     let onExpand: (Bool) -> Void
-    var onOpenAgents: () -> Void = {}
+    var onOpenAgents: @MainActor @Sendable () -> Void = {}
     /// The width one wing needs (content plus padding), reported so the
     /// window can hug the notch instead of reserving a fixed width.
     var onWingWidth: (CGFloat) -> Void = { _ in }
     let onOpenNotes: () -> Void
     @ObservedObject private var player = NowPlayingService.shared
     @ObservedObject private var calendar = CalendarService.shared
-    @ObservedObject private var stats = SystemStatsService.shared
+    @State private var battery = SystemStatsService.shared.battery
+    @State private var isChargingHUDActive = SystemStatsService.shared.isChargingHUDActive
     @ObservedObject private var live = LiveActivityCenter.shared
     @ObservedObject private var agents = AgentMonitor.shared
     /// Live Timer droplet countdown, fed by `TimerDropletService.onTick`.
@@ -70,9 +71,9 @@ struct IslandCompactPill: View {
                 : working != nil ? "agents"
                 : timerPill.isRunning ? "timer"
                 : player.isPlaying ? "music"
-                : stats.isChargingHUDActive ? "charging"
+                : isChargingHUDActive ? "charging"
                 : pinned != nil ? "note"
-                : (stats.battery.hasBattery ? "battery" : "notes")
+                : (battery.hasBattery ? "battery" : "notes")
             let announcing = approval != nil && approval?.id == announcedApproval
             let rightID = announcing ? "approvalKeys"
                 : activity != nil ? "live\(activity!.id)\(secondaryActivity?.id.uuidString ?? "")"
@@ -187,12 +188,12 @@ struct IslandCompactPill: View {
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
                         WaveformBadge(player: player, height: 9, width: 11)
-                    } else if stats.isChargingHUDActive {
+                    } else if isChargingHUDActive {
                         HStack(spacing: 4) {
                             Image(systemName: "bolt.fill")
                                 .font(DroppyUI.captionFont(.bold))
                                 .foregroundStyle(DroppyUI.mint)
-                            Text(L10n.f("Charging \u{00B7} %lld%%", stats.battery.level))
+                            Text(L10n.f("Charging \u{00B7} %lld%%", battery.level))
                                 .font(DroppyUI.captionFont(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(DroppyUI.whiteForeground(0.86))
@@ -216,20 +217,20 @@ struct IslandCompactPill: View {
                         .buttonStyle(DroppyPressStyle())
                         .accessibilityLabel(L10n.s("Open Notes"))
                         .help(L10n.s("Open Notes"))
-                    } else if stats.battery.hasBattery {
+                    } else if battery.hasBattery {
                         HStack(spacing: 3) {
-                            Image(systemName: stats.battery.symbolName)
+                            Image(systemName: battery.symbolName)
                                 .font(DroppyUI.captionFont(.bold))
-                                .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
-                            Text("\(stats.battery.level)%")
+                                .foregroundStyle(battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
+                            Text("\(battery.level)%")
                                 .font(DroppyUI.captionFont(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(DroppyUI.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel(stats.battery.isCharging
-                            ? L10n.f("Battery %lld percent, charging", stats.battery.level)
-                            : L10n.f("Battery %lld percent", stats.battery.level))
+                        .accessibilityLabel(battery.isCharging
+                            ? L10n.f("Battery %lld percent, charging", battery.level)
+                            : L10n.f("Battery %lld percent", battery.level))
                     } else {
                         Button(action: onOpenNotes) {
                             Image(systemName: "note.text")
@@ -419,6 +420,8 @@ struct IslandCompactPill: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .onChange(of: hugWing) { _, wing in if let wing { onWingWidth(wing) } }
+        .onReceive(SystemStatsService.shared.$battery.removeDuplicates()) { battery = $0 }
+        .onReceive(SystemStatsService.shared.$isChargingHUDActive.removeDuplicates()) { isChargingHUDActive = $0 }
         // A new approval reads "Claude needs you" for three seconds, then the
         // pill collapses to the icon and dot until it's answered.
         .task(id: hub.pending.first?.id) {

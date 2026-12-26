@@ -1,33 +1,122 @@
+import Darwin
 import Foundation
+import SQLite3
 
-/// Runs one read-only query through the system `sqlite3` and returns its JSON
-/// rows. Never writes: `-readonly`, and if that can't open the file (no `-shm`
-/// beside a WAL database, say), `immutable=1`, which reads the main file only.
+/// Runs one read-only query directly through system `libsqlite3` (never
+/// spawning a subprocess) and returns rows matching `sqlite3 -json` types.
+/// Never writes: `SQLITE_OPEN_READONLY`, falling back to `immutable=1` if a
+/// WAL database sits in a read-only folder without `-shm`.
 enum SQLiteJSON {
+    private static let queryTimeoutNanos: UInt64 = 4_000_000_000
+
     static func rows(_ database: URL, _ query: String) -> [[String: Any]] {
-        if let rows = run(["-readonly", "-cmd", ".timeout 1000", "-json", database.path, query]) { return rows }
-        let uri = "file:\(database.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? database.path)?immutable=1"
-        return run(["-cmd", ".timeout 1000", "-json", uri, query]) ?? []
+        queryRows(database, query).rows ?? []
     }
 
-    private static func run(_ arguments: [String]) -> [[String: Any]]? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        // A healthy read takes milliseconds; never wait on a stuck one.
-        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        stop.cancel()
-        guard process.terminationStatus == 0 else { return nil }
-        // No matching rows prints nothing at all.
-        if data.isEmpty { return [] }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+    /// Returns `(rows, timedOut)`. `rows == nil` signals a real SQLite open,
+    /// prepare, or execution error (distinct from zero matching rows).
+    static func queryRows(_ database: URL, _ query: String) -> (rows: [[String: Any]]?, timedOut: Bool) {
+        let escaped = uriEscapedPath(database.path)
+        let primary = run(uri: "file:\(escaped)?mode=ro", query: query)
+        if primary.rows != nil || primary.timedOut { return primary }
+        // Only fall back to immutable=1 when the plain read-only open/read
+        // failed (e.g. a WAL database without -shm in an unwritable directory).
+        return run(uri: "file:\(escaped)?mode=ro&immutable=1", query: query)
+    }
+
+    static func uriEscapedPath(_ path: String) -> String {
+        var out = ""
+        out.reserveCapacity(path.utf8.count)
+        for ch in path {
+            switch ch {
+            case "%": out.append("%25")
+            case "?": out.append("%3F")
+            case "#": out.append("%23")
+            default: out.append(ch)
+            }
+        }
+        return out
+    }
+
+    private static func run(uri: String, query: String) -> (rows: [[String: Any]]?, timedOut: Bool) {
+        var handle: OpaquePointer?
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX
+        guard sqlite3_open_v2(uri, &handle, flags, nil) == SQLITE_OK, let db = handle else {
+            if let handle { sqlite3_close(handle) }
+            return (nil, false)
+        }
+        sqlite3_busy_timeout(db, 1000)
+        var deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &+ queryTimeoutNanos
+        return withUnsafeMutablePointer(to: &deadline) { deadlinePtr in
+            sqlite3_progress_handler(db, 10_000, { ctx in
+                guard let ctx else { return 0 }
+                let limit = ctx.assumingMemoryBound(to: UInt64.self).pointee
+                return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= limit ? 1 : 0
+            }, deadlinePtr)
+            defer {
+                sqlite3_progress_handler(db, 0, nil, nil)
+                sqlite3_close(db)
+            }
+
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK, let stmt = statement else {
+                if let statement { sqlite3_finalize(statement) }
+                let code = sqlite3_errcode(db)
+                return (nil, code == SQLITE_INTERRUPT)
+            }
+            defer { sqlite3_finalize(stmt) }
+
+            let columnCount = Int(sqlite3_column_count(stmt))
+            var columnNames: [String] = []
+            columnNames.reserveCapacity(columnCount)
+            for col in 0..<columnCount {
+                if let cName = sqlite3_column_name(stmt, Int32(col)) {
+                    columnNames.append(String(cString: cName))
+                } else {
+                    columnNames.append("col\(col)")
+                }
+            }
+
+            var result: [[String: Any]] = []
+            while true {
+                let rc = sqlite3_step(stmt)
+                if rc == SQLITE_ROW {
+                    var row: [String: Any] = [:]
+                    row.reserveCapacity(columnCount)
+                    for col in 0..<columnCount {
+                        let idx = Int32(col)
+                        switch sqlite3_column_type(stmt, idx) {
+                        case SQLITE_INTEGER:
+                            row[columnNames[col]] = NSNumber(value: sqlite3_column_int64(stmt, idx))
+                        case SQLITE_FLOAT:
+                            row[columnNames[col]] = NSNumber(value: sqlite3_column_double(stmt, idx))
+                        case SQLITE_TEXT:
+                            if let ptr = sqlite3_column_text(stmt, idx) {
+                                let length = Int(sqlite3_column_bytes(stmt, idx))
+                                let buffer = UnsafeBufferPointer(start: ptr, count: max(0, length))
+                                row[columnNames[col]] = String(decoding: buffer, as: UTF8.self)
+                            } else {
+                                row[columnNames[col]] = ""
+                            }
+                        case SQLITE_BLOB:
+                            if let ptr = sqlite3_column_blob(stmt, idx) {
+                                let length = Int(sqlite3_column_bytes(stmt, idx))
+                                row[columnNames[col]] = Data(bytes: ptr, count: max(0, length))
+                            } else {
+                                row[columnNames[col]] = Data()
+                            }
+                        default:
+                            row[columnNames[col]] = NSNull()
+                        }
+                    }
+                    result.append(row)
+                } else if rc == SQLITE_DONE {
+                    return (result, false)
+                } else {
+                    return (nil, rc == SQLITE_INTERRUPT)
+                }
+            }
+        }
     }
 
     /// The newest of a database's own modification time and its WAL's, so a

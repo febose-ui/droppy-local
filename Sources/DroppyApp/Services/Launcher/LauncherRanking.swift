@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Deterministic, side-effect-free scoring. Nothing here touches the desktop,
@@ -21,11 +22,51 @@ enum LauncherRanking {
     /// A query folded once per search, not once per candidate. Folding is the
     /// expensive part of scoring and a launcher must stay inside its budget.
     struct NormalizedQuery {
+        struct Word {
+            let text: String
+            let utf8: [UInt8]
+            let asciiLow: UInt64
+            let asciiHigh: UInt64
+            let isASCII: Bool
+        }
         let text: String
+        let utf8: [UInt8]
         let words: [String]
+        let wordData: [Word]
+        let asciiLow: UInt64
+        let asciiHigh: UInt64
+        let isASCII: Bool
+
         init(_ raw: String) {
-            text = LauncherRanking.normalize(raw)
-            words = text.split(separator: " ").map(String.init)
+            let normalized = LauncherRanking.normalize(raw)
+            text = normalized
+            let bytes = Array(normalized.utf8)
+            utf8 = bytes
+            var low: UInt64 = 0
+            var high: UInt64 = 0
+            var ascii = true
+            for byte in bytes {
+                if byte < 64 { low |= UInt64(1) << UInt64(byte) }
+                else if byte < 128 { high |= UInt64(1) << UInt64(byte - 64) }
+                else { ascii = false }
+            }
+            asciiLow = low
+            asciiHigh = high
+            isASCII = ascii
+            let splitWords = normalized.split(separator: " ").map(String.init)
+            words = splitWords
+            wordData = splitWords.map { word in
+                let wBytes = Array(word.utf8)
+                var wLow: UInt64 = 0
+                var wHigh: UInt64 = 0
+                var wASCII = true
+                for byte in wBytes {
+                    if byte < 64 { wLow |= UInt64(1) << UInt64(byte) }
+                    else if byte < 128 { wHigh |= UInt64(1) << UInt64(byte - 64) }
+                    else { wASCII = false }
+                }
+                return Word(text: word, utf8: wBytes, asciiLow: wLow, asciiHigh: wHigh, isASCII: wASCII)
+            }
         }
     }
 
@@ -38,20 +79,218 @@ enum LauncherRanking {
               normalizedKeywords: normalize(keywords ?? ""))
     }
 
-    /// Hot path: the candidate's folded fields were computed at construction.
+    /// Hot path: the candidate's folded fields and 128-bit ASCII mask were
+    /// computed at construction.
     static func score(query: NormalizedQuery, candidate: LauncherCandidate) -> Int {
-        var asciiFirstPrechecked = false
-        if let firstScalar = query.text.unicodeScalars.first,
-           firstScalar.isASCII,
-           let byte = UInt8(exactly: firstScalar.value) {
-            guard candidate.normalizedFieldsContainASCIIByte(byte) else { return 0 }
-            asciiFirstPrechecked = true
+        guard !query.text.isEmpty else { return 0 }
+        // Necessary-condition bitmask rejection before touching any string:
+        // - Single-word queries require EVERY ASCII byte of the query to appear
+        //   somewhere in the candidate (covers equality, prefix, word prefix,
+        //   substring, initials, and subsequence).
+        // - Multi-word queries can match via ANY individual word, so reject only
+        //   when NO word's ASCII byte mask is present.
+        if query.wordData.count <= 1 {
+            guard candidate.normalizedFieldsContainASCIIMask(low: query.asciiLow, high: query.asciiHigh) else {
+                return 0
+            }
+        } else {
+            var anyWordPossible = false
+            for word in query.wordData {
+                if candidate.normalizedFieldsContainASCIIMask(low: word.asciiLow, high: word.asciiHigh) {
+                    anyWordPossible = true
+                    break
+                }
+            }
+            guard anyWordPossible else { return 0 }
+        }
+        if query.isASCII && candidate.normalizedIsASCII {
+            return scoreASCII(query: query, candidate: candidate)
         }
         return score(query: query,
-              normalizedTitle: candidate.normalizedTitle,
-              normalizedSubtitle: candidate.normalizedSubtitle,
-              normalizedKeywords: candidate.normalizedKeywords,
-              asciiFirstPrechecked: asciiFirstPrechecked)
+                     normalizedTitle: candidate.normalizedTitle,
+                     normalizedSubtitle: candidate.normalizedSubtitle,
+                     normalizedKeywords: candidate.normalizedKeywords,
+                     asciiFirstPrechecked: true)
+    }
+
+    private enum MatchQuality {
+        case none, contains, wordPrefix, prefix, exact
+    }
+
+    /// Single-pass zero-copy UTF-8 scan answering exact, prefix, word-prefix,
+    /// and substring containment in one `memmem` pass instead of four.
+    private static func asciiFieldMatch(_ text: String, needle: [UInt8]) -> MatchQuality {
+        let nCount = needle.count
+        guard nCount > 0 else { return .none }
+        let found: MatchQuality? = text.utf8.withContiguousStorageIfAvailable { hBuf in
+            let total = hBuf.count
+            guard total >= nCount, let hBase = hBuf.baseAddress else { return .none }
+            return needle.withUnsafeBufferPointer { nBuf in
+                guard let nBase = nBuf.baseAddress else { return .none }
+                guard let first = memmem(hBase, total, nBase, nCount) else { return .none }
+                let firstPos = UnsafePointer(first.assumingMemoryBound(to: UInt8.self)) - hBase
+                if firstPos == 0 {
+                    return total == nCount ? .exact : .prefix
+                }
+                if hBase[firstPos - 1] == 0x20 { return .wordPrefix }
+                var offset = firstPos + 1
+                while total - offset >= nCount {
+                    guard let next = memmem(hBase + offset, total - offset, nBase, nCount) else { break }
+                    let pos = UnsafePointer(next.assumingMemoryBound(to: UInt8.self)) - hBase
+                    if hBase[pos - 1] == 0x20 { return .wordPrefix }
+                    offset = pos + 1
+                }
+                return .contains
+            }
+        }
+        if let found { return found }
+        var copy = text
+        return copy.withUTF8 { hBuf in
+            let total = hBuf.count
+            guard total >= nCount, let hBase = hBuf.baseAddress else { return .none }
+            return needle.withUnsafeBufferPointer { nBuf in
+                guard let nBase = nBuf.baseAddress else { return .none }
+                guard let first = memmem(hBase, total, nBase, nCount) else { return .none }
+                let firstPos = UnsafePointer(first.assumingMemoryBound(to: UInt8.self)) - hBase
+                if firstPos == 0 {
+                    return total == nCount ? .exact : .prefix
+                }
+                if hBase[firstPos - 1] == 0x20 { return .wordPrefix }
+                var offset = firstPos + 1
+                while total - offset >= nCount {
+                    guard let next = memmem(hBase + offset, total - offset, nBase, nCount) else { break }
+                    let pos = UnsafePointer(next.assumingMemoryBound(to: UInt8.self)) - hBase
+                    if hBase[pos - 1] == 0x20 { return .wordPrefix }
+                    offset = pos + 1
+                }
+                return .contains
+            }
+        }
+    }
+
+    private static func asciiContains(_ text: String, _ needle: [UInt8]) -> Bool {
+        let nCount = needle.count
+        guard nCount > 0 else { return false }
+        let fast: Bool? = text.utf8.withContiguousStorageIfAvailable { hBuf in
+            guard hBuf.count >= nCount, let hBase = hBuf.baseAddress else { return false }
+            return needle.withUnsafeBufferPointer { nBuf in
+                guard let nBase = nBuf.baseAddress else { return false }
+                return memmem(hBase, hBuf.count, nBase, nCount) != nil
+            }
+        }
+        if let fast { return fast }
+        var copy = text
+        return copy.withUTF8 { hBuf in
+            guard hBuf.count >= nCount, let hBase = hBuf.baseAddress else { return false }
+            return needle.withUnsafeBufferPointer { nBuf in
+                guard let nBase = nBuf.baseAddress else { return false }
+                return memmem(hBase, hBuf.count, nBase, nCount) != nil
+            }
+        }
+    }
+
+    /// Pure UTF-8 byte scoring when both the normalized query and candidate
+    /// fields are 7-bit ASCII: per-field 128-bit bitmasks plus at most one
+    /// zero-copy `memmem` pass per matching field.
+    private static func scoreASCII(
+        query: NormalizedQuery,
+        candidate: LauncherCandidate
+    ) -> Int {
+        let qBytes = query.utf8
+        let qLen = qBytes.count
+        guard qLen > 0 else { return 0 }
+        let qLow = query.asciiLow
+        let qHigh = query.asciiHigh
+
+        let titleMayMatch = (candidate.titleASCIILow & qLow) == qLow && (candidate.titleASCIIHigh & qHigh) == qHigh
+        var titleContains = false
+        if titleMayMatch {
+            switch asciiFieldMatch(candidate.normalizedTitle, needle: qBytes) {
+            case .exact: return 130
+            case .prefix: return 110 - min(max(candidate.normalizedTitle.utf8.count - qLen, 0), 20)
+            case .wordPrefix: return 92
+            case .contains: titleContains = true
+            case .none: break
+            }
+        }
+
+        let subtitleMayMatch = (candidate.subtitleASCIILow & qLow) == qLow && (candidate.subtitleASCIIHigh & qHigh) == qHigh
+        var subtitleMatch: MatchQuality = .none
+        if subtitleMayMatch {
+            subtitleMatch = asciiFieldMatch(candidate.normalizedSubtitle, needle: qBytes)
+            switch subtitleMatch {
+            case .exact, .prefix, .wordPrefix: return 74
+            case .contains, .none: break
+            }
+        }
+
+        if titleContains { return 60 }
+
+        let keywordsMayMatch = (candidate.keywordsASCIILow & qLow) == qLow && (candidate.keywordsASCIIHigh & qHigh) == qHigh
+        if keywordsMayMatch {
+            switch asciiFieldMatch(candidate.normalizedKeywords, needle: qBytes) {
+            case .exact, .prefix, .wordPrefix: return 44
+            case .contains: return 34
+            case .none: break
+            }
+        }
+
+        if subtitleMatch == .contains { return 24 }
+
+        if query.wordData.count > 1 {
+            var matched = 0
+            for word in query.wordData {
+                let wLow = word.asciiLow
+                let wHigh = word.asciiHigh
+                guard candidate.normalizedFieldsContainASCIIMask(low: wLow, high: wHigh) else { continue }
+                if ((candidate.titleASCIILow & wLow) == wLow && (candidate.titleASCIIHigh & wHigh) == wHigh
+                    && asciiContains(candidate.normalizedTitle, word.utf8))
+                    || ((candidate.subtitleASCIILow & wLow) == wLow && (candidate.subtitleASCIIHigh & wHigh) == wHigh
+                        && asciiContains(candidate.normalizedSubtitle, word.utf8))
+                    || ((candidate.keywordsASCIILow & wLow) == wLow && (candidate.keywordsASCIIHigh & wHigh) == wHigh
+                        && asciiContains(candidate.normalizedKeywords, word.utf8)) {
+                    matched += 1
+                }
+            }
+            if matched > 0 { return 12 + matched * 6 }
+        }
+        if qLen > 1, titleMayMatch {
+            if asciiHasInitialsPrefix(qBytes, in: candidate.normalizedTitle) { return 16 }
+            if asciiIsSubsequence(qBytes, in: candidate.normalizedTitle) { return 8 }
+        }
+        return 0
+    }
+
+    private static func asciiHasInitialsPrefix(_ needle: [UInt8], in text: String) -> Bool {
+        var nIdx = 0
+        let nCount = needle.count
+        var atWordStart = true
+        for byte in text.utf8 {
+            if byte == 0x20 {
+                atWordStart = true
+            } else if atWordStart {
+                atWordStart = false
+                if byte != needle[nIdx] { return false }
+                nIdx += 1
+                if nIdx == nCount { return true }
+            }
+        }
+        return nIdx == nCount
+    }
+
+    private static func asciiIsSubsequence(_ needle: [UInt8], in text: String) -> Bool {
+        var nIdx = 0
+        let nCount = needle.count
+        guard nCount > 0 else { return true }
+        var target = needle[0]
+        for byte in text.utf8 {
+            if byte == target {
+                nIdx += 1
+                if nIdx == nCount { return true }
+                target = needle[nIdx]
+            }
+        }
+        return false
     }
 
     private static func score(query: NormalizedQuery, normalizedTitle t: String,
@@ -60,11 +299,6 @@ enum LauncherRanking {
         let q = query.text
         guard !q.isEmpty else { return 0 }
 
-        // Necessary-condition rejection before the several Unicode-aware
-        // substring probes below: if no searchable field even contains the
-        // query's first character, none of those probes can match. ASCII is
-        // scanned at UTF-8 byte level, which is safe because ASCII bytes never
-        // occur inside a multi-byte UTF-8 scalar.
         if !asciiFirstPrechecked, let firstScalar = q.unicodeScalars.first {
             if firstScalar.isASCII, let byte = UInt8(exactly: firstScalar.value) {
                 if !t.utf8.contains(byte), !s.utf8.contains(byte), !k.utf8.contains(byte) { return 0 }
@@ -81,9 +315,6 @@ enum LauncherRanking {
         if hasWordPrefix(q, in: k) { return 44 }
         if k.contains(q) { return 34 }
         if s.contains(q) { return 24 }
-        // A multi-word query should still find results that match any of its
-        // words ("app set" → App tiles and the Settings group), ranking those
-        // matching every word above the partial ones.
         let words = query.words
         if words.count > 1 {
             let matched = words.filter { word in
@@ -111,9 +342,8 @@ enum LauncherRanking {
         let leftKey = left.normalizedTitle
         let rightKey = right.normalizedTitle
         if leftKey != rightKey { return leftKey < rightKey }
-        let leftID = "\(left.group.rawValue).\(left.id)"
-        let rightID = "\(right.group.rawValue).\(right.id)"
-        return leftID < rightID
+        if left.group.rawValue != right.group.rawValue { return left.group.rawValue < right.group.rawValue }
+        return left.id < right.id
     }
 
     /// Inverse ranking order used by the bounded worst-first heap. The heap is

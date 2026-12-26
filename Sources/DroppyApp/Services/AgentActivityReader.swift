@@ -48,6 +48,7 @@ actor AgentActivityReader {
     var cacheGeneration: UInt64 = 0
     /// Test/diagnostic read of how many transcripts the digest cache retains.
     var cachedTranscriptCount: Int { cache.count }
+    var transcriptParseCountForTesting = 0
     /// Provider reads run in parallel; their caches still need one owner.
     /// Boxed in a class so `nonisolated` readers can share it under its lock.
     final class StoreCaches: @unchecked Sendable {

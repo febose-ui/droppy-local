@@ -8,8 +8,10 @@ import UniformTypeIdentifiers
 struct IslandNotesView: View {
     @ObservedObject var store: DroppyStore
     let island: IslandState
-    /// Only for notes handed to an agent: their live status.
-    @ObservedObject var agents = AgentMonitor.shared
+    /// Only for notes handed to an agent: their live status. Observed lazily via
+    /// `.onReceive` only when at least one note has a handoff or the chooser is open.
+    let agents = AgentMonitor.shared
+    @State var handoffSessionsDigest = ""
     /// The note whose "Hand to an agent" chooser is open.
     @State var handoffNoteID: UUID?
 

@@ -4,11 +4,11 @@ extension IslandHomeworkView {
     // MARK: List
 
     @ViewBuilder
-    func list(pending: [CalendarEntry], done: [CalendarEntry], now: Date, totalPendingCount: Int, tonightOnly: Bool) -> some View {
+    func list(snapshot: HomeworkBoard.BoardSnapshot, now: Date, tonightOnly: Bool) -> some View {
         let emptyState = HomeworkBoard.emptyState(
-            visiblePendingCount: pending.count,
-            totalPendingCount: totalPendingCount,
-            doneCount: done.count,
+            visiblePendingCount: snapshot.visiblePendingCount,
+            totalPendingCount: snapshot.pendingCount,
+            doneCount: snapshot.done.count,
             tonightOnly: tonightOnly
         )
         if emptyState == .noWork {
@@ -30,10 +30,11 @@ extension IslandHomeworkView {
             .accessibilityElement(children: .combine)
         } else {
             ScrollView(.vertical, showsIndicators: false) {
-                // Lazy: a term's worth of assignments must not build every row
-                // in a plain VStack on the first layout.
+                // Single flat LazyVStack child list (headers + entries) so
+                // SwiftUI materializes only visible rows rather than an entire
+                // bucket of hundreds of assignments on first layout.
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if pending.isEmpty {
+                    if snapshot.visiblePendingCount == 0 {
                         if emptyState == .filterEmpty {
                             HStack(spacing: 8) {
                                 // With Tonight on, the rest of the week is still to do.
@@ -67,16 +68,18 @@ extension IslandHomeworkView {
                                 .padding(.vertical, 6)
                         }
                     }
-                    ForEach(HomeworkBoard.groups(pending, now: now), id: \.bucket) { group in
-                        sectionHeader(L10n.s(group.bucket.title), count: group.items.count,
-                                      tint: group.bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary)
-                            .transition(ListMotion.fade)
-                        ForEach(group.items) {
-                            row($0, now: now)
+                    ForEach(snapshot.flatRows) { item in
+                        switch item {
+                        case .header(let bucket, let count):
+                            sectionHeader(L10n.s(bucket.title), count: count,
+                                          tint: bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary)
+                                .transition(ListMotion.fade)
+                        case .entry(let entry):
+                            row(entry, now: now)
                                 .transition(ListMotion.row)
                         }
                     }
-                    if !done.isEmpty {
+                    if !snapshot.done.isEmpty {
                         Button {
                             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { showDone.toggle() }
                         } label: {
@@ -85,7 +88,7 @@ extension IslandHomeworkView {
                                     .font(.system(size: 8, weight: .bold))
                                     .contentTransition(.symbolEffect(.replace))
                                     .accessibilityHidden(true)
-                                sectionLabel(L10n.s("Done"), count: done.count, tint: DroppyUI.textTertiary)
+                                sectionLabel(L10n.s("Done"), count: snapshot.done.count, tint: DroppyUI.textTertiary)
                                 Spacer(minLength: 0)
                             }
                             .foregroundStyle(DroppyUI.textTertiary)
@@ -93,11 +96,11 @@ extension IslandHomeworkView {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .accessibilityLabel(L10n.f("Done, %lld items", done.count))
+                        .accessibilityLabel(L10n.f("Done, %lld items", snapshot.done.count))
                         .accessibilityValue(showDone ? L10n.s("Expanded") : L10n.s("Collapsed"))
                         .padding(.top, 4)
                         if showDone {
-                            ForEach(done.sorted { $0.start > $1.start }) {
+                            ForEach(snapshot.done.sorted { $0.start > $1.start }) {
                                 row($0, now: now)
                                     .transition(ListMotion.row)
                             }
@@ -109,7 +112,7 @@ extension IslandHomeworkView {
                 // task slides in or out instead of popping; the key is the
                 // list's identity, so typing in the composer never triggers it.
                 .listMotion(value: HomeworkListKey(
-                    pending: pending.map(\.id), done: showDone ? done.map(\.id) : [], doneCount: done.count, showDone: showDone
+                    pending: snapshot.visiblePendingIDs, done: showDone ? snapshot.done.map(\.id) : [], doneCount: snapshot.done.count, showDone: showDone
                 ))
             }
             .frame(maxHeight: .infinity)

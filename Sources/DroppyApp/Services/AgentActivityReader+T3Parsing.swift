@@ -193,24 +193,31 @@ extension AgentActivityReader {
     /// nil when the query itself fails, so the caller can retry with less.
     private static func readT3(_ database: URL, since: Date, liveColumns: String) -> [T3Run]? {
         let query = t3Query(since: since, liveColumns: liveColumns)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        process.arguments = ["-readonly", "-cmd", ".timeout 1000", "-json", database.path, query]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return [] }
-        // A healthy read takes milliseconds; never wait on a stuck one.
-        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        stop.cancel()
-        // Killed for being slow: don't spend another four seconds on the fallback.
-        if process.terminationReason == .uncaughtSignal { return [] }
-        guard process.terminationStatus == 0 else { return nil }
-        guard !data.isEmpty else { return [] }
-        return (try? JSONDecoder().decode([T3Run].self, from: data)) ?? []
+        let outcome = SQLiteJSON.queryRows(database, query)
+        // Timed out for being slow: don't spend another four seconds on the fallback.
+        if outcome.timedOut { return [] }
+        guard let rows = outcome.rows else { return nil }
+        return rows.compactMap { row -> T3Run? in
+            guard let id = row["id"] as? String else { return nil }
+            return T3Run(
+                id: id,
+                status: row["status"] as? String,
+                provider: row["provider"] as? String,
+                requested: row["requested"] as? String,
+                completed: row["completed"] as? String,
+                title: row["title"] as? String,
+                created: row["created"] as? String,
+                project: row["project"] as? String,
+                root: row["root"] as? String,
+                prompt: row["prompt"] as? String,
+                nativeID: row["nativeID"] as? String,
+                item: row["item"] as? String,
+                waiting: row["waiting"] as? String,
+                last: row["last"] as? String,
+                reply: row["reply"] as? String,
+                steps: row["steps"] as? String
+            )
+        }
     }
 
 

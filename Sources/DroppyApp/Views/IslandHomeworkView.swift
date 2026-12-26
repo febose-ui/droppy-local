@@ -37,27 +37,23 @@ struct IslandHomeworkView: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = fixedNow ?? snapshotNow ?? context.date
             let all = store.allHomework(calendar.homework)
-            let pending = all.filter { !store.isDone($0) }
-            let done = all.filter { store.isDone($0) }
-            let overdue = HomeworkBoard.overdueCount(pending, now: now)
-            let week = HomeworkBoard.dueThisWeek(pending, now: now)
-            let tonight = HomeworkBoard.tonight(pending, now: now)
+            let snapshot = HomeworkBoard.snapshot(all, isDone: store.isDone, tonightOnly: showTonight, now: now)
 
             IslandPageTemplate(
                 icon: "checklist",
                 iconTint: DroppyUI.amber,
                 title: L10n.s("Homework"),
-                subtitle: HomeworkBoard.headerSubtitle(pending: pending.count, overdue: overdue, done: done.count),
+                subtitle: HomeworkBoard.headerSubtitle(pending: snapshot.pendingCount, overdue: snapshot.overdueCount, done: snapshot.done.count),
                 trailingHeader: {
                     HStack(spacing: 8) {
                         HStack(spacing: 5) {
-                            if overdue > 0 {
-                                Text(L10n.f("%lld overdue", overdue))
+                            if snapshot.overdueCount > 0 {
+                                Text(L10n.f("%lld overdue", snapshot.overdueCount))
                                     .foregroundStyle(DroppyUI.test)
                                 Text("\u{00B7}")
                                     .foregroundStyle(DroppyUI.textTertiary)
                             }
-                            Text(L10n.f("%lld this week", week))
+                            Text(L10n.f("%lld this week", snapshot.dueThisWeekCount))
                                 .foregroundStyle(DroppyUI.textSecondary)
                         }
                         .font(DroppyUI.bodyFont(.medium))
@@ -66,7 +62,7 @@ struct IslandHomeworkView: View {
                         // Hidden when there is nothing for tonight, so the
                         // header stays uncluttered; kept while the filter is on
                         // so it can always be tapped off again.
-                        if !tonight.isEmpty || showTonight { tonightChip(count: tonight.count) }
+                        if snapshot.tonightCount > 0 || showTonight { tonightChip(count: snapshot.tonightCount) }
                     }
                 },
                 card: {
@@ -76,10 +72,7 @@ struct IslandHomeworkView: View {
                     if loadState == .ready {
                         VStack(spacing: 8) {
                             composer
-                            list(
-                                pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
-                                done: done, now: now, totalPendingCount: pending.count, tonightOnly: showTonight
-                            )
+                            list(snapshot: snapshot, now: now, tonightOnly: showTonight)
                         }
                     } else {
                         homeworkStateCard(loadState)
@@ -160,8 +153,9 @@ struct IslandHomeworkView: View {
     private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var composer: some View {
-        let now = Date()
-        let preview = HomeworkBoard.parseQuickAdd(trimmedDraft, now: now)
+        let trimmed = trimmedDraft
+        let now = trimmed.isEmpty ? .distantPast : Date()
+        let preview = trimmed.isEmpty ? nil : HomeworkBoard.parseQuickAdd(trimmed, now: now)
         let canAdd = preview != nil
 
         return Group {

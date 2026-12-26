@@ -324,8 +324,10 @@ struct ShelfPanel: View {
         .frame(height: ShelfMetrics.pagerHeight)
         .background(DroppyUI.Palette.shelfPagerSurface.opacity(finish.isGlass ? 0.72 : 0.86), in: pagerShape)
         .background {
-            if finish.isGlass {
+            if effectiveGlass {
                 GlassBackdrop(cornerRadius: PagerStyle.shapeCorner).clipShape(pagerShape)
+            } else if reduceTransparency || snapshotReduceTransparency {
+                pagerShape.fill(DroppyUI.panel)
             } else {
                 pagerShape.fill(.ultraThinMaterial)
             }
@@ -389,7 +391,7 @@ struct ShelfPanel: View {
                     .font(.system(size: PagerStyle.iconSize, weight: .semibold))
                     .frame(height: PagerStyle.iconHeight)
                     .overlay(alignment: .topTrailing) {
-                        PagerBadgeDot(id: id, staticBadge: badge)
+                        PagerBadgeDot(id: id, staticBadge: badge, store: store)
                     }
                     .foregroundStyle(isActive ? tint : .white.opacity(0.62))
                 // Captions drop out at large Dynamic Type sizes: eight scaled
@@ -447,11 +449,13 @@ struct ShelfPanel: View {
     }
 }
 
-/// Isolated dock badge observers so background AgentMonitor / AgentHub / CLIProxyStore
-/// updates only redraw a 5pt dot instead of the entire NotchHUDView hierarchy.
+/// Isolated dock badge observers so background AgentMonitor / AgentHub /
+/// CLIProxyStore / CalendarService updates only redraw a 5pt dot instead of
+/// the entire NotchHUDView hierarchy.
 private struct PagerBadgeDot: View {
     let id: String
     let staticBadge: Bool
+    let store: DroppyStore?
 
     var body: some View {
         switch id {
@@ -459,8 +463,26 @@ private struct PagerBadgeDot: View {
             AgentsPagerBadgeDot()
         case NotchHUDView.Tab.usage.rawValue:
             UsagePagerBadgeDot()
+        case NotchHUDView.Tab.homework.rawValue:
+            if let store {
+                HomeworkPagerBadgeDot(store: store)
+            } else if staticBadge {
+                PagerBadgeMark()
+            }
         default:
             if staticBadge { PagerBadgeMark() }
+        }
+    }
+}
+
+private struct HomeworkPagerBadgeDot: View {
+    @ObservedObject var store: DroppyStore
+    @ObservedObject private var calendar = CalendarService.shared
+
+    var body: some View {
+        let pending = store.pendingHomework(store.allHomework(calendar.homework))
+        if HomeworkBoard.hasTonight(pending, now: Date()) {
+            PagerBadgeMark()
         }
     }
 }

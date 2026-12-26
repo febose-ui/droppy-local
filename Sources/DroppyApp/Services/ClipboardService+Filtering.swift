@@ -1,16 +1,19 @@
 import AppKit
+import Darwin
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
 extension ClipboardService {
-    func filteredSnapshot() -> (items: [ClipboardItem], ids: [UUID]) {
+    /// Computes (or reuses) the filtered list without eagerly allocating a
+    /// parallel `[UUID]` array unless a caller specifically asks for IDs.
+    func ensureFilteredCache() -> [ClipboardItem] {
         pruneExpiredForDisplay()
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let pinnedFirst = defaults.string(forKey: SettingsKey.clipboardPinnedOrder) != "After favorites"
         let key = FilteredCacheKey(revision: itemsRevision, query: q, filter: selectedFilter, pinnedFirst: pinnedFirst)
         if filteredCacheKey == key {
-            return (filteredCacheItems, filteredCacheIDs)
+            return filteredCacheItems
         }
 
         let history = items
@@ -23,6 +26,15 @@ extension ClipboardService {
             narrowingResult = []
         } else {
             let foldedQuery = Self.foldedForSearch(q)
+            let queryUTF8 = Array(foldedQuery.utf8)
+            var qLow: UInt64 = 0
+            var qHigh: UInt64 = 0
+            var queryIsASCII = true
+            for byte in queryUTF8 {
+                if byte < 64 { qLow |= UInt64(1) << UInt64(byte) }
+                else if byte < 128 { qHigh |= UInt64(1) << UInt64(byte - 64) }
+                else { queryIsASCII = false }
+            }
             // Typing forward only narrows: a clip that did not contain the
             // shorter query cannot contain the longer one, so the survivors
             // of the previous pass are the whole search space. The type
@@ -35,7 +47,46 @@ extension ClipboardService {
             let filter = selectedFilter
             lastSearchCandidateCount = canNarrow ? narrowingResult.count : history.count
             let matches: [Int]
-            if canNarrow {
+            if queryIsASCII {
+                let needLow = qLow
+                let needHigh = qHigh
+                matches = queryUTF8.withUnsafeBufferPointer { needle in
+                    guard let needleBase = needle.baseAddress, !needle.isEmpty else { return [] }
+                    if canNarrow {
+                        var out: [Int] = []
+                        out.reserveCapacity(narrowingResult.count)
+                        for idx in narrowingResult {
+                            let doc = documents[idx]
+                            if doc.isASCII {
+                                if (doc.asciiLow & needLow) == needLow,
+                                   (doc.asciiHigh & needHigh) == needHigh,
+                                   Self.utf8Contains(doc.utf8, needleBase: needleBase, needleCount: needle.count) {
+                                    out.append(idx)
+                                }
+                            } else if doc.text.contains(foldedQuery) {
+                                out.append(idx)
+                            }
+                        }
+                        return out
+                    } else {
+                        var out: [Int] = []
+                        for idx in history.indices {
+                            if filter != .all, history[idx].type != filter { continue }
+                            let doc = documents[idx]
+                            if doc.isASCII {
+                                if (doc.asciiLow & needLow) == needLow,
+                                   (doc.asciiHigh & needHigh) == needHigh,
+                                   Self.utf8Contains(doc.utf8, needleBase: needleBase, needleCount: needle.count) {
+                                    out.append(idx)
+                                }
+                            } else if doc.text.contains(foldedQuery) {
+                                out.append(idx)
+                            }
+                        }
+                        return out
+                    }
+                }
+            } else if canNarrow {
                 matches = narrowingResult.filter { documents[$0].text.contains(foldedQuery) }
             } else {
                 matches = history.indices.filter {
@@ -51,17 +102,27 @@ extension ClipboardService {
         result = Self.ordered(result, pinnedFirst: pinnedFirst)
         filteredCacheKey = key
         filteredCacheItems = result
-        filteredCacheIDs = result.map(\.id)
-        return (result, filteredCacheIDs)
+        filteredRevision &+= 1
+        filteredCacheIDs = []
+        return result
+    }
+
+    func filteredSnapshot() -> (items: [ClipboardItem], ids: [UUID]) {
+        let items = ensureFilteredCache()
+        if filteredCacheIDsRevision != filteredRevision || filteredCacheIDs.count != items.count {
+            filteredCacheIDs = items.map(\.id)
+            filteredCacheIDsRevision = filteredRevision
+        }
+        return (items, filteredCacheIDs)
     }
 
     public var filteredItems: [ClipboardItem] {
-        filteredSnapshot().items
+        ensureFilteredCache()
     }
 
-    /// Stable row identities for animation transactions. Keeping these beside
-    /// the filtered snapshot avoids a second full pass through the history on
-    /// every SwiftUI body evaluation.
+    /// Stable row identities for animation transactions. Materialized lazily
+    /// beside the filtered snapshot so body evaluations that only need O(1)
+    /// `filteredRevision` never allocate a `[UUID]` array.
     var filteredItemIDs: [UUID] {
         filteredSnapshot().ids
     }
@@ -73,37 +134,92 @@ extension ClipboardService {
                    locale: posixSearchLocale) != nil
     }
 
-
     nonisolated static func foldedForSearch(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: posixSearchLocale)
+    }
+
+    nonisolated static func utf8Contains(
+        _ haystack: [UInt8],
+        needleBase: UnsafePointer<UInt8>,
+        needleCount: Int
+    ) -> Bool {
+        guard haystack.count >= needleCount else { return false }
+        return haystack.withUnsafeBufferPointer { hay in
+            guard let hayBase = hay.baseAddress else { return false }
+            return memmem(hayBase, hay.count, needleBase, needleCount) != nil
+        }
     }
 
     /// One index-aligned document per live clip. Reuse the folded strings
     /// across mutations by identity and tag, without a dictionary lookup
     /// per candidate on every keystroke. Rebuilding drops retired identities.
-    private func searchDocuments() -> [(key: ClipboardSearchDocumentKey, text: String)] {
+    private func searchDocuments() -> [SearchDocument] {
         if searchDocumentRevision == itemsRevision { return searchDocumentCache }
-        let previous = Dictionary(searchDocumentCache.map { ($0.key, $0.text) },
-                                  uniquingKeysWith: { first, _ in first })
-        searchDocumentCache = items.map { item in
-            let key = ClipboardSearchDocumentKey(id: item.id, tag: item.tag)
-            if let cached = previous[key] { return (key, cached) }
-            var parts = [item.text]
-            if let detail = item.detail { parts.append(detail) }
-            if let tag = item.tag { parts.append(tag) }
-            if let filePaths = item.filePaths { parts.append(contentsOf: filePaths) }
-            return (key, Self.foldedForSearch(parts.joined(separator: "\n")))
+        var previous: [ClipboardSearchDocumentKey: SearchDocument] = [:]
+        previous.reserveCapacity(searchDocumentCache.count)
+        for doc in searchDocumentCache where previous[doc.key] == nil {
+            previous[doc.key] = doc
         }
+        var next: [SearchDocument] = []
+        next.reserveCapacity(items.count)
+        for item in items {
+            let key = ClipboardSearchDocumentKey(id: item.id, tag: item.tag)
+            if let cached = previous[key] {
+                next.append(cached)
+                continue
+            }
+            let combined: String
+            if item.detail == nil, item.tag == nil, item.filePaths == nil {
+                combined = item.text
+            } else {
+                var parts = [item.text]
+                if let detail = item.detail { parts.append(detail) }
+                if let tag = item.tag { parts.append(tag) }
+                if let filePaths = item.filePaths { parts.append(contentsOf: filePaths) }
+                combined = parts.joined(separator: "\n")
+            }
+            let folded = Self.foldedForSearch(combined)
+            let utf8 = Array(folded.utf8)
+            var low: UInt64 = 0
+            var high: UInt64 = 0
+            var isASCII = true
+            for byte in utf8 {
+                if byte < 64 { low |= UInt64(1) << UInt64(byte) }
+                else if byte < 128 { high |= UInt64(1) << UInt64(byte - 64) }
+                else { isASCII = false }
+            }
+            next.append(SearchDocument(key: key, text: folded, utf8: utf8, asciiLow: low, asciiHigh: high, isASCII: isASCII))
+        }
+        searchDocumentCache = next
         searchDocumentRevision = itemsRevision
         return searchDocumentCache
     }
 
     /// Pinned and favorite clips lead, otherwise newest first, as they arrive.
     static func ordered(_ items: [ClipboardItem], pinnedFirst: Bool) -> [ClipboardItem] {
+        var bothCount = 0
+        var pinnedCount = 0
+        var starredCount = 0
+        for item in items {
+            if item.isPinned {
+                if item.isStarred { bothCount += 1 } else { pinnedCount += 1 }
+            } else if item.isStarred {
+                starredCount += 1
+            }
+        }
+        // Fast path: when nothing is pinned or starred, history order is
+        // already final — avoid copying 5,000 structs on first render.
+        if bothCount == 0 && pinnedCount == 0 && starredCount == 0 {
+            return items
+        }
         var both: [ClipboardItem] = []
         var pinned: [ClipboardItem] = []
         var starred: [ClipboardItem] = []
         var regular: [ClipboardItem] = []
+        both.reserveCapacity(bothCount)
+        pinned.reserveCapacity(pinnedCount)
+        starred.reserveCapacity(starredCount)
+        regular.reserveCapacity(items.count - bothCount - pinnedCount - starredCount)
         for item in items {
             if item.isPinned, item.isStarred {
                 both.append(item)
@@ -115,7 +231,18 @@ extension ClipboardService {
                 regular.append(item)
             }
         }
-        return pinnedFirst ? (both + pinned + starred + regular) : (both + starred + pinned + regular)
+        var out: [ClipboardItem] = []
+        out.reserveCapacity(items.count)
+        out.append(contentsOf: both)
+        if pinnedFirst {
+            out.append(contentsOf: pinned)
+            out.append(contentsOf: starred)
+        } else {
+            out.append(contentsOf: starred)
+            out.append(contentsOf: pinned)
+        }
+        out.append(contentsOf: regular)
+        return out
     }
 
     public func setTag(_ tag: String?, on item: ClipboardItem) {

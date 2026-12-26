@@ -96,20 +96,24 @@ struct IslandFilesView: View {
         return missing ? base + ", " + L10n.s("Missing") : base
     }
 
-    var files: [ClipboardItem] { Self.todaysFiles(from: clipboard.items, now: snapshotNow ?? Date()) }
+    var files: [ClipboardItem] { clipboard.todaysFiles(now: snapshotNow ?? Date()) }
     var selectedFiles: [ClipboardItem] {
-        let byID = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
+        guard !selectionOrder.isEmpty else { return [] }
+        let current = files
+        let byID = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
         return selectionOrder.compactMap { byID[$0] }
     }
 
     var body: some View {
+        let currentFiles = files
+        let fileIDs = currentFiles.map(\.id)
         IslandPageTemplate(
             icon: "folder.fill",
             iconTint: Self.tint,
             title: L10n.s("Files"),
-            subtitle: Self.headerSubtitle(forCount: files.count),
-            trailingHeader: { trailingHeader },
-            card: { content }
+            subtitle: Self.headerSubtitle(forCount: currentFiles.count),
+            trailingHeader: { trailingHeader(hasFiles: !currentFiles.isEmpty) },
+            card: { content(currentFiles, fileIDs: fileIDs) }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: clipboard.acceptDrop)
         .overlay {
@@ -132,13 +136,15 @@ struct IslandFilesView: View {
                 .allowsHitTesting(false)
             }
         }
-        .onChange(of: files.map(\.id)) { _, ids in
+        .onChange(of: fileIDs) { _, ids in
             if let selectedID, !ids.contains(selectedID) { self.selectedID = nil }
-            let idSet = Set(ids)
-            selectionOrder.removeAll { !idSet.contains($0) }
+            if !selectionOrder.isEmpty {
+                let idSet = Set(ids)
+                selectionOrder.removeAll { !idSet.contains($0) }
+            }
         }
-        .onChange(of: clipboard.items) { _, items in
-            availability.reconcile(with: items)
+        .onChange(of: clipboard.itemsRevision) { _, _ in
+            availability.reconcile(with: clipboard.items)
         }
         .onDisappear {
             availability.cancelAll()
@@ -178,9 +184,9 @@ struct IslandFilesView: View {
         .help(L10n.s("Open floating tray"))
     }
 
-    @ViewBuilder private var trailingHeader: some View {
+    @ViewBuilder private func trailingHeader(hasFiles: Bool) -> some View {
         HStack(spacing: 6) {
-            if !files.isEmpty { recipeMenu }
+            if hasFiles { recipeMenu }
             trayButton
         }
     }
@@ -234,13 +240,13 @@ struct IslandFilesView: View {
         }
     }
 
-    private var content: some View {
+    private func content(_ currentFiles: [ClipboardItem], fileIDs: [UUID]) -> some View {
         VStack(spacing: 6) {
-            if !files.isEmpty { scopeStrip }
+            if !currentFiles.isEmpty { scopeStrip }
             Group {
                 if clipboard.historyUnavailable {
                     ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
-                } else if files.isEmpty {
+                } else if currentFiles.isEmpty {
                     EmptyState(
                         icon: "tray",
                         title: L10n.s("No files today"),
@@ -249,18 +255,18 @@ struct IslandFilesView: View {
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(spacing: 4) {
-                            ForEach(files) { item in
+                            ForEach(currentFiles) { item in
                                 fileRow(item)
                                     .transition(ListMotion.row)
                             }
                         }
                         .padding(2)
                         .padding(.bottom, 20)
-                        .listMotion(value: files.map(\.id))
+                        .listMotion(value: fileIDs)
                     }
                     .bottomScrollFade(18)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if !selectedFiles.isEmpty {
+                        if !selectionOrder.isEmpty, !selectedFiles.isEmpty {
                             selectionStrip
                                 .padding(.top, 4)
                                 .transition(selectionTransition)

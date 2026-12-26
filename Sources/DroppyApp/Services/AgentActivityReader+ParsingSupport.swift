@@ -76,8 +76,14 @@ extension AgentActivityReader {
         guard let modified = knownModified ?? (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
             return Digest()
         }
-        if let cached = cache[file], cached.modified == modified { return cached.digest }
+        if let cached = cache[file], cached.modified == modified {
+            // Mark the hit alive in the current scan generation so
+            // `pruneTranscriptCache()` does not evict unchanged active files.
+            cache[file] = (cached.modified, cached.digest, cacheGeneration)
+            return cached.digest
+        }
         let result = parse(Self.tailBuffer(of: file))
+        transcriptParseCountForTesting += 1
         cache[file] = (modified, result, cacheGeneration)
         return result
     }

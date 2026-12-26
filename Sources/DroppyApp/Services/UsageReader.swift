@@ -63,13 +63,15 @@ actor UsageReader {
             ? FileManager.default.temporaryDirectory.appendingPathComponent("DroppyEmptyCodex-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
             : home.appendingPathComponent(".codex/sessions", isDirectory: true)
         self.hiddenFolders = { skipLiveHome ? [] : LapPrivacy.hiddenFolders() }
+        let sessionLapReader = home == AppRuntime.home ? SessionLapReader.shared : SessionLapReader(home: home)
+        let t3LapReader = home == AppRuntime.home ? T3LapReader.shared : T3LapReader(home: home)
         self.lapsLoader = { since, now, hidden in
             guard !skipLiveHome else {
                 return LapSources(hook: [], log: [], hosted: [])
             }
             async let hook = AgentHub.shared.lapRecorder?.laps(since: since) ?? []
-            async let log = SessionLapReader(home: home).laps(since: since, now: now, hidden: hidden, recordsSteps: false)
-            async let hosted = T3LapReader(home: home).laps(since: since, now: now, hidden: hidden, recordsSteps: false)
+            async let log = sessionLapReader.laps(since: since, now: now, hidden: hidden, recordsSteps: false)
+            async let hosted = t3LapReader.laps(since: since, now: now, hidden: hidden, recordsSteps: false)
             return await LapSources(hook: hook, log: log, hosted: hosted)
         }
     }
