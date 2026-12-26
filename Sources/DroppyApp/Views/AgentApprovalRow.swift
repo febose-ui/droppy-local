@@ -182,6 +182,7 @@ struct ConfirmationLine: View {
         HStack(spacing: DroppyUI.Space.s) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 11, weight: .semibold))
+                .accessibilityHidden(true)
             Text(confirmation.text)
                 .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)

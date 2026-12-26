@@ -460,6 +460,7 @@ struct PlayingNextList: View {
                 }
                 .frame(width: 32, height: 32)
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text(track.name)

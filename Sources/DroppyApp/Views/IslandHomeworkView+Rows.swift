@@ -172,6 +172,7 @@ extension IslandHomeworkView {
                         Text(L10n.s("Open in Canvas"))
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 8, weight: .bold))
+                            .accessibilityHidden(true)
                     }
                     .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(tint)

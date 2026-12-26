@@ -187,7 +187,9 @@ struct IslandNotesView: View {
 
     var dropHint: some View {
         VStack(spacing: 6) {
-            Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 22, weight: .light))
+            Image(systemName: "square.and.arrow.down.on.square")
+                .font(.system(size: 22, weight: .light))
+                .accessibilityHidden(true)
             Text(L10n.s("Drop to make a note")).font(.system(size: 13, weight: .semibold))
             Text(L10n.s("Text, a link or files: they're kept with the note")).font(.system(size: 11)).opacity(0.6)
         }

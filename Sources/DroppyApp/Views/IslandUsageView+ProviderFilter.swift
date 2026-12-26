@@ -92,6 +92,7 @@ extension IslandUsageView {
                 HStack(spacing: 5) {
                     Text(activeProvider ?? L10n.s("All")).lineLimit(1)
                     Image(systemName: "chevron.down")
+                        .accessibilityHidden(true)
                 }
                 .font(DroppyUI.bodyFont(.medium))
                 .padding(.horizontal, 9)

@@ -41,7 +41,9 @@ extension IslandNotesView {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "calendar").font(.system(size: 9.5, weight: .semibold))
+                        Image(systemName: "calendar")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .accessibilityHidden(true)
                         Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow)).font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(DroppyUI.amber)

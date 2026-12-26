@@ -221,6 +221,7 @@ extension IslandClipboardView {
                         HStack(spacing: 3) {
                             Image(systemName: "magnifyingglass")
                                 .font(.system(size: 7.5, weight: .semibold))
+                                .accessibilityHidden(true)
                             Text(L10n.s("Locate Original…"))
                         }
                         .foregroundStyle(DroppyUI.amber)

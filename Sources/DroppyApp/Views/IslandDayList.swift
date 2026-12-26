@@ -171,6 +171,7 @@ struct IslandDayList: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
+                        .accessibilityHidden(true)
                 }
 
                 VStack(spacing: 6) {
@@ -213,7 +214,9 @@ struct IslandDayList: View {
                 }
                 if !due.isEmpty {
                     HStack(spacing: 5) {
-                        Image(systemName: "checklist").font(.system(size: 9, weight: .semibold))
+                        Image(systemName: "checklist")
+                            .font(.system(size: 9, weight: .semibold))
+                            .accessibilityHidden(true)
                         Text(due.count == 1
                              ? L10n.f("Due %@: %@", name, due[0].homeworkDisplayTitle)
                              : L10n.f("%lld homework due %@", due.count, name))

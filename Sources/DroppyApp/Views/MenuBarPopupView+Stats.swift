@@ -70,6 +70,7 @@ struct MenuBarStatsStrip: View {
             Image(systemName: icon)
                 .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(tint)
+                .accessibilityHidden(true)
             Text(text)
                 .monospacedDigit()
         }

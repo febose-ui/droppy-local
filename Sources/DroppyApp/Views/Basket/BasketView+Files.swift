@@ -190,7 +190,9 @@ extension BasketContent {
     func folderHeader(_ folder: ShelfTrayStore.Folder, members: Int) -> some View {
         let pinned = store.pinnedFolders.contains(folder.path)
         return HStack(spacing: 5) {
-            Image(systemName: "folder.fill").font(.system(size: 10))
+            Image(systemName: "folder.fill")
+                .font(.system(size: 10))
+                .accessibilityHidden(true)
             Text(folder.name)
                 .font(.system(size: 10, weight: .semibold))
                 .lineLimit(1)

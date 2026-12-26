@@ -321,6 +321,7 @@ struct BasketContent: View {
     func dragAllChip(_ urls: [URL]) -> some View {
         HStack(spacing: 3) {
             Image(systemName: "square.and.arrow.up")
+                .accessibilityHidden(true)
             Text(L10n.s("Drag all"))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)

@@ -198,6 +198,7 @@ struct CommandCenterBoard: View {
                     HStack(spacing: 4) {
                         Image(systemName: page.symbol)
                             .font(DroppyUI.captionFont(.semibold))
+                            .accessibilityHidden(true)
                         Text(page.name)
                             .font(DroppyUI.bodyFont(selected ? .semibold : .regular))
                             .lineLimit(1)
@@ -344,6 +345,7 @@ struct CommandCenterBoard: View {
             Image(systemName: "square.stack.3d.up")
                 .font(DroppyUI.font(20, .light))
                 .foregroundStyle(DroppyUI.textTertiary)
+                .accessibilityHidden(true)
             Text(L10n.s("No tiles on this page"))
                 .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)

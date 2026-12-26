@@ -280,6 +280,7 @@ extension IslandUsageView {
         HStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: 9.5, weight: .semibold))
+                .accessibilityHidden(true)
             Text(title)
                 .lineLimit(1)
         }

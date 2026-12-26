@@ -156,9 +156,11 @@ struct IslandUsageView: View {
             } else if cooling {
                 Image(systemName: "clock.fill")
                     .font(.system(size: 9.5, weight: .semibold))
+                    .accessibilityHidden(true)
             } else {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 9.5, weight: .semibold))
+                    .accessibilityHidden(true)
             }
             Text(cooling ? L10n.s("Cooldown") : refreshButtonTitle)
                 .font(DroppyUI.bodyFont(.medium))

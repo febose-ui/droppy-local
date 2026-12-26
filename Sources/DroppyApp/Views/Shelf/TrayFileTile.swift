@@ -48,6 +48,7 @@ struct TrayFileTile: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(DroppyUI.bodyFont())
                             .foregroundStyle(.orange)
+                            .accessibilityLabel(L10n.f("Couldn\u{2019}t make a private copy of %@", item.name))
                     }
                 }
             Text(item.name)
@@ -139,6 +140,7 @@ struct TrayFileTile: View {
                     .font(DroppyUI.titleFont())
                     .foregroundStyle(.white, DroppyUI.accent)
                     .padding(3)
+                    .accessibilityHidden(true)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -176,6 +178,19 @@ struct TrayFileTile: View {
             }
         }
         .onHover { hovering = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityActions {
+            if canRelink {
+                Button(L10n.s("Locate File\u{2026}")) { locateFile() }
+            }
+            Button(item.pinned ? L10n.f("Unpin %@", item.name) : L10n.f("Pin %@", item.name)) {
+                tray.togglePin(id: item.id)
+            }
+            if !missing {
+                Button(L10n.s("Quick Look")) { perform(.quickLook) }
+            }
+            Button(L10n.s("Remove from Basket")) { tray.remove(item) }
+        }
         .contextMenu {
             // Re-check at menu time: `missing`/`canRelink` were computed when
             // the tile last rendered and can be stale if Finder changed the
@@ -250,6 +265,7 @@ struct TrayFileTile: View {
             if notice.offersLocate {
                 Image(systemName: "magnifyingglass")
                     .font(DroppyUI.font(TrayTileNotice.fontSize, .bold))
+                    .accessibilityHidden(true)
             }
             Text(notice.short)
         }

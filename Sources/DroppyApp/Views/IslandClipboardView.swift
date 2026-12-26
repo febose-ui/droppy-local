@@ -480,6 +480,7 @@ struct IslandClipboardView: View {
                 VStack(spacing: 6) {
                     Image(systemName: "arrow.down.doc.fill")
                         .font(.system(size: 18, weight: .semibold))
+                        .accessibilityHidden(true)
                     Text(L10n.s("Drop to add to Clips"))
                         .font(DroppyUI.bodyFont(.semibold))
                 }

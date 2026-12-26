@@ -124,6 +124,7 @@ struct IslandFilesView: View {
                     VStack(spacing: 5) {
                         Image(systemName: "doc.on.clipboard")
                             .font(.system(size: 14, weight: .semibold))
+                            .accessibilityHidden(true)
                         Text(L10n.s("Drops go to Clips"))
                             .font(DroppyUI.bodyFont(.semibold))
                     }
@@ -164,6 +165,7 @@ struct IslandFilesView: View {
             HStack(spacing: 5) {
                 Image(systemName: "tray.and.arrow.down.fill")
                     .font(.system(size: 9.5, weight: .semibold))
+                    .accessibilityHidden(true)
                 Text(L10n.s("Tray"))
                     .font(DroppyUI.captionFont(.semibold))
                     .lineLimit(1)
@@ -295,6 +297,7 @@ struct IslandFilesView: View {
         HStack(spacing: 4) {
             Image(systemName: symbol)
                 .font(.system(size: 8, weight: .semibold))
+                .accessibilityHidden(true)
             Text(text)
                 .font(DroppyUI.captionFont(.medium))
                 .lineLimit(1)

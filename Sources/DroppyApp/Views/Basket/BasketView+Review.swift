@@ -43,6 +43,7 @@ extension BasketContent {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "slider.horizontal.3")
+                        .accessibilityHidden(true)
                     Text(chosenRecipe?.name ?? L10n.s("Choose recipe"))
                         .lineLimit(1)
                     Spacer()

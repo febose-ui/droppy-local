@@ -219,6 +219,7 @@ struct IslandTodayView: View {
                 HStack(spacing: 3) {
                     Image(systemName: segment.icon)
                         .font(.system(size: 8, weight: .bold))
+                        .accessibilityHidden(true)
                     Text(segment.text)
                         .font(DroppyUI.captionFont(.semibold))
                 }

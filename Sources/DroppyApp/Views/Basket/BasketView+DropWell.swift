@@ -44,6 +44,7 @@ extension BasketContent {
             Image(systemName: "basket.fill")
                 .font(.system(size: 21))
                 .scaleEffect(isDropTargeted && !reduceMotion ? 1.08 : 1)
+                .accessibilityHidden(true)
             Text(L10n.s("Drop files here"))
                 .font(.system(size: 12, weight: .semibold))
             if instantAppearEnabled {
@@ -63,6 +64,7 @@ extension BasketContent {
         let tint = result.isRepeatOnly ? DroppyUI.amber : DroppyUI.mint
         return HStack(spacing: 4) {
             Image(systemName: result.isRepeatOnly ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                .accessibilityHidden(true)
             Text(result.summary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)

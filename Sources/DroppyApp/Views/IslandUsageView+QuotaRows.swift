@@ -231,6 +231,7 @@ extension IslandUsageView {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 8.5, weight: .semibold))
+                        .accessibilityHidden(true)
                     Text(L10n.s("Refresh to update"))
                         .font(DroppyUI.captionFont(.medium))
                 }

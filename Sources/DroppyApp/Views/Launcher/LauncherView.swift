@@ -234,6 +234,7 @@ struct LauncherView: View {
         HStack(spacing: 6) {
             Image(systemName: group.symbol)
                 .font(.system(size: 9))
+                .accessibilityHidden(true)
             Text(group.title.uppercased())
                 .font(DroppyUI.captionFont(.semibold))
             Spacer()
