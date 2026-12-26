@@ -172,7 +172,7 @@ final class PropertyAndInvariantTests: XCTestCase {
         // matches a command bearing any unsafe character.
         let safeCommands = [
             "ls -la", "cat README.md", "git status --short", "swift test --filter Foo",
-            "cargo check", "go test ./...", "grep -rn pattern Sources", "rg foo bar",
+            "cargo check", "go test ./...", "grep -rn pattern Sources", "head -n 20 README.md",
         ]
         for _ in 0..<200 {
             let cmd = rng.pick(safeCommands)

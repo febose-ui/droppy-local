@@ -277,8 +277,8 @@ final class DropletsParityATests: XCTestCase {
         XCTAssertTrue(WindowSnapDropletService.isValidPlacementFrame(left))
         XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(.zero))
         XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: 0, y: 0, width: -10, height: 100)))
-        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: .nan, y: 0, width: 100, height: 100)))
-        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: 0, y: 0, width: .infinity, height: 100)))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: CGFloat.nan, y: 0, width: 100, height: 100)))
+        XCTAssertFalse(WindowSnapDropletService.isValidPlacementFrame(CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 100)))
     }
 
     @MainActor

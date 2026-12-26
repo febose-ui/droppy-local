@@ -38,6 +38,12 @@ struct AlwaysAllowRule: Codable, Equatable, Hashable, Identifiable, Sendable {
         "xcodebuild", "terraform", "pod", "dotnet", "gradle", "mvn",
     ]
 
+    /// Sub-commands of `subcommandTools` that can mutate remote history,
+    /// destroy working-tree state, or inject executable hooks/configs.
+    static let neverAlwaysSubcommands: [String: Set<String>] = [
+        "git": ["push", "reset", "clean", "rebase", "filter-branch", "filter-repo", "config", "remote", "submodule"],
+    ]
+
     /// Characters that let one command run another or write somewhere.
     static let unsafeCharacters: Set<Character> = [
         ";", "&", "|", "`", "$", ">", "<", "\n", "\r", "(", ")", "{", "}", "[", "]", "*", "?", "\\", "!", "~", "#",
@@ -69,6 +75,9 @@ struct AlwaysAllowRule: Codable, Equatable, Hashable, Identifiable, Sendable {
         guard !neverAlways.contains(lowerFirst) else { return nil }
         if subcommandTools.contains(lowerFirst) {
             guard words.count > 1, !words[1].hasPrefix("-") else { return nil }
+            if let blocked = neverAlwaysSubcommands[lowerFirst], blocked.contains(words[1].lowercased()) {
+                return nil
+            }
             return AlwaysAllowRule(repo: repo, tool: tool, prefix: Array(words.prefix(2)))
         }
         return AlwaysAllowRule(repo: repo, tool: tool, prefix: [first])

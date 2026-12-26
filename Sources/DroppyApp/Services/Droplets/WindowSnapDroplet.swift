@@ -169,9 +169,10 @@ final class WindowSnapDropletService: ObservableObject, DropletStartable {
     }
 
     nonisolated static func isValidPlacementFrame(_ frame: CGRect) -> Bool {
-        frame.origin.x.isFinite && frame.origin.y.isFinite
-            && frame.width.isFinite && frame.height.isFinite
-            && frame.width > 0 && frame.height > 0
+        !frame.isNull && !frame.isInfinite
+            && frame.origin.x.isFinite && frame.origin.y.isFinite
+            && frame.size.width.isFinite && frame.size.height.isFinite
+            && frame.size.width > 0 && frame.size.height > 0
     }
 
     private func frontWindow() -> AXUIElement? {

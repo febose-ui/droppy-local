@@ -76,10 +76,15 @@ class FakeSocketServer:
                 reply = self.responder(msg)
                 if reply is None:
                     continue
-                if isinstance(reply, (bytes, bytearray)):
-                    conn.sendall(reply)
-                else:
-                    conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
+                try:
+                    if isinstance(reply, (bytes, bytearray)):
+                        conn.sendall(reply)
+                    else:
+                        conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    # Peer closed early (e.g., rejected an oversized reply before
+                    # macOS's small AF_UNIX socket buffer drained).
+                    pass
 
 
 def run_hook(event, socket_path, agent="claude", timeout="5"):

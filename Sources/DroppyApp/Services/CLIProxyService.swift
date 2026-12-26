@@ -255,8 +255,8 @@ enum CLIProxyError: LocalizedError, Equatable, Sendable {
 
     /// Compact, locale-neutral duration for `Retry-After` ("45s", "3m", "1h 5m").
     static func retryAfterLabel(_ seconds: TimeInterval) -> String {
-        guard seconds.isFinite else { return "0s" }
-        let capped = min(max(0, seconds), 365 * 86_400)
+        guard !seconds.isNaN, seconds > 0 else { return "0s" }
+        let capped = min(seconds, 365 * 86_400)
         let total = Int(capped.rounded(.up))
         if total < 60 { return "\(total)s" }
         let minutes = total / 60

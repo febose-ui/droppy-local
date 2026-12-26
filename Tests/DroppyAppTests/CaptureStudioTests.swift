@@ -419,11 +419,11 @@ final class CaptureStudioTests: XCTestCase {
         XCTAssertNotEqual(CaptureTime.clock(1e20), "00:00")
 
         XCTAssertEqual(
-            CaptureGeometry.pixelSize(forPoints: CGSize(width: .infinity, height: 50), scale: 2),
+            CaptureGeometry.pixelSize(forPoints: CGSize(width: CGFloat.infinity, height: 50), scale: 2),
             CGSize(width: 1, height: 1)
         )
         XCTAssertEqual(
-            CaptureGeometry.pixelSize(forPoints: CGSize(width: .nan, height: 50), scale: 2),
+            CaptureGeometry.pixelSize(forPoints: CGSize(width: CGFloat.nan, height: 50), scale: 2),
             CGSize(width: 1, height: 1)
         )
         XCTAssertEqual(
@@ -432,16 +432,16 @@ final class CaptureStudioTests: XCTestCase {
         )
         XCTAssertEqual(
             CaptureGeometry.pixelRect(
-                for: CGRect(x: .nan, y: 0, width: 10, height: 10),
+                for: CGRect(x: CGFloat.nan, y: 0, width: 10, height: 10),
                 bounds: CGRect(x: 0, y: 0, width: 100, height: 100),
                 imageSize: CGSize(width: 200, height: 200)
             ),
             .zero
         )
-        XCTAssertEqual(MarkupGeometry.pixelationBlockSize(imageSize: CGSize(width: .infinity, height: 10)), 2)
-        XCTAssertEqual(MarkupGeometry.pixelationBlockSize(imageSize: CGSize(width: .nan, height: 10)), 2)
+        XCTAssertEqual(MarkupGeometry.pixelationBlockSize(imageSize: CGSize(width: CGFloat.infinity, height: 10)), 2)
+        XCTAssertEqual(MarkupGeometry.pixelationBlockSize(imageSize: CGSize(width: CGFloat.nan, height: 10)), 2)
         XCTAssertEqual(MarkupCanvasLayout.fitScale(viewSize: .zero, imageSize: CGSize(width: 100, height: 100)), 1)
-        XCTAssertEqual(MarkupCanvasLayout.fitScale(viewSize: CGSize(width: .nan, height: 100), imageSize: CGSize(width: 100, height: 100)), 1)
+        XCTAssertEqual(MarkupCanvasLayout.fitScale(viewSize: CGSize(width: CGFloat.nan, height: 100), imageSize: CGSize(width: 100, height: 100)), 1)
 
         if case .trimmed(let start, let end) = CaptureStudioView.resolvedTrimRange(startText: " 1.5 ", endText: " 4.0 ") {
             XCTAssertEqual(start, 1.5)
