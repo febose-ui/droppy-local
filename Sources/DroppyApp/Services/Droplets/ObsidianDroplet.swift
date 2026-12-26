@@ -101,6 +101,10 @@ final class ObsidianDroplet: ObservableObject {
         restoreVault()
     }
 
+    isolated deinit {
+        releaseAccess()
+    }
+
     func stop() {
         releaseAccess()
         vaultURL = nil
@@ -220,10 +224,14 @@ final class ObsidianDroplet: ObservableObject {
     func append(to relativePath: String, text: String) throws {
         guard let vaultURL else { throw VaultPathError.notConnected }
         let target = try VaultPaths.containedURL(for: relativePath, in: vaultURL)
-        guard FileManager.default.fileExists(atPath: target.path) else { throw VaultPathError.notAFile }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else { throw VaultPathError.notAFile }
         let addition = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !addition.isEmpty else { return }
-        let existing = (try? String(contentsOf: target, encoding: .utf8)) ?? ""
+        // Never fall back to "" on a read/encoding error — overwriting would
+        // silently destroy the note instead of reporting the failure.
+        let existing = try String(contentsOf: target, encoding: .utf8)
         let separator = existing.isEmpty || existing.hasSuffix("\n") ? "" : "\n"
         let updated = existing + separator + addition + "\n"
         try updated.write(to: target, atomically: true, encoding: .utf8)

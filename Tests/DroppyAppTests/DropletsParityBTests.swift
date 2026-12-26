@@ -218,6 +218,28 @@ final class DropletsParityBTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: ObsidianDroplet.enabledKey))
     }
 
+    func testObsidianAppendDoesNotOverwriteNonUTF8NoteOrDirectory() throws {
+        let folder = try makeTemporaryDirectory(named: "vault-utf8")
+        let sub = folder.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        let badNote = folder.appendingPathComponent("legacy.md")
+        let rawBytes = Data([0x23, 0x20, 0xFF, 0xFE, 0x0A])
+        try rawBytes.write(to: badNote)
+
+        let defaults = TestDefaults.make().defaults
+        let droplet = ObsidianDroplet()
+        try droplet.connect(to: folder, defaults: defaults)
+
+        XCTAssertThrowsError(try droplet.append(to: "legacy.md", text: "must not wipe"))
+        XCTAssertEqual(try Data(contentsOf: badNote), rawBytes,
+                       "Unreadable or non-UTF-8 note must remain byte-identical after failed append")
+
+        XCTAssertThrowsError(try droplet.append(to: "sub", text: "not a file")) { error in
+            XCTAssertEqual(error as? VaultPathError, .notAFile)
+        }
+        droplet.disconnect(defaults: defaults)
+    }
+
     // MARK: - Cleaner
 
     func testCleanerAllowListIsStrict() {
