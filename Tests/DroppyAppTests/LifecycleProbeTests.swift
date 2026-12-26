@@ -43,6 +43,15 @@ final class LifecycleProbeTests: XCTestCase {
         }
     }
 
+    func testLazyContentPanelCloseUnmountsWithoutOrderOut() {
+        let panel = LazyContentPanel(contentRect: NSRect(x: 0, y: 0, width: 160, height: 100), styleMask: [.borderless], backing: .buffered, defer: false)
+        panel.makeContent = { NSHostingView(rootView: Text("content")) }
+        panel.mountContent()
+        XCTAssertTrue(panel.isContentMounted)
+        panel.close()
+        XCTAssertFalse(panel.isContentMounted, "direct close() must unmount lazy SwiftUI content")
+    }
+
     func testTransformControllersReleaseAfterClose() throws {
         let fixture = FileManager.default.temporaryDirectory
             .appendingPathComponent("lifecycle-transform-\(UUID().uuidString).txt")

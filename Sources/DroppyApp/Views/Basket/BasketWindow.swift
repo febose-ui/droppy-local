@@ -217,12 +217,24 @@ final class BasketPanel: LazyContentPanel {
     nonisolated static var unfoldedPresentationScale: CGFloat { 0.22 }
 
     func dismiss() {
+        orderOut(nil)
+    }
+
+    override func orderOut(_ sender: Any?) {
         tuckWorkItem?.cancel()
+        tuckWorkItem = nil
         // A hidden panel is not under the pointer. Leaving a stale `true`
         // here would silently disable Auto-hide the next time this slot is
         // shown somewhere the pointer never enters.
         isPointerInside = false
-        orderOut(nil)
+        super.orderOut(sender)
+    }
+
+    override func close() {
+        tuckWorkItem?.cancel()
+        tuckWorkItem = nil
+        isPointerInside = false
+        super.close()
     }
 
     /// Auto-hide's idle clock. A basket under the pointer never tucks.
@@ -318,6 +330,16 @@ final class BasketController {
         }
         panels = Array(repeating: nil, count: BasketSlots.maximum)
         Self.active = self
+    }
+
+    isolated deinit {
+        idleTicker?.cancel()
+        idleTicker = nil
+        dragTimer?.invalidate()
+        dragTimer = nil
+        dragMonitors.forEach(NSEvent.removeMonitor)
+        dragMonitors.removeAll()
+        createdPanels.forEach { $0.dismiss() }
     }
 
     func store(forSlot slot: Int) -> ShelfTrayStore {
@@ -532,7 +554,9 @@ final class BasketController {
     private func beginDrag() {
         FileDragState.shared.isDragging = true
         detector.reset()
-        detector.minimumTravel = ShakeDetector.travel(forSensitivity: Int(SettingsKey.double(SettingsKey.basketShake, default: 2)))
+        let rawSensitivity = SettingsKey.double(SettingsKey.basketShake, default: 2)
+        let sensitivity = rawSensitivity.isFinite ? Int(min(max(rawSensitivity, 0), 4)) : 2
+        detector.minimumTravel = ShakeDetector.travel(forSensitivity: sensitivity)
         if SettingsKey.bool(SettingsKey.basketInstant, default: false), !createdPanels.contains(where: \.isVisible) {
             presentBasket()
         }

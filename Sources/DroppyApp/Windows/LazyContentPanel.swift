@@ -53,4 +53,9 @@ class LazyContentPanel: NSPanel {
         super.orderOut(sender)
         unmountContent()
     }
+
+    override func close() {
+        unmountContent()
+        super.close()
+    }
 }

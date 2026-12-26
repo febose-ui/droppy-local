@@ -23,6 +23,14 @@ final class AgentMenuBarItem: NSObject {
     private var appliedEnabled = true
     private var appliedShowsTask = false
 
+    isolated deinit {
+        observer?.cancel()
+        if let preferencesObserver {
+            NotificationCenter.default.removeObserver(preferencesObserver)
+        }
+        releaseItem()
+    }
+
     func start(monitor: AgentMonitor? = nil, hostItem: NSStatusItem? = nil) {
         self.hostItem = hostItem
         if preferencesObserver == nil {

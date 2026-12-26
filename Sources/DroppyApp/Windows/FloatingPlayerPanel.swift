@@ -73,8 +73,23 @@ final class FloatingPlayerPanel: LazyContentPanel {
             .sink { [weak self] size in self?.resize(to: size) }
     }
 
+    isolated deinit {
+        sizeObserver?.cancel()
+        NowPlayingService.shared.setWatched("floatingPlayer", false)
+    }
+
     override func orderFrontRegardless() {
         super.orderFrontRegardless()
+        NowPlayingService.shared.setWatched("floatingPlayer", true)
+    }
+
+    override func orderFront(_ sender: Any?) {
+        super.orderFront(sender)
+        NowPlayingService.shared.setWatched("floatingPlayer", true)
+    }
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        super.makeKeyAndOrderFront(sender)
         NowPlayingService.shared.setWatched("floatingPlayer", true)
     }
 
@@ -85,6 +100,11 @@ final class FloatingPlayerPanel: LazyContentPanel {
 
     override func orderOut(_ sender: Any?) {
         super.orderOut(sender)
+        NowPlayingService.shared.setWatched("floatingPlayer", false)
+    }
+
+    override func close() {
+        super.close()
         NowPlayingService.shared.setWatched("floatingPlayer", false)
     }
 

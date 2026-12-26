@@ -22,6 +22,10 @@ final class SharePanelController {
 
     func show(items: [ShareItem]) {
         lastPresented = items
+        // Unmount any existing ShareSheet first so re-showing while open
+        // builds the view for the newly selected items instead of reusing
+        // the stale selection.
+        panel.unmountContent()
         panel.styleMask = [.borderless, .nonactivatingPanel]
         panel.isFloatingPanel = true
         panel.level = .floating
