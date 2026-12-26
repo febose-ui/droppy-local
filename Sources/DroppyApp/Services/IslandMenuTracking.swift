@@ -20,6 +20,10 @@ final class IslandMenuTracking {
         }
     }
 
+    isolated deinit {
+        stop()
+    }
+
     func stop() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()

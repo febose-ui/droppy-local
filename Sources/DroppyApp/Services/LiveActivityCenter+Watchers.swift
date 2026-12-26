@@ -220,7 +220,8 @@ extension LiveActivityCenter {
     // MARK: Drives
 
     func watchDrives() {
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] note in
+        guard driveMountObserver == nil else { return }
+        driveMountObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] note in
             guard let url = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
             onMain { self?.driveMounted(url) }
         }

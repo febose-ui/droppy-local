@@ -43,6 +43,7 @@ final class LiveActivityCenter: ObservableObject {
     var capsTicker: BackgroundTicker?
     var capsMonitors: [Any] = []
     var defaultsObserver: NSObjectProtocol?
+    var driveMountObserver: NSObjectProtocol?
     var capsLock = false
     var outputDevice = AudioObjectID(kAudioObjectUnknown)
     var inputDevice = AudioObjectID(kAudioObjectUnknown)
