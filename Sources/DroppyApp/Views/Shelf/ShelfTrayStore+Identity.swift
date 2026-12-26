@@ -71,7 +71,7 @@ extension ShelfTrayStore {
         var fsid = volume.f_fsid
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fsgetpath(&buffer, buffer.count, &fsid, inode) >= 0 else { return nil }
-        return String(cString: buffer)
+        return String(decoding: buffer.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 
     /// Where a renamed or moved file lives now. A rename is found by

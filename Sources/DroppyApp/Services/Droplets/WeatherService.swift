@@ -22,18 +22,6 @@ struct WeatherReading: Equatable, Sendable {
 /// partial response yields nil: the UI says it could not load rather than
 /// inventing a temperature.
 enum WeatherParser {
-    private static let fractionalISOFormatterLock: OSAllocatedUnfairLock<ISO8601DateFormatter> = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return OSAllocatedUnfairLock(initialState: formatter)
-    }()
-
-    private static let plainISOFormatterLock: OSAllocatedUnfairLock<ISO8601DateFormatter> = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return OSAllocatedUnfairLock(initialState: formatter)
-    }()
-
     static func parse(_ data: Data, now: Date = Date()) -> WeatherReading? {
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let current = object["current"] as? [String: Any],
@@ -55,8 +43,7 @@ enum WeatherParser {
     }
 
     private static func parseTime(_ string: String) -> Date? {
-        fractionalISOFormatterLock.withLock { $0.date(from: string) }
-            ?? plainISOFormatterLock.withLock { $0.date(from: string) }
+        FastISO8601.parse(string)
     }
 
     /// WMO weather codes used by Open-Meteo. Anything unrecognised stays

@@ -1,3 +1,4 @@
+import os
 import XCTest
 import SwiftUI
 @testable import DroppyApp
@@ -192,14 +193,14 @@ final class CLIProxyServiceTests: XCTestCase {
         // `CLIProxyStore.shared` is first touched while the pill renders on the
         // main thread. A synchronous keychain read there can block on securityd
         // (or an access prompt), so init must not perform one.
-        var loads = 0
+        let loads = OSAllocatedUnfairLock(initialState: 0)
         let store = CLIProxyStore(
             client: CLIProxyClient { _ in throw CLIProxyError.unexpectedResponse },
-            keychainLoad: { loads += 1; return "saved-key" },
+            keychainLoad: { loads.withLock { $0 += 1 }; return "saved-key" },
             keychainSave: { _ in true },
             keychainClear: {}
         )
-        XCTAssertEqual(loads, 0, "init must not read the keychain")
+        XCTAssertEqual(loads.withLock { $0 }, 0, "init must not read the keychain")
         XCTAssertFalse(store.hasKey, "key state is unknown until a lazy refresh")
     }
 

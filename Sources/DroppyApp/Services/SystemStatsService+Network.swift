@@ -103,7 +103,7 @@ extension SystemStatsService {
         guard sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0) == 0, size > 0 else { return "Mac" }
         var buffer = [CChar](repeating: 0, count: size)
         guard sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0) == 0 else { return "Mac" }
-        let name = String(cString: buffer)
+        let name = String(decoding: buffer.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:)), as: UTF8.self)
             .replacingOccurrences(of: "(R)", with: "")
             .replacingOccurrences(of: "(TM)", with: "")
             .components(separatedBy: " CPU").first ?? ""

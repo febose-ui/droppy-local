@@ -608,7 +608,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             return nil
         }
 
-        if let failure = measure() {
+        if measure() != nil {
             // A first layout can leave AppKit's key-loop cache one run-loop
             // turn behind. Retry once after settling; quiet passes pay no
             // fixed delay, while the audit does not mistake a transient cache

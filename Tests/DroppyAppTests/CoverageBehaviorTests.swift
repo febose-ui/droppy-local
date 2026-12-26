@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import CoreAudio
+import os
 import XCTest
 @testable import DroppyApp
 
@@ -166,17 +167,17 @@ final class CoverageBehaviorTests: XCTestCase {
 
     func testMCPApprovalReplacementDeniesSupersededRequestAndFinishesLatestOnce() {
         let controller = MCPApprovalController()
-        var answers: [Bool] = []
-        controller.prepare("write ~/Documents/a.txt") { answers.append($0) }
+        let answers = OSAllocatedUnfairLock(initialState: [Bool]())
+        controller.prepare("write ~/Documents/a.txt") { value in answers.withLock { $0.append(value) } }
         XCTAssertEqual(controller.pendingDescription, "write ~/Documents/a.txt")
-        controller.prepare("write ~/Documents/b.txt") { answers.append($0) }
-        XCTAssertEqual(answers, [false], "the superseded caller must be denied rather than left hanging")
+        controller.prepare("write ~/Documents/b.txt") { value in answers.withLock { $0.append(value) } }
+        XCTAssertEqual(answers.withLock { $0 }, [false], "the superseded caller must be denied rather than left hanging")
         XCTAssertEqual(controller.pendingDescription, "write ~/Documents/b.txt")
         controller.finish(true)
-        XCTAssertEqual(answers, [false, true])
+        XCTAssertEqual(answers.withLock { $0 }, [false, true])
         XCTAssertNil(controller.pendingDescription)
         controller.finish(false)
-        XCTAssertEqual(answers, [false, true], "a completed request cannot answer twice")
+        XCTAssertEqual(answers.withLock { $0 }, [false, true], "a completed request cannot answer twice")
     }
 
     func testDropletHotKeyValidationRejectsImpossibleChordsBeforeCarbonRegistration() {

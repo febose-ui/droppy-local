@@ -12,7 +12,7 @@ final class AgentMenuBarItem: NSObject {
     /// that reads as duplicate Droppy icons in a crowded menu bar.
     static let enabledByDefault = false
 
-    var onOpenAgents: () -> Void = {}
+    var onOpenAgents: @MainActor @Sendable () -> Void = {}
     var onOpenDroppyMenu: () -> Void = {}
     var onOpenSettings: () -> Void = {}
     private weak var hostItem: NSStatusItem?
