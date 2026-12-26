@@ -704,4 +704,31 @@ extension DropRecipeReceiptTests {
                 .appendingPathComponent("job-receipt-preview-pt.png"))
         }
     }
+
+    func testHostileJobPartIndexAndExtremeFinishedAtDoNotCrashOrAllocateUnboundedSet() {
+        let recipe = DropRecipe(name: "Hostile", maxEdge: 800, outputFormat: .jpeg,
+                                quality: 0.8, suffix: "-h", destinationPath: nil)
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        let rootPart = batch(recipe: recipe,
+                             reports: [report("a.png", status: .succeeded(
+                                 outputURL: URL(fileURLWithPath: "/tmp/a-h.jpg"), width: 8, height: 8))],
+                             unapprovedReadyCount: 1, finishedAt: t0)
+        let hugePart = batch(recipe: recipe,
+                             reports: [report("b.png", status: .succeeded(
+                                 outputURL: URL(fileURLWithPath: "/tmp/b-h.jpg"), width: 8, height: 8))],
+                             unapprovedReadyCount: 0, finishedAt: t0.addingTimeInterval(60),
+                             jobID: rootPart.id, jobPartIndex: 2_000_000_000)
+        XCTAssertNil(DropRecipeJobReceipt.missingPartIndices([rootPart, hugePart]),
+                     "corrupt huge jobPartIndex must report unassessable coverage instead of OOMing")
+        XCTAssertFalse(DropRecipeJobReceipt.coverageProven([rootPart, hugePart]))
+
+        let extremeDatePart = batch(recipe: recipe,
+                                    reports: [report("c.png", status: .succeeded(
+                                        outputURL: URL(fileURLWithPath: "/tmp/c-h.jpg"), width: 8, height: 8))],
+                                    unapprovedReadyCount: 0,
+                                    finishedAt: Date(timeIntervalSince1970: 1e25),
+                                    jobID: rootPart.id, jobPartIndex: nil)
+        XCTAssertFalse(DropRecipeJobReceipt.orderingProven([rootPart, extremeDatePart]),
+                       "extreme out-of-range finishedAt must fail safely instead of trapping Int64")
+    }
 }

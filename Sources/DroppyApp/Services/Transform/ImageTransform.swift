@@ -26,7 +26,9 @@ enum ImageTransform {
 
     /// Size that fits inside `bounds` while keeping the aspect ratio.
     static func fitSize(image: CGSize, into bounds: CGSize) -> CGSize {
-        guard image.width > 0, image.height > 0, bounds.width > 0, bounds.height > 0 else { return bounds }
+        guard image.width.isFinite, image.height.isFinite,
+              bounds.width.isFinite, bounds.height.isFinite,
+              image.width > 0, image.height > 0, bounds.width > 0, bounds.height > 0 else { return bounds }
         let scale = min(bounds.width / image.width, bounds.height / image.height)
         return CGSize(width: image.width * scale, height: image.height * scale)
     }
@@ -34,7 +36,7 @@ enum ImageTransform {
     /// Size bounded by `maxEdge` on its longer side while keeping aspect ratio,
     /// never upscaling an image that already fits within `maxEdge`.
     static func fitSizeWithoutUpscaling(image: CGSize, maxEdge: Int) -> CGSize {
-        guard image.width > 0, image.height > 0 else { return image }
+        guard image.width.isFinite, image.height.isFinite, image.width > 0, image.height > 0 else { return image }
         let limit = CGFloat(max(1, maxEdge))
         if max(image.width, image.height) <= limit {
             return image
@@ -45,7 +47,9 @@ enum ImageTransform {
 
     /// Size that covers `target` while keeping the aspect ratio (may overflow).
     static func fillSize(image: CGSize, into target: CGSize) -> CGSize {
-        guard image.width > 0, image.height > 0, target.width > 0, target.height > 0 else { return target }
+        guard image.width.isFinite, image.height.isFinite,
+              target.width.isFinite, target.height.isFinite,
+              image.width > 0, image.height > 0, target.width > 0, target.height > 0 else { return target }
         let scale = max(target.width / image.width, target.height / image.height)
         return CGSize(width: image.width * scale, height: image.height * scale)
     }
@@ -135,6 +139,11 @@ enum ImageTransform {
         let image = try load(sourceURL)
         let original = CGSize(width: image.width, height: image.height)
         let target = fitSizeWithoutUpscaling(image: original, maxEdge: maxEdge)
+        guard target.width.isFinite, target.height.isFinite,
+              target.width > 0, target.height > 0,
+              target.width <= CGFloat(Int32.max), target.height <= CGFloat(Int32.max) else {
+            throw TransformError.exportFailed
+        }
         let rendered: CGImage
         let targetW = max(1, Int(target.width.rounded()))
         let targetH = max(1, Int(target.height.rounded()))
@@ -196,7 +205,7 @@ enum ImageTransform {
             guard let rendered = ctx.makeImage() else { throw TransformError.exportFailed }
             let output = try writePNG(rendered, from: url, folder: folder, suffix: "resized")
             progress?(.finished)
-            return TransformResult.single(output, note: L10n.f("%lld×%lld · %@", Int(outputSize.width), Int(outputSize.height), mode.title))
+            return TransformResult.single(output, note: L10n.f("%lld×%lld · %@", rendered.width, rendered.height, mode.title))
         }
     }
 

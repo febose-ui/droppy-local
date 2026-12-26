@@ -23,7 +23,7 @@ extension DropRecipeJobReceipt {
             // durable handoff — the only order immune to same-second
             // finishedAt ties.
             ordered = continuations.sorted {
-                ($0.jobPartIndex!, $0.id.uuidString) < ($1.jobPartIndex!, $1.id.uuidString)
+                ($0.jobPartIndex ?? 0, $0.id.uuidString) < ($1.jobPartIndex ?? 0, $1.id.uuidString)
             }
         } else {
             // Legacy records have no persisted sequence: timestamp order is
@@ -97,13 +97,18 @@ extension DropRecipeJobReceipt {
         var terminalProven: Bool
     }
 
+    /// Upper bound on assessable part indices so a corrupted archive entry
+    /// (e.g. `jobPartIndex = 2_000_000_000`) reports unknown coverage instead of
+    /// allocating an unbounded `2...maxIndex` set.
+    static let maxAssessablePartIndex = 10_000
+
     private static func coverage(of members: [DropRecipeBatchRecord]) -> Coverage {
         let continuations = Array(members.dropFirst())
         let indices = continuations.compactMap(\.jobPartIndex)
         guard !continuations.isEmpty,
               indices.count == continuations.count,
               Set(indices).count == indices.count,
-              let maxIndex = indices.max(), maxIndex >= 2,
+              let maxIndex = indices.max(), maxIndex >= 2, maxIndex <= maxAssessablePartIndex,
               indices.allSatisfy({ $0 >= 2 }),
               let terminal = continuations.first(where: { $0.jobPartIndex == maxIndex })
         else { return Coverage(missing: nil, terminalProven: false) }
@@ -130,8 +135,12 @@ extension DropRecipeJobReceipt {
         }
         guard indices.isEmpty else { return false }
         var seenSeconds = Set<Int64>()
-        return continuations.allSatisfy {
-            seenSeconds.insert(Int64($0.finishedAt.timeIntervalSince1970)).inserted
+        let minSecond = Double(Int64.min / 2)
+        let maxSecond = Double(Int64.max / 2)
+        return continuations.allSatisfy { record in
+            let secs = record.finishedAt.timeIntervalSince1970
+            guard secs.isFinite, secs >= minSecond, secs <= maxSecond else { return false }
+            return seenSeconds.insert(Int64(secs)).inserted
         }
     }
 

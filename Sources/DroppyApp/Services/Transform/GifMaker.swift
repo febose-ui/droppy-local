@@ -16,13 +16,17 @@ enum GifMaker {
     /// GIF delays are centiseconds; clamp to a value players actually honour.
     static func frameDelay(secondsPerFrame: Double) -> Int {
         guard secondsPerFrame.isFinite else { return 10 }
-        return min(65_535, max(2, Int((secondsPerFrame * 100).rounded())))
+        let clamped = min(655.35, max(0.02, secondsPerFrame))
+        return min(65_535, max(2, Int((clamped * 100).rounded())))
     }
 
     /// Scale a size down so its longest edge is at most `maxDimension`.
     static func scaledSize(for size: CGSize, maxDimension: CGFloat = GifMaker.maxDimension) -> CGSize {
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0,
+              maxDimension.isFinite, maxDimension > 0 else { return size }
         let longest = max(size.width, size.height)
-        guard longest.isFinite, maxDimension.isFinite, longest > maxDimension, maxDimension > 0 else { return size }
+        guard longest > maxDimension else { return size }
         let scale = maxDimension / longest
         return CGSize(width: size.width * scale, height: size.height * scale)
     }

@@ -346,14 +346,16 @@ struct TransformSheet: View {
             Text(L10n.s("Working on your files…"))
                 .font(DroppyUI.display(14, .semibold))
                 .foregroundStyle(DroppyUI.text)
-            if let fraction = run.progress?.fraction {
+            if let rawFraction = run.progress?.fraction {
+                let fraction = rawFraction.isFinite ? min(1, max(0, rawFraction)) : 0
+                let percent = Int((fraction * 100).rounded())
                 VStack(spacing: 6) {
                     ProgressView(value: fraction)
                         .progressViewStyle(.linear)
                         .frame(width: 240)
                         .accessibilityLabel(L10n.s("Working on your files…"))
-                        .accessibilityValue("\(Int((fraction * 100).rounded()))%")
-                    Text("\(Int((fraction * 100).rounded()))%")
+                        .accessibilityValue("\(percent)%")
+                    Text("\(percent)%")
                         .font(DroppyUI.number(10.5))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .monospacedDigit()

@@ -342,6 +342,16 @@ final class FileTransformTests: XCTestCase {
         XCTAssertEqual(GifMaker.scaledSize(for: infSize), infSize)
         XCTAssertEqual(GifMaker.scaledSize(for: CGSize(width: 600, height: 300), maxDimension: .nan),
                        CGSize(width: 600, height: 300))
+        XCTAssertEqual(GifMaker.frameDelay(secondsPerFrame: 1e20), 65_535)
+        XCTAssertEqual(GifMaker.frameDelay(secondsPerFrame: -1e20), 2)
+        XCTAssertEqual(GifMaker.frameDelay(secondsPerFrame: .nan), 10)
+        XCTAssertEqual(GifMaker.frameDelay(secondsPerFrame: .infinity), 10)
+        let partialNaN = CGSize(width: 600, height: CGFloat.nan)
+        XCTAssertEqual(GifMaker.scaledSize(for: partialNaN).width, 600)
+        XCTAssertTrue(GifMaker.scaledSize(for: partialNaN).height.isNaN)
+        XCTAssertTrue(ImageTransform.fitSizeWithoutUpscaling(image: nanSize, maxEdge: 400).width.isNaN)
+        XCTAssertEqual(ImageTransform.fitSize(image: infSize, into: CGSize(width: 200, height: 200)),
+                       CGSize(width: 200, height: 200))
     }
 
     func testArchiveRunHonorsPreCancelledTask() async {
