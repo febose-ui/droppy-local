@@ -39,15 +39,26 @@ struct TokenCounts: Equatable, Sendable {
     var cacheWrite: Int = 0
     var output: Int = 0
 
-    var total: Int { input + cachedRead + cacheWrite + output }
+    var total: Int {
+        Self.saturatingAdd(
+            Self.saturatingAdd(input, cachedRead),
+            Self.saturatingAdd(cacheWrite, output)
+        )
+    }
     var isEmpty: Bool { total == 0 }
+
+    private static func saturatingAdd(_ a: Int, _ b: Int) -> Int {
+        let (sum, overflow) = a.addingReportingOverflow(b)
+        if !overflow { return sum }
+        return b >= 0 ? Int.max : Int.min
+    }
 
     static func + (lhs: TokenCounts, rhs: TokenCounts) -> TokenCounts {
         TokenCounts(
-            input: lhs.input + rhs.input,
-            cachedRead: lhs.cachedRead + rhs.cachedRead,
-            cacheWrite: lhs.cacheWrite + rhs.cacheWrite,
-            output: lhs.output + rhs.output
+            input: saturatingAdd(lhs.input, rhs.input),
+            cachedRead: saturatingAdd(lhs.cachedRead, rhs.cachedRead),
+            cacheWrite: saturatingAdd(lhs.cacheWrite, rhs.cacheWrite),
+            output: saturatingAdd(lhs.output, rhs.output)
         )
     }
 

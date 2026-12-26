@@ -252,7 +252,7 @@ actor UsageReader {
     }
 
     private static let resourceKeys: [URLResourceKey] = [
-        .isRegularFileKey, .contentModificationDateKey, .fileSizeKey,
+        .isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey,
     ]
     private static let resourceKeySet: Set<URLResourceKey> = Set(resourceKeys)
 
@@ -269,12 +269,15 @@ actor UsageReader {
         var files: [DiscoveredFile] = []
         while let item = enumerator.nextObject() as? URL {
             if item.pathExtension == "jsonl" {
-                let values = try? item.resourceValues(forKeys: resourceKeySet)
+                guard let values = try? item.resourceValues(forKeys: resourceKeySet),
+                      values.isRegularFile == true,
+                      values.isSymbolicLink != true
+                else { continue }
                 files.append(DiscoveredFile(
                     url: item,
                     kind: kind,
-                    modificationDate: values?.contentModificationDate,
-                    fileSize: values?.fileSize.map(Int64.init)
+                    modificationDate: values.contentModificationDate,
+                    fileSize: values.fileSize.map(Int64.init)
                 ))
             }
         }

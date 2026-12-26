@@ -8,8 +8,34 @@ extension UsageReader {
     private static let codexSessionNeedle = Data("\"session_meta\"".utf8)
     private static let codexTurnNeedle = Data("\"turn_context\"".utf8)
 
-    static func parseClaudeJSONL(at url: URL) -> [TokenEvent] {
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return [] }
+    /// Maximum JSONL transcript size read into memory (64 MiB).
+    static let maxJSONLBytes = 64 * 1024 * 1024
+
+    private static func readBoundedJSONL(at url: URL, maxBytes: Int) -> Data? {
+        guard maxBytes > 0,
+              let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              values.isRegularFile == true,
+              values.isSymbolicLink != true,
+              let size = values.fileSize,
+              size <= maxBytes
+        else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    private static func forEachLine(in data: Data, _ body: (Data.SubSequence) -> Void) {
+        var cursor = data.startIndex
+        let end = data.endIndex
+        while cursor < end {
+            let lineEnd = data[cursor..<end].firstIndex(of: 0x0A) ?? end
+            if lineEnd > cursor {
+                body(data[cursor..<lineEnd])
+            }
+            cursor = lineEnd < end ? data.index(after: lineEnd) : end
+        }
+    }
+
+    static func parseClaudeJSONL(at url: URL, maxBytes: Int = maxJSONLBytes) -> [TokenEvent] {
+        guard let data = readBoundedJSONL(at: url, maxBytes: maxBytes) else { return [] }
         let sessionKey = url.deletingPathExtension().lastPathComponent
         var latestCwd: String?
 
@@ -23,13 +49,13 @@ extension UsageReader {
         var orderedKeys: [String] = []
         var lineIndex = 0
 
-        for lineSlice in data.split(separator: 0x0A, omittingEmptySubsequences: true) {
+        forEachLine(in: data) { lineSlice in
             lineIndex += 1
             // Scan the zero-copy slice before allocating or parsing JSON so
             // large tool outputs and base64 payloads cost almost nothing.
             let hasUsage = lineSlice.range(of: claudeNeedle) != nil
-            guard hasUsage || latestCwd == nil else { continue }
-            guard let json = try? JSONSerialization.jsonObject(with: Data(lineSlice)) as? [String: Any] else { continue }
+            guard hasUsage || latestCwd == nil else { return }
+            guard let json = try? JSONSerialization.jsonObject(with: Data(lineSlice)) as? [String: Any] else { return }
             if let cwd = json["cwd"] as? String, !cwd.isEmpty {
                 latestCwd = cwd
             }
@@ -39,10 +65,10 @@ extension UsageReader {
                   let usage = message["usage"] as? [String: Any],
                   let timestampStr = json["timestamp"] as? String,
                   let timestamp = FastISO8601.parse(timestampStr)
-            else { continue }
+            else { return }
 
             let model = (message["model"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            guard !model.isEmpty, model != "<synthetic>" else { continue }
+            guard !model.isEmpty, model != "<synthetic>" else { return }
 
             let tokens = TokenCounts(
                 input: max(0, Self.intValue(usage["input_tokens"])),
@@ -50,7 +76,7 @@ extension UsageReader {
                 cacheWrite: max(0, Self.intValue(usage["cache_creation_input_tokens"])),
                 output: max(0, Self.intValue(usage["output_tokens"]))
             )
-            guard !tokens.isEmpty else { continue }
+            guard !tokens.isEmpty else { return }
 
             let messageID = (message["id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 ?? "\(url.path)#\(lineIndex)"
@@ -87,8 +113,8 @@ extension UsageReader {
         }
     }
 
-    static func parseCodexJSONL(at url: URL) -> [TokenEvent] {
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return [] }
+    static func parseCodexJSONL(at url: URL, maxBytes: Int = maxJSONLBytes) -> [TokenEvent] {
+        guard let data = readBoundedJSONL(at: url, maxBytes: maxBytes) else { return [] }
         let sessionKey = url.deletingPathExtension().lastPathComponent
         var sessionCwd: String?
         var currentModel = "codex"
@@ -99,15 +125,15 @@ extension UsageReader {
         var prevTotal = 0
         var events: [TokenEvent] = []
 
-        for lineSlice in data.split(separator: 0x0A, omittingEmptySubsequences: true) {
+        forEachLine(in: data) { lineSlice in
             let isToken = lineSlice.range(of: codexTokenNeedle) != nil
             let isMeta = lineSlice.range(of: codexSessionNeedle) != nil
             let isTurn = lineSlice.range(of: codexTurnNeedle) != nil
-            guard isToken || isMeta || isTurn else { continue }
+            guard isToken || isMeta || isTurn else { return }
             guard let json = try? JSONSerialization.jsonObject(with: Data(lineSlice)) as? [String: Any],
                   let type = json["type"] as? String,
                   let payload = json["payload"] as? [String: Any]
-            else { continue }
+            else { return }
 
             switch type {
             case "session_meta":
@@ -124,7 +150,7 @@ extension UsageReader {
                       let totalUsage = info["total_token_usage"] as? [String: Any],
                       let timestampStr = json["timestamp"] as? String,
                       let timestamp = FastISO8601.parse(timestampStr)
-                else { continue }
+                else { return }
 
                 let totInput = max(0, Self.intValue(totalUsage["input_tokens"]))
                 let totCached = max(0, Self.intValue(totalUsage["cached_input_tokens"]))
@@ -146,7 +172,7 @@ extension UsageReader {
                 let dOutput = max(0, totOutput - prevOutput)
 
                 guard dInputRaw > 0 || dCached > 0 || dCacheWrite > 0 || dOutput > 0 || totTotal > prevTotal else {
-                    continue
+                    return
                 }
 
                 // In Codex/OpenAI schemas, `cached_input_tokens` is a subset of `input_tokens`
@@ -154,7 +180,8 @@ extension UsageReader {
                 // so uncached + cachedRead + output equals total instead of double-counting cache hits.
                 let cachedDelta = min(dCached, dInputRaw)
                 let uncachedDelta = max(0, dInputRaw - cachedDelta)
-                let cacheWriteDelta = (totInput + totOutput == totTotal) ? 0 : dCacheWrite
+                let (inputPlusOutput, sumOverflow) = totInput.addingReportingOverflow(totOutput)
+                let cacheWriteDelta = (!sumOverflow && inputPlusOutput == totTotal) ? 0 : dCacheWrite
 
                 prevInput = totInput
                 prevCachedRead = totCached
@@ -168,7 +195,7 @@ extension UsageReader {
                     cacheWrite: cacheWriteDelta,
                     output: dOutput
                 )
-                guard !tokens.isEmpty else { continue }
+                guard !tokens.isEmpty else { return }
 
                 events.append(TokenEvent(
                     timestamp: timestamp,
@@ -187,8 +214,15 @@ extension UsageReader {
     }
 
     private static func intValue(_ raw: Any?) -> Int {
+        if raw is Bool { return 0 }
+        if let n = raw as? NSNumber {
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { return 0 }
+            let d = n.doubleValue
+            guard d.isFinite, d > 0 else { return 0 }
+            if d >= Double(Int.max) { return Int.max }
+            return n.intValue
+        }
         if let i = raw as? Int { return i }
-        if let n = raw as? NSNumber { return n.intValue }
         return 0
     }
 

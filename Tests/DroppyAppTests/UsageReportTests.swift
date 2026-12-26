@@ -358,4 +358,77 @@ extension UsageReportTests {
         let afterForced = await reader.reportBuildCountForTesting
         XCTAssertEqual(afterForced, 2)
     }
+
+    func testTokenCountsSaturatesOnOverflow() {
+        let huge = TokenCounts(input: Int.max - 5, cachedRead: 100, cacheWrite: 50, output: 20)
+        XCTAssertEqual(huge.total, Int.max)
+        let combined = huge + TokenCounts(input: 10, cachedRead: Int.max, cacheWrite: 0, output: 1)
+        XCTAssertEqual(combined.input, Int.max)
+        XCTAssertEqual(combined.cachedRead, Int.max)
+        XCTAssertEqual(combined.total, Int.max)
+    }
+
+    func testUsageReaderRejectsSymlinksOversizedBooleansAndExtremeIntegers() throws {
+        let dir = tempRoot.appendingPathComponent("hostile-usage", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        let claudeFile = dir.appendingPathComponent("claude.jsonl")
+        let claudeLines = [
+            #"{"type":"assistant","timestamp":"2026-12-26T09:00:00Z","message":{"id":"m1","model":"claude-sonnet-4","usage":{"input_tokens":true,"output_tokens":false}}}"#,
+            #"{"type":"assistant","timestamp":"2026-12-26T09:01:00Z","message":{"id":"m2","model":"claude-sonnet-4","usage":{"input_tokens":9223372036854775807,"output_tokens":42}}}"#,
+        ]
+        try claudeLines.joined(separator: "\n").write(to: claudeFile, atomically: true, encoding: .utf8)
+
+        let claudeEvents = UsageReader.parseClaudeJSONL(at: claudeFile)
+        XCTAssertEqual(claudeEvents.count, 1, "boolean-only usage must not count as 1 token")
+        XCTAssertEqual(claudeEvents[0].tokens.input, Int.max)
+        XCTAssertEqual(claudeEvents[0].tokens.output, 42)
+        XCTAssertEqual(claudeEvents[0].tokens.total, Int.max)
+
+        // Size cap rejects oversized transcripts cleanly.
+        XCTAssertTrue(UsageReader.parseClaudeJSONL(at: claudeFile, maxBytes: 16).isEmpty)
+
+        // Symlinked JSONL is rejected.
+        let symlink = dir.appendingPathComponent("link.jsonl")
+        try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: claudeFile)
+        XCTAssertTrue(UsageReader.parseClaudeJSONL(at: symlink).isEmpty)
+        XCTAssertTrue(UsageReader.parseCodexJSONL(at: symlink).isEmpty)
+
+        // Codex extreme values do not trap on totInput + totOutput == totTotal.
+        let codexFile = dir.appendingPathComponent("codex.jsonl")
+        let codexLine = #"{"type":"event_msg","timestamp":"2026-12-26T09:02:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":9223372036854775807,"cached_input_tokens":0,"cache_write_input_tokens":5,"output_tokens":10,"total_tokens":9223372036854775807}}}}"#
+        try codexLine.write(to: codexFile, atomically: true, encoding: .utf8)
+        let codexEvents = UsageReader.parseCodexJSONL(at: codexFile)
+        XCTAssertEqual(codexEvents.count, 1)
+        XCTAssertEqual(codexEvents[0].tokens.total, Int.max)
+    }
+
+    func testUsageReaderAggregateIgnoresNonFiniteLapDuration() {
+        let now = Date()
+        let nanLap = Lap(
+            id: "nan-lap",
+            kind: .claude,
+            repoPath: "/Users/dev/droppy",
+            task: "Corrupt",
+            startedAt: now.addingTimeInterval(-60),
+            endedAt: now,
+            agentSeconds: .nan,
+            handsOnSeconds: .infinity,
+            stepIns: 0,
+            commits: [],
+            filesModified: 0,
+            steps: []
+        )
+        let report = UsageReader.aggregate(
+            window: .today,
+            now: now,
+            events: [],
+            laps: [nanLap],
+            summary: .empty,
+            workspace: .empty,
+            hiddenFolderCount: 0
+        )
+        XCTAssertEqual(report.byAgent.first?.agentMinutes, 0)
+        XCTAssertEqual(report.byProject.first?.agentMinutes, 0)
+    }
 }

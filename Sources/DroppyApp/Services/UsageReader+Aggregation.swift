@@ -57,10 +57,11 @@ extension UsageReader {
         }
 
         for lap in laps {
+            let lapSeconds = lap.agentSeconds.isFinite && lap.agentSeconds > 0 ? lap.agentSeconds : 0
             let agentName = lap.kind.rawValue
             var a = agentMap[agentName] ?? MutableBucket(id: agentName, name: agentName)
             a.lapSessions += 1
-            a.agentSeconds += lap.agentSeconds
+            a.agentSeconds += lapSeconds
             a.commits += lap.commits.count
             agentMap[agentName] = a
 
@@ -72,7 +73,7 @@ extension UsageReader {
             var p = projectMap[projectID] ?? MutableBucket(id: projectID, name: projectName.isEmpty ? "Other" : projectName)
             p.agents.insert(agentName)
             p.lapSessions += 1
-            p.agentSeconds += lap.agentSeconds
+            p.agentSeconds += lapSeconds
             p.commits += lap.commits.count
             projectMap[projectID] = p
         }
