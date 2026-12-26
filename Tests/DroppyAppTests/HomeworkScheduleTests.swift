@@ -160,6 +160,13 @@ final class HomeworkScheduleTests: XCTestCase {
         XCTAssertEqual(islandTimeLeft(23 * 60), "23m")
         XCTAssertEqual(islandTimeLeft(65 * 60), "1h 5m")
         XCTAssertEqual(islandTimeLeft(120 * 60), "2h")
+        for invalid in [-10.0, -.infinity, .infinity, .nan] {
+            XCTAssertEqual(islandTimeLeft(invalid), "<1m")
+            XCTAssertEqual(islandClock(invalid), "0:00")
+        }
+        XCTAssertEqual(islandClock(125), "2:05")
+        XCTAssertFalse(islandTimeLeft(1e20).isEmpty)
+        XCTAssertFalse(islandClock(1e20).isEmpty)
     }
 
     func testScheduleAndHomeworkQueryThroughput() throws {

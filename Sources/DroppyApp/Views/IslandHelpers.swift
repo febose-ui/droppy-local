@@ -3,7 +3,9 @@ import SwiftUI
 // MARK: - Shared helpers
 
 func islandClock(_ seconds: TimeInterval) -> String {
-    let total = Int(seconds.rounded())
+    guard seconds.isFinite, seconds > 0 else { return "0:00" }
+    let clamped = min(seconds, Double(Int32.max - 1))
+    let total = Int(clamped.rounded())
     return String(format: "%d:%02d", total / 60, total % 60)
 }
 
@@ -13,7 +15,9 @@ func islandShortTime(_ date: Date) -> String {
 
 /// "<1m", "23m", "1h 5m", "2h": time left until a lesson ends or starts.
 func islandTimeLeft(_ seconds: TimeInterval) -> String {
-    let minutes = Int((seconds / 60).rounded(.up))
+    guard seconds.isFinite, seconds > 0 else { return "<1m" }
+    let clamped = min(seconds, Double(Int32.max - 1))
+    let minutes = Int((clamped / 60).rounded(.up))
     if minutes < 1 { return "<1m" }
     if minutes < 60 { return "\(minutes)m" }
     let hours = minutes / 60, rest = minutes % 60

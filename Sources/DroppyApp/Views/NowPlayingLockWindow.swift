@@ -219,7 +219,7 @@ struct NowPlayingLockView: View {
     }
 
     private func seek(to time: TimeInterval) {
-        guard player.duration > 0 else { return }
+        guard time.isFinite, player.duration.isFinite, player.duration > 0 else { return }
         player.seek(toFraction: time / player.duration)
     }
 
