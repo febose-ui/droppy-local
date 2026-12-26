@@ -280,6 +280,8 @@ final class LauncherFileSearch {
         }
     }
 
+    isolated deinit { finish([]) }
+
     func cancel() { finish([]) }
 
     private func start(_ text: String, scopes: [URL]?, completion: @escaping ([LauncherFileHit]) -> Void) {

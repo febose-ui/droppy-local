@@ -39,6 +39,8 @@ final class TrackedFolders {
         for path in wanted where generations[path] == nil { watch(path) }
     }
 
+    isolated deinit { stop() }
+
     func stop() { for path in Array(generations.keys) { cancel(path) } }
 
     private func cancel(_ path: String) {

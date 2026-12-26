@@ -132,6 +132,16 @@ final class AgentIPCServer: @unchecked Sendable {
         self.onDisconnect = onDisconnect
     }
 
+    deinit {
+        guard listenFD >= 0 else { return }
+        acceptSource?.cancel()
+        acceptSource = nil
+        listenFD = -1
+        for connection in connections.values { connection.close() }
+        var info = stat()
+        if lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFSOCK, info.st_uid == getuid() { unlink(path) }
+    }
+
     var isListening: Bool { queue.sync { listenFD >= 0 } }
 
     func start() throws {

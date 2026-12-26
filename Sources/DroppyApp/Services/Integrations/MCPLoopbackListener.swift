@@ -23,6 +23,10 @@ final class MCPLoopbackListener: Sendable {
         self.handler = handler
     }
 
+    deinit {
+        stop()
+    }
+
     @discardableResult
     func start() -> UInt16? {
         state.withLock { state in

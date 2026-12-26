@@ -471,4 +471,25 @@ final class IslandPageLifecycleTests: XCTestCase {
         assertHostingReleases("launcher host", LauncherView(center: LauncherCenter(defaults: fixture.defaults, appRecordsLoader: { [] }), onClose: {}), width: 520, height: 340)
         assertHostingReleases("command center host", CommandCenterBoard(store: fixture.store), width: 680, height: 400)
     }
+
+    func testResourceServicesDeinitCleanlyWithoutExplicitStop() {
+        let fixture = PageFixture()
+        LifecycleProbe.assertReleased("DownloadObserver") {
+            DownloadObserver { _, _, _ in }
+        }
+        LifecycleProbe.assertReleased("TrackedFolders") {
+            TrackedFolders(defaults: fixture.defaults, onTrayFiles: { _ in }, onFiles: { _ in })
+        }
+        LifecycleProbe.assertReleased("BreatherService") {
+            BreatherService(defaults: fixture.defaults)
+        }
+        LifecycleProbe.assertReleased("LauncherFileSearch") {
+            LauncherFileSearch()
+        }
+        LifecycleProbe.assertReleased("MCPLoopbackListener") {
+            let listener = MCPLoopbackListener { data in data }
+            _ = listener.start()
+            return listener
+        }
+    }
 }

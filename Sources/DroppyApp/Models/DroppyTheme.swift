@@ -210,11 +210,27 @@ struct IslandBackground: View {
     let cornerRadius: CGFloat
     var tint: Color? = nil
     var artwork: NSImage? = nil
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    init(finish: IslandFinish, cornerRadius: CGFloat, tint: Color? = nil, artwork: NSImage? = nil) {
+        self.finish = finish
+        self.cornerRadius = cornerRadius
+        self.tint = tint
+        self.artwork = artwork
+    }
+
+    private var effectiveFinish: IslandFinish {
+        if reduceTransparency, finish == .dynamicGlass || finish == .liquid {
+            return .dynamic
+        }
+        return finish
+    }
 
     var body: some View {
         // Charcoal (the default) and Black are flat, crisp surfaces. Only Liquid
-        // Glass keeps the frosted blend, which also picks up the wallpaper.
-        switch finish {
+        // Glass keeps the frosted blend, which also picks up the wallpaper
+        // (and falls back to opaque Charcoal under Reduce Transparency).
+        switch effectiveFinish {
         case .dynamic:
             Color(hex: "#0B0B0D")
                 .overlay(alignment: .top) {

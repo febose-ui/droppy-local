@@ -53,6 +53,8 @@ final class BreatherService: ObservableObject, DropletStartable {
         }
     }
 
+    isolated deinit { invalidate() }
+
     func start() { settingsChanged() }
     func stop() { invalidate() }
 

@@ -45,6 +45,10 @@ final class MainRunLoopMonitor {
         HangInstrumentation.shared.startIfEnabled { mach_thread_self() }
     }
 
+    isolated deinit {
+        stop()
+    }
+
     func stop() {
         if let observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
         observer = nil

@@ -63,11 +63,14 @@ final class DownloadObserver: @unchecked Sendable {
     private let queue = DispatchQueue(label: "droppy.live.downloads", qos: .utility)
     private let onLanded: OnLanded
     private var source: DispatchSourceFileSystemObject?
-    private var fd: Int32 = -1
     private var known: Set<String> = []
     private var pending: Set<String> = []
 
     init(onLanded: @escaping OnLanded) { self.onLanded = onLanded }
+
+    deinit {
+        source?.cancel()
+    }
 
     func start() {
         queue.async { [weak self] in self?.startOnQueue() }
@@ -76,28 +79,25 @@ final class DownloadObserver: @unchecked Sendable {
     func stop() {
         queue.async { [weak self] in
             guard let self else { return }
+            // The cancel handler owns closing the descriptor once libdispatch
+            // has finished tearing down the kqueue registration.
             self.source?.cancel()
             self.source = nil
-            if self.fd >= 0 { close(self.fd) }
-            self.fd = -1
+            self.pending.removeAll()
         }
     }
 
     private func startOnQueue() {
         guard source == nil,
               let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return }
-        fd = open(folder.path, O_RDONLY)
-        guard fd >= 0 else { return }
+        let openedFD = open(folder.path, O_EVTONLY)
+        guard openedFD >= 0 else { return }
         known = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
         let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd, eventMask: [.write, .extend], queue: queue
+            fileDescriptor: openedFD, eventMask: [.write, .extend], queue: queue
         )
         source.setEventHandler { [weak self] in self?.scan(folder: folder) }
-        source.setCancelHandler { [weak self] in
-            guard let self, self.fd >= 0 else { return }
-            close(self.fd)
-            self.fd = -1
-        }
+        source.setCancelHandler { close(openedFD) }
         source.resume()
         self.source = source
     }
