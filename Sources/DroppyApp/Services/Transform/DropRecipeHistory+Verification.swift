@@ -28,7 +28,8 @@ struct DropRecipeOutputSignet: Equatable, Hashable, Sendable, Codable {
     static func capture(for url: URL) -> DropRecipeOutputSignet? {
         let fresh = URL(fileURLWithPath: url.path)
         guard let values = try? fresh.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
-              values.isRegularFile == true, let size = values.fileSize, let modified = values.contentModificationDate else {
+              values.isRegularFile == true, let size = values.fileSize, size >= 0,
+              let modified = values.contentModificationDate else {
             return nil
         }
         guard let handle = try? FileHandle(forReadingFrom: fresh) else { return nil }
@@ -56,9 +57,22 @@ struct DropRecipeOutputSignet: Equatable, Hashable, Sendable, Codable {
         let hex = digest.finalize().map { String(format: "%02x", $0) }.joined()
         return DropRecipeOutputSignet(
             size: total,
-            modificationNanoseconds: Int64((modified.timeIntervalSince1970 * 1_000_000_000).rounded()),
+            modificationNanoseconds: Self.nanoseconds(for: modified),
             sampleDigest: hex
         )
+    }
+
+    /// Converts a modification date to Unix nanoseconds without trapping on
+    /// extreme/corrupt file timestamps outside Int64 nanosecond range (~1677–2262).
+    static func nanoseconds(for date: Date) -> Int64 {
+        let raw = date.timeIntervalSince1970 * 1_000_000_000
+        guard raw.isFinite else { return 0 }
+        // Double(Int64.max) rounds up to 2^63, which still traps Int64(_:);
+        // keep strictly below 2^63 using Double(Int64.max - 1024).
+        let bound = Double(Int64.max - 1024)
+        if raw >= bound { return Int64.max }
+        if raw <= -bound { return Int64.min }
+        return Int64(raw.rounded())
     }
 }
 

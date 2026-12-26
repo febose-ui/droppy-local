@@ -253,7 +253,10 @@ struct DropRecipeRunningCard: View {
     var persistenceError: String? = nil
     let onCancel: () -> Void
 
-    private var fraction: Double? { job.progress.transformProgress.fraction }
+    private var fraction: Double? {
+        guard let raw = job.progress.transformProgress.fraction, raw.isFinite else { return nil }
+        return min(max(raw, 0), 1)
+    }
 
     var body: some View {
         DropRecipeWorkflowCard {
@@ -289,12 +292,12 @@ struct DropRecipeRunningCard: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        ProgressView(value: fraction.map { min(max($0, 0), 1) })
+                        ProgressView(value: fraction)
                             .progressViewStyle(.linear)
                             .accessibilityLabel(L10n.f("Processing %lld of %lld", job.progress.completed, job.progress.total))
                             .accessibilityValue(fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "")
                         if let fraction {
-                            Text("\(Int((min(max(fraction, 0), 1) * 100).rounded()))%")
+                            Text("\(Int((fraction * 100).rounded()))%")
                                 .font(DroppyUI.bodyFont(.semibold))
                                 .foregroundStyle(Color.secondary)
                                 .monospacedDigit()
