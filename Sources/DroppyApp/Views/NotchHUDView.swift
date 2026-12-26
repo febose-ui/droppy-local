@@ -270,7 +270,7 @@ struct NotchHUDView: View {
             ScreenshotHUDView()
                 .padding(.top, topInset)
                 .padding(.horizontal, 10)
-                .transition(.asymmetric(
+                .transition(reduceMotion ? .opacity : .asymmetric(
                     insertion: .opacity.combined(with: .scale(scale: 0.95)),
                     removal: .opacity.combined(with: .scale(scale: 0.95))
                 ))

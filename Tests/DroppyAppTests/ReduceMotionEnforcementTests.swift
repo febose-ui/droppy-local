@@ -44,7 +44,7 @@ final class ReduceMotionEnforcementTests: XCTestCase {
         // scan reached them.
         let views = projectRoot().appendingPathComponent("Sources/DroppyApp")
         guard let enumerator = FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil) else { return }
-        let trigger = try NSRegularExpression(pattern: #"withAnimation\(|\.animation\("#)
+        let trigger = try NSRegularExpression(pattern: #"withAnimation\(|\.animation\(|\.symbolEffect\("#)
         let gated = try NSRegularExpression(pattern: #"reduceMotion|systemReduceMotion|Motion"#)
         var violations: [String] = []
         for case let url as URL in enumerator where url.pathExtension == "swift" {

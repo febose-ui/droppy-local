@@ -149,7 +149,7 @@ struct IslandTodayView: View {
                                 IslandDayList(store: store, calendar: calendar, day: selected, now: now,
                                               filter: $filter, jump: { go(to: $0) })
                                     .id(Calendar.current.startOfDay(for: selected))
-                                    .transition(ListMotion.slide(forward: forward))
+                                    .transition(reduceMotion ? .opacity : ListMotion.slide(forward: forward))
                             }
                         }
                     } else {

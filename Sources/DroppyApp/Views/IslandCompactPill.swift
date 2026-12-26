@@ -97,7 +97,7 @@ struct IslandCompactPill: View {
                                         .foregroundStyle(DroppyUI.amber)
                                         .lineLimit(1)
                                         .truncationMode(.tail)
-                                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
                                 } else {
                                     MoodOrb(mood: .waiting, size: 6)
                                         .frame(width: 12, height: 12)

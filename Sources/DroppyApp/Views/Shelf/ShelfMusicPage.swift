@@ -98,7 +98,7 @@ struct ShelfMusicPage: View {
                 OutputPickerSheet(onClose: {
                     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { outputPicker.isOpen = false }
                 })
-                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: queue.isOpen)
@@ -158,7 +158,7 @@ struct ShelfMusicPage: View {
             }
             // A new track slides its words in rather than swapping them.
             .id(player.trackName)
-            .transition(.opacity.combined(with: .offset(y: 5)))
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 5)))
             // Centred beside the artwork, whatever size it is.
             .frame(height: artworkSize)
             .accessibilityElement(children: .combine)
@@ -297,7 +297,7 @@ struct ShelfMusicPage: View {
             HStack(spacing: 18) {
                 control("backward.fill", size: 17, label: L10n.s("Previous track")) { player.previous() }
                 control(player.isPlaying ? "pause.fill" : "play.fill", size: 23, label: player.isPlaying ? L10n.s("Pause") : L10n.s("Play")) { player.playPause() }
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 control("forward.fill", size: 17, label: L10n.s("Next track")) { player.next() }
             }
             .opacity(canControlPlayback ? 1 : 0.35)

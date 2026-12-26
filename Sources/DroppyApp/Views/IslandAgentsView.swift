@@ -265,7 +265,7 @@ struct IslandAgentsView: View {
                 }
                 ForEach(orphans) { item in
                     ApprovalCard(item: item, island: island, autoFocus: item.id == firstApproval, covered: covered)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 }
                 if rows.isEmpty && hub.pending.isEmpty {
                     if monitor.hasCompletedInitialScan {
@@ -300,7 +300,7 @@ struct IslandAgentsView: View {
                                 AgentListRow(row: row, now: now, actions: actions(for: row)) { openSheet(row) }
                             }
                         }
-                        .transition(.asymmetric(
+                        .transition(reduceMotion ? .opacity : .asymmetric(
                             insertion: .move(edge: .top).combined(with: .opacity),
                             removal: .opacity.combined(with: .scale(scale: 0.97))
                         ))

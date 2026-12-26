@@ -39,7 +39,7 @@ struct NoteRow: View {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 16))
                     .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(hovering ? 0.5 : 0.3))
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -71,7 +71,7 @@ struct NoteRow: View {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
                         .font(.system(size: 12))
                         .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
-                        .contentTransition(.symbolEffect(.replace))
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }

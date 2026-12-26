@@ -230,7 +230,7 @@ extension IslandDayList {
                     Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 13.5))
                         .foregroundStyle(isDone ? DroppyUI.mint : DroppyUI.amber.opacity(0.75))
-                        .contentTransition(.symbolEffect(.replace))
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         .frame(width: Self.markerColumnWidth, height: 28)
                         .contentShape(Rectangle())
                 }

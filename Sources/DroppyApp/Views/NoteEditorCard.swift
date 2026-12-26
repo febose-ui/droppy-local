@@ -59,7 +59,7 @@ struct NoteEditorCard: View {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16))
                         .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(0.4))
-                        .contentTransition(.symbolEffect(.replace))
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
@@ -175,7 +175,7 @@ struct NoteEditorCard: View {
 
             if confirmingDelete {
                 deleteBar
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.vertical, 10)

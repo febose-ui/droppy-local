@@ -57,7 +57,7 @@ extension IslandNotesView {
             if undoBarID != nil, !store.noteRemovals.isEmpty {
                 undoBar
                     .frame(maxWidth: .infinity)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

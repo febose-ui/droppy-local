@@ -86,7 +86,7 @@ extension IslandHomeworkView {
                             HStack(spacing: 4) {
                                 Image(systemName: showDone ? "chevron.down" : "chevron.right")
                                     .font(.system(size: 8, weight: .bold))
-                                    .contentTransition(.symbolEffect(.replace))
+                                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                                     .accessibilityHidden(true)
                                 sectionLabel(L10n.s("Done"), count: snapshot.done.count, tint: DroppyUI.textTertiary)
                                 Spacer(minLength: 0)
@@ -267,7 +267,7 @@ extension IslandHomeworkView {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 15))
                     .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -321,7 +321,7 @@ extension IslandHomeworkView {
         }
             if showsBrief {
                 brief(item, tint: color)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.vertical, 4)
@@ -331,6 +331,11 @@ extension IslandHomeworkView {
         .animation(ListMotion.animation(ListMotion.quick, reduceMotion: reduceMotion), value: hovered == item.id)
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
+        .accessibilityActions {
+            if isLocal {
+                Button(L10n.s("Delete task")) { store.removeLocalTask(item) }
+            }
+        }
         .contextMenu {
             Button(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done")) { store.toggleHomeworkDone(item) }
             if let link = item.link { Button(L10n.s("Open in Canvas")) { NSWorkspace.shared.open(link) } }

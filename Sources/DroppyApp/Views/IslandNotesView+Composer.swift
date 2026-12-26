@@ -54,14 +54,14 @@ extension IslandNotesView {
                 .accessibilityLabel(IslandAccessibility.suggestedDue(label: NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow)))
                 .accessibilityHint(L10n.s("Keeps the phrase as text instead of a due date"))
                 .help(L10n.f("Due %@ from \u{201C}%@\u{201D}. Backspace or click to keep it as text.", NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow), match.phrase))
-                .transition(.scale.combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
             }
 
             Button { important.toggle() } label: {
                 Image(systemName: important ? "star.fill" : "star")
                     .font(.system(size: 12))
                     .foregroundStyle(important ? DroppyUI.amber : .white.opacity(0.3))
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(DroppyPressStyle())
@@ -80,7 +80,7 @@ extension IslandNotesView {
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Add note"))
                 .help(L10n.s("Add (Return)"))
-                .transition(.scale.combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
             }
         }
         .padding(.horizontal, 10)
