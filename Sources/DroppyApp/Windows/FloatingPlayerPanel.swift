@@ -364,7 +364,7 @@ struct FloatingPlayerView: View {
                 .tint(.white.opacity(0.7))
                 .disabled(!controlsEnabled)
                 .accessibilityLabel(L10n.s("Player volume"))
-                .accessibilityValue(L10n.f("%lld percent", Int((player.volume * 100).rounded())))
+                .accessibilityValue(L10n.f("%lld percent", Int((min(1, max(0, player.volume.isFinite ? player.volume : 0)) * 100).rounded())))
             Image(systemName: "speaker.wave.3.fill")
                 .font(.system(size: 8))
                 .foregroundStyle(.white.opacity(0.4))

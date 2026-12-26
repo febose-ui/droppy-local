@@ -27,7 +27,7 @@ struct PlayerProgressBar: View {
             .frame(height: 4)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.s("Playback position"))
-            .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
+            .accessibilityValue(L10n.f("%lld percent", Int((player.progress * 100).rounded())))
             .accessibilityAdjustableAction { direction in
                 let delta = direction == .increment ? 0.05 : -0.05
                 player.seek(toFraction: player.progress + delta)
@@ -35,9 +35,9 @@ struct PlayerProgressBar: View {
 
             if showsTimes {
                 HStack {
-                    Text(clock(player.elapsed))
+                    Text(Self.clock(player.elapsed))
                     Spacer()
-                    Text("-" + clock(max(0, player.duration - player.elapsed)))
+                    Text("-" + Self.clock(max(0, player.duration - player.elapsed)))
                 }
                 .font(DroppyUI.mono(DroppyUI.TextSize.caption, .medium))
                 .foregroundStyle(.white.opacity(0.48))
@@ -45,8 +45,10 @@ struct PlayerProgressBar: View {
         }
     }
 
-    private func clock(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds.rounded())
+    static func clock(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds > 0 else { return "0:00" }
+        let clamped = min(seconds, Double(Int32.max - 1))
+        let total = Int(clamped.rounded())
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 }

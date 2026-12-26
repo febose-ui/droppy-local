@@ -194,7 +194,7 @@ final class NowPlayingService: ObservableObject {
     }
 
     var progress: Double {
-        guard duration > 0 else { return 0 }
+        guard duration.isFinite, elapsed.isFinite, duration > 0 else { return 0 }
         return min(1, max(0, elapsed / duration))
     }
 
@@ -228,7 +228,7 @@ final class NowPlayingService: ObservableObject {
     }
 
     func seek(toFraction fraction: Double) {
-        guard let app = source, duration > 0, fraction.isFinite, Self.isTransportable(app) else { return }
+        guard let app = source, duration.isFinite, duration > 0, fraction.isFinite, Self.isTransportable(app) else { return }
         commandRevision += 1
         let target = duration * min(1, max(0, fraction))
         run("tell application \"\(app)\" to set player position to \(target)") { [weak self] in self?.refresh() }
@@ -315,8 +315,8 @@ final class NowPlayingService: ObservableObject {
             return
         }
         guard let readout = Self.parseTrackReadout(output) else { clearTrack(source: app); return }
-        if let volumePercent = readout.volumePercent, volumeUpdateTask == nil {
-            let volume = min(1, volumePercent / 100)
+        if let volumePercent = readout.volumePercent, volumePercent.isFinite, volumeUpdateTask == nil {
+            let volume = min(1, max(0, volumePercent / 100))
             if self.volume != volume { self.volume = volume }
         }
         if source != app { source = app }

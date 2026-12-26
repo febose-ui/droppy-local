@@ -13,6 +13,14 @@ extension RegressionTests {
         for invalid in ["nan", "inf", "-1", "broken", ""] {
             XCTAssertEqual(NowPlayingService.seconds(invalid), 0)
         }
+        XCTAssertEqual(PlayerProgressBar.clock(0), "0:00")
+        XCTAssertEqual(PlayerProgressBar.clock(59.4), "0:59")
+        XCTAssertEqual(PlayerProgressBar.clock(59.6), "1:00")
+        XCTAssertEqual(PlayerProgressBar.clock(125), "2:05")
+        for nonPositiveOrInvalid in [-5.0, -.infinity, .infinity, .nan] {
+            XCTAssertEqual(PlayerProgressBar.clock(nonPositiveOrInvalid), "0:00")
+        }
+        XCTAssertFalse(PlayerProgressBar.clock(1e20).isEmpty, "huge timestamps must clamp rather than trap")
     }
 
     @MainActor
