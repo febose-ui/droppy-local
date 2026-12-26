@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import SQLite3
 import XCTest
 @testable import DroppyApp
 
@@ -118,6 +119,29 @@ final class ClipboardParityTests: XCTestCase {
         XCTAssertTrue(seen.first?.contains("-readonly") == true)
         XCTAssertTrue(seen.first?.contains("-json") == true)
         XCTAssertTrue(seen.first?.last?.hasPrefix("SELECT") == true)
+    }
+
+    func testRaycastDatabaseReadsInProcessSQLiteAndSurvivesCorruptFile() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("raycast-inproc-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let dbURL = dir.appendingPathComponent("raycast.sqlite")
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
+        let sql = """
+        CREATE TABLE clipboard_history (text TEXT);
+        INSERT INTO clipboard_history (text) VALUES ('first clip'), ('second clip'), ('second clip');
+        """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+
+        XCTAssertEqual(ClipImporters.raycastDatabaseTexts(database: dbURL), ["second clip", "first clip"])
+
+        let corruptURL = dir.appendingPathComponent("corrupt.sqlite")
+        try Data("not a sqlite db".utf8).write(to: corruptURL)
+        XCTAssertEqual(ClipImporters.raycastDatabaseTexts(database: corruptURL), [])
     }
 
     // MARK: - Encryption

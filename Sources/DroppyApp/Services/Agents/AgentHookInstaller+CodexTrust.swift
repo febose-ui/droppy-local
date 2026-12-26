@@ -49,19 +49,31 @@ enum CodexHookTrust {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return [] }
-        defer { process.terminate() }
+        let safeTimeout = (timeout.isFinite && timeout > 0) ? min(timeout, 300) : 20
+        let killOnTimeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + safeTimeout, execute: killOnTimeout)
+        defer {
+            killOnTimeout.cancel()
+            try? input.fileHandleForWriting.close()
+            if process.isRunning { process.terminate() }
+            process.waitUntilExit()
+        }
         func send(_ object: [String: Any]) {
-            if let data = try? JSONSerialization.data(withJSONObject: object) { input.fileHandleForWriting.write(data + Data([10])) }
+            if let data = try? JSONSerialization.data(withJSONObject: object) {
+                try? input.fileHandleForWriting.write(contentsOf: data + Data([10]))
+            }
         }
         var buffer = Data()
+        let maxBufferBytes = 4 * 1024 * 1024
         func reply(to id: Int) -> [String: Any]? {
-            let deadline = Date().addingTimeInterval(timeout)
+            let deadline = Date().addingTimeInterval(safeTimeout)
             while Date() < deadline {
                 while let newline = buffer.firstIndex(of: 10) {
                     let line = buffer[..<newline]
                     buffer.removeSubrange(...newline)
                     if let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any], object["id"] as? Int == id { return object }
                 }
+                if buffer.count >= maxBufferBytes { return nil }
                 let chunk = output.fileHandleForReading.availableData
                 if chunk.isEmpty { return nil }
                 buffer.append(chunk)

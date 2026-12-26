@@ -22,6 +22,7 @@ enum AgentGit {
         for (key, value) in environment { env[key] = value }
         process.environment = env
         let output = Pipe()
+        process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
         process.standardError = output
         guard (try? process.run()) != nil else { return Result(status: -1, output: "") }
@@ -59,7 +60,9 @@ enum AgentWorktrees {
     static func create(from folder: URL, task: String, home: URL = AppRuntime.home, now: Date = Date()) -> Swift.Result<URL, Failure> {
         guard let top = AgentGit.topLevel(folder.path) else { return .failure(.notARepo) }
         let repoName = URL(fileURLWithPath: top).lastPathComponent
-        let stamp = String(Int(now.timeIntervalSince1970) % 1_000_000, radix: 36)
+        let rawTime = now.timeIntervalSince1970
+        let safeTime = rawTime.isFinite ? min(Double(Int64.max / 2), max(Double(Int64.min / 2), rawTime)) : 0
+        let stamp = String(abs(Int64(safeTime)) % 1_000_000, radix: 36)
         let name = "\(slug(task))-\(stamp)"
         let root = home.appendingPathComponent(".notchagent/worktrees/\(repoName)", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

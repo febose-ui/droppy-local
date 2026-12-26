@@ -34,6 +34,7 @@ enum MediaScriptRunner {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         process.arguments = ["-e", wrapped(script)]
         let pipe = Pipe()
+        process.standardInput = FileHandle.nullDevice
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         DispatchQueue.global(qos: .utility).async {

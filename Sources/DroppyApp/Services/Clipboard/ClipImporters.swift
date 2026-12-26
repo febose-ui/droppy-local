@@ -80,10 +80,14 @@ enum ClipImporters {
     /// assert the read-only argv and parse rows without spawning sqlite3.
     static func raycastDatabaseTexts(database: URL, run: (([String]) -> [[String: Any]]?)? = nil) -> [String] {
         guard FileManager.default.fileExists(atPath: database.path) else { return [] }
-        let runner = run ?? runSQLite
         for table in raycastTables {
             let query = "SELECT * FROM \(table) ORDER BY rowid DESC LIMIT 500;"
-            let rows = runner(sqliteArguments(database: database, query: query)) ?? []
+            let rows: [[String: Any]]
+            if let run {
+                rows = run(sqliteArguments(database: database, query: query)) ?? []
+            } else {
+                rows = SQLiteJSON.rows(database, query)
+            }
             let texts = parseRaycastRows(rows)
             // Keep first-seen order, drop duplicates from repeated DB rows.
             var seen: Set<String> = []
@@ -211,21 +215,4 @@ enum ClipImporters {
         return cells
     }
 
-    private static func runSQLite(_ arguments: [String]) -> [[String: Any]]? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        // A healthy read takes milliseconds; never wait on a stuck one.
-        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        stop.cancel()
-        guard process.terminationStatus == 0, !data.isEmpty else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
-    }
 }

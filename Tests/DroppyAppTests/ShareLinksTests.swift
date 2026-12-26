@@ -219,6 +219,28 @@ final class LocalShareLinkTests: XCTestCase {
         XCTAssertTrue(LocalShareLink.expirySummary.contains("Local only"))
         XCTAssertTrue(LocalShareLink.expirySummary.contains("no expiry"))
     }
+
+    func testLocalZipArchiverHonorsPreCancelledTaskWithoutLeavingPartialFile() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("droppy-zip-cancel-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let input = dir.appendingPathComponent("sample.txt")
+        try Data("hello".utf8).write(to: input)
+        let output = dir.appendingPathComponent("out.zip")
+
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await LocalZipArchiver.createArchive(for: [input], at: output)
+        }
+        do {
+            try await task.value
+            XCTFail("pre-cancelled zip must throw CancellationError")
+        } catch is CancellationError {
+            // Expected.
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
+    }
 }
 
 final class ShareQuickActionTests: XCTestCase {
