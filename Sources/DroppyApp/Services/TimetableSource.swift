@@ -282,38 +282,6 @@ actor TimetableSource {
     }
 
     private func query(path: String) -> (Data?, Bool) {
-        // WebKit owns the live database; ask the system sqlite3 CLI for the value
-        // as hex so NUL bytes in the stored JSON survive the pipe.
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        process.arguments = [
-            "-readonly",
-            "-cmd", ".timeout 1000",
-            path,
-            "SELECT hex(value) FROM ItemTable WHERE key = '\(key)' LIMIT 1;",
-        ]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            return (nil, false)
-        }
-        // Drain the pipe before waiting: the hex blob is larger than the pipe
-        // buffer. And never wait on a stuck reader: .timeout covers a busy
-        // lock, but a wedged sqlite3 would hang this actor (and every
-        // CalendarService load queued behind it) forever.
-        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        stop.cancel()
-        guard process.terminationStatus == 0 else { return (nil, false) }
-
-        guard let text = String(data: data, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-            !text.isEmpty else { return (nil, true) }
-        return (Data(hexString: text), true)
+        StudyEnhancedStorage.readRawValue(forKey: key, path: path)
     }
 }

@@ -87,6 +87,26 @@ final class Relay10SoakAndHostileEnvTests: XCTestCase {
         let roRead = StudyEnhancedStorage.readValues(matching: "cadence%", paths: [walDB.path])
         XCTAssertTrue(roRead.ok, "immutable fallback must read WAL DB even in an unwritable directory")
         XCTAssertEqual(roRead.values["cadence_wal"], "ok")
+
+        // StudyEnhancedStorage.readRawValue (used by TimetableSource): exact key read,
+        // missing key reports ok=true, corrupt file reports ok=false, unwritable WAL works.
+        let rawBlob = StudyEnhancedStorage.readRawValue(forKey: "cadence_test", path: realDB.path)
+        XCTAssertTrue(rawBlob.ok)
+        XCTAssertEqual(rawBlob.data.flatMap(StudyEnhancedStorage.text(from:)), "hi")
+        let rawMissing = StudyEnhancedStorage.readRawValue(forKey: "absent_key", path: realDB.path)
+        XCTAssertTrue(rawMissing.ok)
+        XCTAssertNil(rawMissing.data)
+        let rawCorrupt = StudyEnhancedStorage.readRawValue(forKey: "cadence_test", path: corruptDB.path)
+        XCTAssertFalse(rawCorrupt.ok)
+        XCTAssertNil(rawCorrupt.data)
+        let rawWAL = StudyEnhancedStorage.readRawValue(forKey: "cadence_wal", path: walDB.path)
+        XCTAssertTrue(rawWAL.ok)
+        XCTAssertEqual(rawWAL.data.flatMap(StudyEnhancedStorage.text(from:)), "ok")
+
+        // SQLite URI escaping collapses leading double slashes (prevents URI authority parse error)
+        // and escapes %, ?, # safely.
+        XCTAssertEqual(SQLiteJSON.uriEscapedPath("//tmp/a%b?c#d.db"), "/tmp/a%25b%3Fc%23d.db")
+        XCTAssertEqual(SQLiteJSON.uriEscapedPath("///var/db.sqlite3"), "/var/db.sqlite3")
     }
 
     // MARK: - 2. Hostile filesystem & permission failures preserve originals

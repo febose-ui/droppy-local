@@ -51,6 +51,18 @@ enum StudyEnhancedStorage {
         return (values, ok)
     }
 
+    /// Reads the raw value bytes for one exact `ItemTable` key using read-only
+    /// `libsqlite3` (never spawning `/usr/bin/sqlite3`). Returns `(nil, true)`
+    /// when the database opened cleanly and the key is absent, or `(nil, false)`
+    /// on open/query/timeout failure so callers keep their last good cache.
+    static func readRawValue(forKey key: String, path: String) -> (data: Data?, ok: Bool) {
+        let escaped = SQLiteJSON.uriEscapedPath(path)
+        let primary = runRawQuery(uri: "file:\(escaped)?mode=ro", key: key)
+        if primary.ok || primary.timedOut { return (primary.data, primary.ok) }
+        let fallback = runRawQuery(uri: "file:\(escaped)?mode=ro&immutable=1", key: key)
+        return (fallback.data, fallback.ok)
+    }
+
     /// WebKit stores strings as UTF-16, so a NUL in the first bytes is the tell.
     static func text(from data: Data) -> String? {
         guard !data.isEmpty else { return nil }
@@ -63,16 +75,17 @@ enum StudyEnhancedStorage {
     private static func query(pattern: String, path: String) -> ([String: String], Bool) {
         let escaped = SQLiteJSON.uriEscapedPath(path)
         let primary = runQuery(uri: "file:\(escaped)?mode=ro", pattern: pattern)
-        if primary.1 { return primary }
-        return runQuery(uri: "file:\(escaped)?mode=ro&immutable=1", pattern: pattern)
+        if primary.ok || primary.timedOut { return (primary.values, primary.ok) }
+        let fallback = runQuery(uri: "file:\(escaped)?mode=ro&immutable=1", pattern: pattern)
+        return (fallback.values, fallback.ok)
     }
 
-    private static func runQuery(uri: String, pattern: String) -> ([String: String], Bool) {
+    private static func runQuery(uri: String, pattern: String) -> (values: [String: String], ok: Bool, timedOut: Bool) {
         var handle: OpaquePointer?
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX
         guard sqlite3_open_v2(uri, &handle, flags, nil) == SQLITE_OK, let db = handle else {
             if let handle { sqlite3_close(handle) }
-            return ([:], false)
+            return ([:], false, false)
         }
         sqlite3_busy_timeout(db, 1000)
         var deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &+ queryTimeoutNanos
@@ -91,13 +104,14 @@ enum StudyEnhancedStorage {
             var statement: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let stmt = statement else {
                 if let statement { sqlite3_finalize(statement) }
-                return ([:], false)
+                let timedOut = sqlite3_errcode(db) == SQLITE_INTERRUPT
+                return ([:], false, timedOut)
             }
             defer { sqlite3_finalize(stmt) }
 
             let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
             guard sqlite3_bind_text(stmt, 1, pattern, -1, transient) == SQLITE_OK else {
-                return ([:], false)
+                return ([:], false, false)
             }
 
             var values: [String: String] = [:]
@@ -108,10 +122,66 @@ enum StudyEnhancedStorage {
                           let value = decodeColumn(stmt, index: 1) else { continue }
                     values[key] = value
                 } else if rc == SQLITE_DONE {
-                    return (values, true)
+                    return (values, true, false)
                 } else {
-                    return ([:], false)
+                    return ([:], false, rc == SQLITE_INTERRUPT)
                 }
+            }
+        }
+    }
+
+    private static func runRawQuery(uri: String, key: String) -> (data: Data?, ok: Bool, timedOut: Bool) {
+        var handle: OpaquePointer?
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX
+        guard sqlite3_open_v2(uri, &handle, flags, nil) == SQLITE_OK, let db = handle else {
+            if let handle { sqlite3_close(handle) }
+            return (nil, false, false)
+        }
+        sqlite3_busy_timeout(db, 1000)
+        var deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &+ queryTimeoutNanos
+        return withUnsafeMutablePointer(to: &deadline) { deadlinePtr in
+            sqlite3_progress_handler(db, 10_000, { ctx in
+                guard let ctx else { return 0 }
+                let limit = ctx.assumingMemoryBound(to: UInt64.self).pointee
+                return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= limit ? 1 : 0
+            }, deadlinePtr)
+            defer {
+                sqlite3_progress_handler(db, 0, nil, nil)
+                sqlite3_close(db)
+            }
+
+            let sql = "SELECT value FROM ItemTable WHERE key = ? LIMIT 1;"
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let stmt = statement else {
+                if let statement { sqlite3_finalize(statement) }
+                let timedOut = sqlite3_errcode(db) == SQLITE_INTERRUPT
+                return (nil, false, timedOut)
+            }
+            defer { sqlite3_finalize(stmt) }
+
+            let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+            guard sqlite3_bind_text(stmt, 1, key, -1, transient) == SQLITE_OK else {
+                return (nil, false, false)
+            }
+
+            let rc = sqlite3_step(stmt)
+            if rc == SQLITE_ROW {
+                switch sqlite3_column_type(stmt, 0) {
+                case SQLITE_BLOB:
+                    guard let ptr = sqlite3_column_blob(stmt, 0) else { return (nil, true, false) }
+                    let length = Int(sqlite3_column_bytes(stmt, 0))
+                    return (length > 0 ? Data(bytes: ptr, count: length) : nil, true, false)
+                case SQLITE_TEXT:
+                    guard let ptr = sqlite3_column_text(stmt, 0) else { return (nil, true, false) }
+                    let length = Int(sqlite3_column_bytes(stmt, 0))
+                    return (length > 0 ? Data(bytes: ptr, count: length) : nil, true, false)
+                default:
+                    return (nil, true, false)
+                }
+            } else if rc == SQLITE_DONE {
+                return (nil, true, false)
+            } else {
+                return (nil, false, rc == SQLITE_INTERRUPT)
             }
         }
     }

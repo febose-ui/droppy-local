@@ -25,9 +25,15 @@ enum SQLiteJSON {
     }
 
     static func uriEscapedPath(_ path: String) -> String {
+        // Collapse repeated leading slashes so `file://foo/bar` is never
+        // misinterpreted by SQLite's URI parser as an authority/hostname.
+        var normalized = path
+        while normalized.hasPrefix("//") {
+            normalized.removeFirst()
+        }
         var out = ""
-        out.reserveCapacity(path.utf8.count)
-        for ch in path {
+        out.reserveCapacity(normalized.utf8.count)
+        for ch in normalized {
             switch ch {
             case "%": out.append("%25")
             case "?": out.append("%3F")
