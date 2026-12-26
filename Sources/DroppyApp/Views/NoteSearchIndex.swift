@@ -7,7 +7,7 @@ import Foundation
 /// value as invalidation input, so edited content can never reuse a stale
 /// document. A typed query normally extends the previous one; because every
 /// query word is required, those passes only need to re-check the previous
-/// matches plus any newly inserted note.
+/// matches unless a note was inserted or edited since it was cached.
 @MainActor
 final class NoteSearchIndex {
     private struct Entry {
@@ -37,14 +37,17 @@ final class NoteSearchIndex {
             return notes
         }
 
-        // Insertion or replacement invalidates narrowing: a brand-new note was
-        // never tested against the broader query. Deletion needs no scan.
-        var hasUnknownID = false
-        for note in notes where cache[note.id] == nil {
-            hasUnknownID = true
-            break
+        // Insertion or mutation invalidates narrowing: a brand-new or edited
+        // note may now match the extended query even though its previous
+        // version did not. Deletion needs no full scan.
+        var needsFullScan = false
+        for note in notes {
+            guard let cached = cache[note.id], cached.note == note else {
+                needsFullScan = true
+                break
+            }
         }
-        let canNarrow = hasQueryBase && !hasUnknownID && foldedQuery.hasPrefix(lastFoldedQuery)
+        let canNarrow = hasQueryBase && !needsFullScan && foldedQuery.hasPrefix(lastFoldedQuery)
         let candidates = canNarrow ? notes.filter { lastMatchIDs.contains($0.id) } : notes
         lastCandidateCount = candidates.count
 

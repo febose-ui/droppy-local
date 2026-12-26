@@ -41,6 +41,24 @@ final class NotesSearchIndexTests: XCTestCase {
         }
     }
 
+    func testEditedNoteBecomesMatchDuringPrefixNarrowing() {
+        var notes = corpus(40)
+        let index = NoteSearchIndex()
+        // Populate cache and establish narrowing base on "zeph".
+        let initial = index.filter(notes, query: "zeph")
+        // Note 1 ("arithmetic revision") is cached and excluded from `initial`.
+        XCTAssertFalse(initial.contains { $0.id == notes[1].id })
+
+        // Edit the previously excluded note so it now matches "zephyr", then
+        // extend the query by one character (a prefix extension of "zeph").
+        notes[1].text = "Updated note mentioning zephyr fieldwork"
+        let narrowed = index.filter(notes, query: "zephyr")
+        let expected = notes.filter { NoteText.matches($0, query: "zephyr") }.map(\.id)
+        XCTAssertEqual(narrowed.map(\.id), expected,
+                       "prefix narrowing must invalidate when an existing cached note is edited")
+        XCTAssertTrue(narrowed.contains { $0.id == notes[1].id })
+    }
+
     func testTwoThousandNoteTypedSearchStaysInsideCpuFrameBudget() {
         let notes = corpus(2000)
         let index = NoteSearchIndex()
