@@ -23,6 +23,7 @@ import shlex
 import socket
 import stat
 import sys
+import time
 import uuid
 
 SOCKET_PATH = os.environ.get("NOTCHAGENT_SOCKET", "/tmp/notchagent.sock")
@@ -69,9 +70,10 @@ def command_text(tool_input):
         command = tool_input.get("cmd", "")
     if isinstance(command, list):
         parts = [str(part) for part in command]
-        # Only unwrap exact 3-element wrapper invocations; extra args like
-        # ["bash", "-c", 'eval "$1"', "_", "evil"] would otherwise be hidden.
-        if len(parts) == 3 and parts[0] in ("bash", "zsh", "sh") and parts[1] in ("-lc", "-c"):
+        # Only unwrap exact 3-element wrapper invocations (bare or full path
+        # like /bin/zsh); extra args like ["bash", "-c", 'eval "$1"', "_", "evil"]
+        # would otherwise be hidden.
+        if len(parts) == 3 and os.path.basename(parts[0]) in ("bash", "zsh", "sh") and parts[1] in ("-lc", "-c"):
             return parts[2]
         return shlex.join(parts)
     return str(command or "")
@@ -137,6 +139,7 @@ def exchange(message, timeout):
     if not is_safe_socket(SOCKET_PATH):
         return None
     try:
+        deadline = time.monotonic() + timeout
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
             client.settimeout(timeout)
             client.connect(SOCKET_PATH)
@@ -145,6 +148,10 @@ def exchange(message, timeout):
             while b"\n" not in data:
                 if len(data) > MAX_REPLY_BYTES:
                     return None
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None
+                client.settimeout(remaining)
                 chunk = client.recv(65536)
                 if not chunk:
                     break
@@ -272,11 +279,15 @@ def main():
     base = {"agent_id": agent_id, "agent_type": kind, "repo_path": repo, "pid": os.getppid()}
 
     if name == "PermissionRequest" or (name == "PreToolUse" and tool in SHELL_TOOLS):
-        request = dict(base, type="approval_request", request_id=str(uuid.uuid4()),
+        request_id = str(uuid.uuid4())
+        request = dict(base, type="approval_request", request_id=request_id,
                        state="waiting_approval", tool=tool, command=describe(tool, tool_input), event=name)
         reply = exchange(request, APPROVAL_TIMEOUT)
         if not isinstance(reply, dict):
             return 0  # No answer: the agent asks in the terminal as usual.
+        reply_id = reply.get("request_id")
+        if reply_id is not None and reply_id != request_id:
+            return 0  # Ignore mismatched approval decision.
         decision = reply.get("decision")
         if decision == "always_allow":
             decision = "allow"
@@ -329,7 +340,7 @@ def main():
     if name in ("PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "SessionStart"):
         event_name = name if name != "PostToolUseFailure" else "PostToolUse"
         emit({"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": note}})
-    elif name == "Stop":
+    elif name == "Stop" and not event.get("stop_hook_active"):
         # Keeps the agent going with the instruction instead of stopping.
         emit({"decision": "block", "reason": note})
     return 0

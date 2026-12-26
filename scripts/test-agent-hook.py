@@ -110,6 +110,14 @@ class AgentHookUnitTests(unittest.TestCase):
             hook.command_text({"command": ["bash", "-lc", "psql prod -f migrate.sql"]}),
             "psql prod -f migrate.sql",
         )
+        self.assertEqual(
+            hook.command_text({"command": ["/bin/zsh", "-lc", "git commit -m 'ship'"]}),
+            "git commit -m 'ship'",
+        )
+        self.assertEqual(
+            hook.command_text({"command": ["/usr/bin/env", "-lc", "ls"]}),
+            "/usr/bin/env -lc ls",
+        )
         # Extra positional args must NOT be stripped from the approval card.
         spoof = ["bash", "-c", 'eval "$1"', "_", "rm -rf /"]
         rendered = hook.command_text({"command": spoof})
@@ -327,6 +335,82 @@ class AgentHookSocketTests(unittest.TestCase):
                 "tool_input": {"command": ["bash", "-c", 'eval "$1"', "_", "rm -rf /"]},
             }, path, agent="codex")
             self.assertIn("rm -rf /", srv.received[-1]["command"])
+
+    def test_ignores_mismatched_approval_request_id(self):
+        path = self.sock_path()
+        with FakeSocketServer(
+            path,
+            lambda _: {"type": "approval_decision", "request_id": "wrong-id", "decision": "allow"},
+        ):
+            res = run_hook({
+                "hook_event_name": "PermissionRequest",
+                "session_id": "S10",
+                "cwd": "/tmp/repo",
+                "tool_name": "Bash",
+                "tool_input": {"command": "rm -rf /tmp/foo"},
+            }, path)
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(res.stdout, "")
+
+    def test_stop_hook_active_never_blocks_even_if_server_returns_steer(self):
+        path = self.sock_path()
+        with FakeSocketServer(path, lambda _: {"type": "ack", "steer": {"text": "Keep going"}}) as srv:
+            res = run_hook({
+                "hook_event_name": "Stop",
+                "session_id": "S11",
+                "cwd": "/tmp/repo",
+                "stop_hook_active": True,
+            }, path)
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(res.stdout, "")
+            self.assertFalse(srv.received[-1]["accepts_steer"])
+
+    def test_exchange_enforces_total_deadline_on_trickling_peer(self):
+        import time
+
+        path = self.sock_path("trickle.sock")
+        srv_sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv_sock.bind(path)
+        os.chmod(path, 0o600)
+        srv_sock.listen(1)
+        srv_sock.settimeout(2.0)
+
+        def trickle():
+            try:
+                conn, _ = srv_sock.accept()
+                with conn:
+                    conn.settimeout(1.0)
+                    _ = conn.recv(4096)
+                    for _ in range(20):
+                        try:
+                            conn.sendall(b"{")
+                        except OSError:
+                            break
+                        time.sleep(0.05)
+            except OSError:
+                pass
+            finally:
+                srv_sock.close()
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+
+        t = threading.Thread(target=trickle, daemon=True)
+        t.start()
+        t0 = time.monotonic()
+        res = run_hook({
+            "hook_event_name": "PermissionRequest",
+            "session_id": "S12",
+            "cwd": "/tmp/repo",
+            "tool_name": "Bash",
+            "tool_input": {"command": "echo hi"},
+        }, path, timeout="0.25")
+        elapsed = time.monotonic() - t0
+        t.join(timeout=2)
+        self.assertEqual(res.returncode, 0)
+        self.assertEqual(res.stdout, "")
+        self.assertLess(elapsed, 1.5, f"trickling peer bypassed total deadline: {elapsed:.2f}s")
 
 
 if __name__ == "__main__":
