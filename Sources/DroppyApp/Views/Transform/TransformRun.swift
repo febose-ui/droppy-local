@@ -27,6 +27,7 @@ final class TransformRun: ObservableObject {
     @Published private(set) var progress: TransformProgress?
     /// Every progress event in order — proof the callbacks really fire.
     private(set) var progressHistory: [TransformProgress] = []
+    private var runGeneration: UInt64 = 0
 
     init(urls: [URL]) {
         self.urls = urls
@@ -35,6 +36,7 @@ final class TransformRun: ObservableObject {
     /// Back to the option pickers; a finished or failed run leaves its
     /// outputs where they landed.
     func reset() {
+        runGeneration &+= 1
         phase = .idle
         progress = nil
         progressHistory = []
@@ -45,6 +47,8 @@ final class TransformRun: ObservableObject {
     /// keeps running even if the sheet is closed mid-way.
     @discardableResult
     func start(_ kind: TransformKind, folder: URL? = nil) -> Task<Void, Never> {
+        runGeneration &+= 1
+        let generation = runGeneration
         var resolved = options
         resolved.folder = folder
         phase = .running
@@ -56,18 +60,21 @@ final class TransformRun: ObservableObject {
             do {
                 let result = try await TransformRunner.run(kind, on: urls, options: resolved) { event in
                     gate.enqueue {
-                        self?.progress = event
-                        self?.progressHistory.append(event)
+                        guard let self, self.runGeneration == generation else { return }
+                        self.progress = event
+                        self.progressHistory.append(event)
                     }
                 }
                 await gate.flush()
-                self?.phase = .done(result)
+                guard let self, self.runGeneration == generation else { return }
+                self.phase = .done(result)
                 LiveActivityCenter.shared.announce(
                     L10n.s("Transform finished"), symbol: "wand.and.stars", tint: DroppyUI.successHex
                 )
             } catch {
                 await gate.flush()
-                self?.phase = .failed(error.localizedDescription)
+                guard let self, self.runGeneration == generation else { return }
+                self.phase = .failed(error.localizedDescription)
             }
         }
     }

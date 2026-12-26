@@ -129,39 +129,33 @@ extension AppDelegate {
             basket?.putAway()
         case .openSettings:
             let window = settingsWindow.prepareWindow()
-            window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            window.orderBack(nil)
+            presentOffscreenForProbe(window)
         case .closeSettings:
             settingsWindow.close()
         case .openIntro:
             let panel = IntroWindowController.shared.prepare(openIsland: {}, openSettings: {})
-            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            panel.orderBack(nil)
+            presentOffscreenForProbe(panel)
         case .closeIntro:
             IntroWindowController.shared.close()
         case .openWhatsNew:
             let panel = WhatsNewWindowController.shared.prepare(version: "runtime-probe+1")
-            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            panel.orderBack(nil)
+            presentOffscreenForProbe(panel)
         case .closeWhatsNew:
             WhatsNewWindowController.shared.close()
         case .openLockPlayer:
             let panel = NowPlayingLockWindowController.shared.preparePanel()
-            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            panel.orderBack(nil)
+            presentOffscreenForProbe(panel)
         case .closeLockPlayer:
             NowPlayingLockWindowController.shared.hide()
         case .openTransform:
             guard let review = AppRuntime.review,
                   let panel = TransformWindowController.shared.prepare([RuntimeEnergyProbe.ensureTransformFixture(root: review.root)]) else { return }
-            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            panel.orderBack(nil)
+            presentOffscreenForProbe(panel)
         case .closeTransform:
             TransformWindowController.shared.close()
         case .openFloatingPlayer:
             let panel = optionalPanels.floatingPanelForUse()
-            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            panel.orderFrontRegardless()
+            presentOffscreenForProbe(panel)
         case .closeFloatingPlayer:
             optionalPanels.floatingPanel?.orderOut(nil)
         case .openLauncher:
@@ -170,11 +164,22 @@ extension AppDelegate {
             LauncherCenter.shared.close()
         case .openCommandCenter:
             let panel = optionalPanels.menuPanelForUse()
-            panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            panel.orderFrontRegardless()
+            installMenuContentIfNeeded(panel)
+            presentOffscreenForProbe(panel)
         case .closeCommandCenter:
             optionalPanels.menuPanel?.orderOut(nil)
         }
+    }
+
+    /// Keeps every isolated runtime-probe window transparent, click-through,
+    /// shadow-free, offscreen, and ordered behind other windows so automated
+    /// probes never flash visibly or steal focus on the owner's display.
+    private func presentOffscreenForProbe(_ window: NSWindow) {
+        window.alphaValue = 0
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        window.orderBack(nil)
     }
 
     /// `droppy-local:` URLs from Shortcuts, Alfred or the command line. The

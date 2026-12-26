@@ -7,7 +7,7 @@ final class SettingsWindow: NSWindow {
     var allowsOversize = false
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        allowsOversize ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        (allowsOversize || AppRuntime.isIsolated) ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
 }
 

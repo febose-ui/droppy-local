@@ -171,6 +171,13 @@ final class BasketPanel: LazyContentPanel {
         model.presentationScale = 1
         model.presentationOpacity = 1
         setFrame(Self.frame(of: Self.fullSize, centredOn: point, isolated: AppRuntime.isIsolated), display: false)
+        if AppRuntime.isIsolated {
+            alphaValue = 0
+            hasShadow = false
+            ignoresMouseEvents = true
+            orderBack(nil)
+            return
+        }
         if !isVisible { alphaValue = 0 }
         orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
@@ -186,6 +193,15 @@ final class BasketPanel: LazyContentPanel {
         model.isTucked = false
         let final = Self.frame(of: Self.fullSize, centredOn: point, isolated: AppRuntime.isIsolated)
         setFrame(final, display: false)
+        if AppRuntime.isIsolated {
+            alphaValue = 0
+            hasShadow = false
+            ignoresMouseEvents = true
+            model.presentationScale = 1
+            model.presentationOpacity = 1
+            orderBack(nil)
+            return
+        }
         alphaValue = 1
         let reduce = IslandMotion.systemReduceMotion
         model.presentationScale = reduce ? 1 : Self.unfoldedPresentationScale

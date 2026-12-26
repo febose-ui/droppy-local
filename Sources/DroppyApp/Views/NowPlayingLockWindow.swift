@@ -23,6 +23,7 @@ final class NowPlayingLockWindowController {
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isReleasedWhenClosed = false
         panel.backgroundColor = .black
         panel.isOpaque = true
         panel.hasShadow = false
@@ -40,6 +41,7 @@ final class NowPlayingLockWindowController {
 
     func hide() {
         panel?.orderOut(nil)
+        panel?.close()
         // This full-screen surface owns a large artwork/lyrics tree. Unlike a
         // lightweight always-on notch panel it is transient, so hiding it must
         // release the tree rather than retain it for the process lifetime.

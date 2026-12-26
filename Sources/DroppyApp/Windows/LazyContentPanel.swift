@@ -25,9 +25,18 @@ class LazyContentPanel: NSPanel {
         contentView = NSView()
     }
 
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        AppRuntime.isIsolated ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
+
     override func orderFrontRegardless() {
         mountContent()
         super.orderFrontRegardless()
+    }
+
+    override func orderBack(_ sender: Any?) {
+        mountContent()
+        super.orderBack(sender)
     }
 
     override func makeKeyAndOrderFront(_ sender: Any?) {

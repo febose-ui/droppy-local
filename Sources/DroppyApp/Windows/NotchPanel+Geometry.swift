@@ -128,7 +128,13 @@ extension NotchPanel {
     /// its display; called by the display sync timer.
     func refreshGeometry() {
         updateGeometry(animated: false)
-        if !isVisible { orderFrontRegardless() }
+        if !isVisible {
+            if AppRuntime.isIsolated {
+                orderBack(nil)
+            } else {
+                orderFrontRegardless()
+            }
+        }
     }
 
 }

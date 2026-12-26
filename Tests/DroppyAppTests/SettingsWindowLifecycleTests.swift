@@ -98,6 +98,15 @@ final class SettingsWindowLifecycleTests: XCTestCase {
         other.close()
     }
 
+    func testBackStackRemainsBoundedAcrossRepeatedNavigation() {
+        let routes = SettingsRoute.allCases
+        for step in 0..<200 {
+            controller.model.go(routes[step % routes.count])
+        }
+        XCTAssertLessThanOrEqual(controller.model.backHistoryCount, 64)
+        XCTAssertTrue(controller.model.canGoBack)
+    }
+
     @discardableResult
     private func prepareWindow() -> SettingsWindow {
         let window = controller.prepareWindow()

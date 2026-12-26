@@ -178,7 +178,9 @@ final class IntroWindowController: NSObject, NSWindowDelegate {
         // The introduction is a transient owner, not a process-lifetime
         // surface. Dropping the hosting tree lets the window, SwiftUI state
         // and closures leave memory instead of surviving every close.
-        panel?.contentView = nil
+        let closing = panel
         panel = nil
+        closing?.delegate = nil
+        closing?.contentView = nil
     }
 }

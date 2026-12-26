@@ -181,16 +181,24 @@ final class NotchPanel: NSPanel {
         )
 
         alphaValue = 0
-        orderFrontRegardless()
+        if AppRuntime.isIsolated {
+            hasShadow = false
+            ignoresMouseEvents = true
+            orderBack(nil)
+        } else {
+            orderFrontRegardless()
+        }
         initPhase("order-front")
         updateGeometry(animated: false)
         initPhase("initial-geometry")
 
-        // Fade the pill in on launch so it doesn't pop over the notch.
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.4
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().alphaValue = 1
+        if !AppRuntime.isIsolated {
+            // Fade the pill in on launch so it doesn't pop over the notch.
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.4
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().alphaValue = 1
+            }
         }
         initPhase("launch-fade")
 
@@ -279,12 +287,46 @@ final class NotchPanel: NSPanel {
     /// and App Nap hold go with them.
     override func close() {
         compactWingGraceWorkItem?.cancel()
+        compactWingGraceWorkItem = nil
+        collapseWorkItem?.cancel()
+        collapseWorkItem = nil
+        heightWorkItem?.cancel()
+        heightWorkItem = nil
+        unmountWorkItem?.cancel()
+        unmountWorkItem = nil
+        holdWorkItem?.cancel()
+        holdWorkItem = nil
         cancelPointerFollowups()
         pointerTimer?.invalidate()
         pointerTimer = nil
         pointerMonitors.forEach(NSEvent.removeMonitor)
         pointerMonitors = []
+        if let defaultsObserver {
+            NotificationCenter.default.removeObserver(defaultsObserver)
+            self.defaultsObserver = nil
+        }
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
+            self.outsideClickMonitor = nil
+        }
+        playerObserver?.cancel()
+        playerObserver = nil
+        storeObserver?.cancel()
+        storeObserver = nil
+        statsObserver?.cancel()
+        statsObserver = nil
+        screenshotObserver?.cancel()
+        screenshotObserver = nil
+        liveObserver?.cancel()
+        liveObserver = nil
+        agentsObserver?.cancel()
+        agentsObserver = nil
+        wingObserver?.cancel()
+        wingObserver = nil
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         NapGate.shared.hold("notch-\(displayID)", false)
+        contentView = nil
         super.close()
     }
 

@@ -54,6 +54,9 @@ final class LifecycleProbeTests: XCTestCase {
             let panel = controller.prepare([fixture])
             XCTAssertNotNil(panel)
             XCTAssertNotNil(panel?.contentViewController)
+            panel?.alphaValue = 0
+            panel?.hasShadow = false
+            panel?.ignoresMouseEvents = true
             panel?.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
             panel?.orderBack(nil)
             closedPanel = panel
@@ -75,6 +78,9 @@ final class LifecycleProbeTests: XCTestCase {
         LifecycleProbe.assertReleased("transform window controller reopen") {
             let controller = TransformWindowController()
             let first = controller.prepare([fixture])
+            first?.alphaValue = 0
+            first?.hasShadow = false
+            first?.ignoresMouseEvents = true
             first?.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
             first?.orderBack(nil)
             firstPanel = first
@@ -86,6 +92,9 @@ final class LifecycleProbeTests: XCTestCase {
             XCTAssertNotNil(second)
             XCTAssertFalse(second === first)
             XCTAssertNotNil(second?.contentViewController)
+            second?.alphaValue = 0
+            second?.hasShadow = false
+            second?.ignoresMouseEvents = true
             second?.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
             second?.orderBack(nil)
             secondPanel = second
@@ -116,6 +125,47 @@ final class LifecycleProbeTests: XCTestCase {
         } close: { controller in
             controller.close()
         }
+    }
+
+    func testTransformControllerRepeatedPrepareCloseAndUnorderedCloseRelease() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lifecycle-transform-repeat-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("sample.txt")
+        try Data("transform".utf8).write(to: file)
+
+        let controller = TransformWindowController()
+        for cycle in 0..<5 {
+            try LifecycleProbe.assertReleased("transform panel cycle \(cycle)") {
+                let panel = try XCTUnwrap(controller.prepare([file]))
+                if cycle.isMultiple(of: 2) {
+                    panel.alphaValue = 0
+                    panel.hasShadow = false
+                    panel.ignoresMouseEvents = true
+                    panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+                    panel.orderBack(nil)
+                }
+                return panel
+            } close: { _ in
+                controller.close()
+            }
+        }
+    }
+
+    func testTransformRunResetIgnoresStaleCompletion() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lifecycle-transform-run-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("item.txt")
+        try Data("hello".utf8).write(to: file)
+
+        let run = TransformRun(urls: [file])
+        let task = run.start(.zip, folder: folder)
+        run.reset()
+        await task.value
+        XCTAssertTrue(run.phase.isIdle, "reset() must prevent a stale completion from overwriting idle phase")
+        XCTAssertNil(run.progress)
+        XCTAssertTrue(run.progressHistory.isEmpty)
     }
 
     func testNotificationObserverOwnerReleasesAfterInvalidate() {

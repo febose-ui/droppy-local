@@ -228,7 +228,7 @@ final class DropRecipeWorkflowVisualPassTests: XCTestCase {
         window.ignoresMouseEvents = true
         window.appearance = appearance
         window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
+        window.orderBack(nil)
         windows.append(window)
         for _ in 0..<7 {
             try await Task.sleep(for: .milliseconds(40))

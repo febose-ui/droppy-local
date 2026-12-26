@@ -52,6 +52,7 @@ final class WhatsNewWindowController: NSObject, NSWindowDelegate {
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = L10n.s("What’s New")
             panel.isFloatingPanel = true
+            panel.isReleasedWhenClosed = false
             panel.delegate = self
             self.panel = panel
         }
@@ -79,8 +80,10 @@ final class WhatsNewWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard notification.object as? NSPanel === panel else { return }
-        panel?.contentView = nil
+        let closing = panel
         panel = nil
+        closing?.delegate = nil
+        closing?.contentView = nil
     }
 }
 

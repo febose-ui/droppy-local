@@ -202,8 +202,11 @@ final class LauncherCenter: ObservableObject {
     /// compiled inert unless the isolated runtime probe is active.
     func presentOffscreenForRuntimeProbe() {
         guard RuntimeEnergyProbe.isActive else { return }
+        panel.alphaValue = 0
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
         panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-        panel.orderFrontRegardless()
+        panel.orderBack(nil)
         isOpen = true
     }
 

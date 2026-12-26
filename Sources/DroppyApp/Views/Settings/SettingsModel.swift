@@ -136,16 +136,26 @@ final class SettingsModel: ObservableObject {
     @Published var toast: String?
     @Published var shortcutSheet: ShortcutGroup?
 
+    private static let maximumHistoryDepth = 64
+
     private var backStack: [SettingsRoute] = []
     private var forwardStack: [SettingsRoute] = []
     private var toastTask: Task<Void, Never>?
 
+    isolated deinit {
+        toastTask?.cancel()
+    }
+
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
+    var backHistoryCount: Int { backStack.count }
 
     func go(_ destination: SettingsRoute) {
         guard destination != route else { return }
         backStack.append(route)
+        if backStack.count > Self.maximumHistoryDepth {
+            backStack.removeFirst(backStack.count - Self.maximumHistoryDepth)
+        }
         forwardStack.removeAll()
         route = destination
     }

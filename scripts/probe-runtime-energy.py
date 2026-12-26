@@ -48,16 +48,39 @@ UNSET_REVIEW_KEYS = [
 ]
 
 
+_EVENT_READ_CACHE = {}
+
+
 def read_events(path):
-    events = []
     if not os.path.exists(path):
-        return events
-    with open(path, encoding="utf-8") as handle:
-        for line in handle:
+        _EVENT_READ_CACHE.pop(path, None)
+        return []
+    try:
+        st = os.stat(path)
+    except OSError:
+        return []
+    cached = _EVENT_READ_CACHE.get(path)
+    if cached is not None and cached["ino"] == st.st_ino and st.st_size >= cached["offset"]:
+        offset = cached["offset"]
+        events = cached["events"]
+        if st.st_size == offset:
+            return events
+    else:
+        offset = 0
+        events = []
+    with open(path, "rb") as handle:
+        handle.seek(offset)
+        chunk = handle.read()
+    last_nl = chunk.rfind(b"\n")
+    if last_nl != -1:
+        complete = chunk[: last_nl + 1]
+        offset += len(complete)
+        for raw in complete.splitlines():
             try:
-                events.append(json.loads(line))
-            except json.JSONDecodeError:
+                events.append(json.loads(raw.decode("utf-8")))
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 pass
+    _EVENT_READ_CACHE[path] = {"ino": st.st_ino, "offset": offset, "events": events}
     return events
 
 

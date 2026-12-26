@@ -14,7 +14,9 @@ extension NotchPanel {
             guard policy.canOpen else { return }
         }
         guard island.isExpanded != expanded || !isVisible else {
-            if expanded { orderFrontRegardless() }
+            if expanded {
+                if AppRuntime.isIsolated { orderBack(nil) } else { orderFrontRegardless() }
+            }
             return
         }
 
@@ -38,7 +40,11 @@ extension NotchPanel {
             }
             // Large before the morph starts; the window itself never animates.
             updateGeometry(animated: false)
-            orderFrontRegardless()
+            if AppRuntime.isIsolated {
+                orderBack(nil)
+            } else {
+                orderFrontRegardless()
+            }
             installOutsideClickMonitor()
             // Opt-in only: a validation log can now time an open against the
             // preceding shortcut without changing normal-launch behaviour.
@@ -153,6 +159,11 @@ extension NotchPanel {
     }
 
     func applyHiddenAlpha() {
+        if AppRuntime.isIsolated {
+            if alphaValue != 0 { alphaValue = 0 }
+            if !ignoresMouseEvents { ignoresMouseEvents = true }
+            return
+        }
         let hiddenOnExternal = isHiddenOnExternal
         let target: CGFloat = isHiddenForApp || hiddenOnExternal ? 0 : isHiddenByUser ? 0.01 : 1
         if alphaValue != target { alphaValue = target }

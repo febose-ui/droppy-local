@@ -78,6 +78,11 @@ final class FloatingPlayerPanel: LazyContentPanel {
         NowPlayingService.shared.setWatched("floatingPlayer", true)
     }
 
+    override func orderBack(_ sender: Any?) {
+        super.orderBack(sender)
+        NowPlayingService.shared.setWatched("floatingPlayer", true)
+    }
+
     override func orderOut(_ sender: Any?) {
         super.orderOut(sender)
         NowPlayingService.shared.setWatched("floatingPlayer", false)

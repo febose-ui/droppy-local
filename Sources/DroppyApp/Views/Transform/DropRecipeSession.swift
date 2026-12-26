@@ -269,6 +269,7 @@ final class DropRecipeSession: ObservableObject {
     deinit {
         activeTask?.cancel()
         partReviewTask?.cancel()
+        draftLoadTask?.cancel()
         basketReviewTask?.cancel()
     }
 
