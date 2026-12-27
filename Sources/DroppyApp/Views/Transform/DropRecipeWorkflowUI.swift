@@ -15,14 +15,25 @@ enum DropRecipeWorkflowUI {
 
 struct DropRecipeWorkflowCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
 
     var body: some View {
+        let flat = reduceTransparency || snapshotReduceTransparency
         VStack(spacing: 0) { content() }
-            .background(DropRecipeWorkflowUI.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 1)
-            )
+            .background {
+                if colorScheme == .dark {
+                    Color.clear.notchSurface(corner: 13)
+                } else {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(DropRecipeWorkflowUI.card.opacity(flat ? 1 : 0.78))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 0.85)
+                        )
+                }
+            }
     }
 }
 

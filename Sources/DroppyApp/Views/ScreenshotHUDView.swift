@@ -30,7 +30,7 @@ public struct ScreenshotHUDView: View {
         .background {
             LiquidGlassPanelSurface(
                 cornerRadius: 22,
-                veilOpacity: 0.62,
+                veilOpacity: 0.36,
                 opaqueFill: DroppyUI.window
             )
             .shadow(color: .black.opacity(0.5), radius: 16, y: 6)

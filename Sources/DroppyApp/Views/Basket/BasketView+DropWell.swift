@@ -5,11 +5,16 @@ import UniformTypeIdentifiers
 extension BasketContent {
     var dropWell: some View {
         ZStack {
-            well.fill(isDropTargeted ? DroppyUI.accent.opacity(0.10) : Color.clear)
-            well.stroke(
-                isDropTargeted ? DroppyUI.accent.opacity(0.85) : .white.opacity(0.2),
-                style: StrokeStyle(lineWidth: 1.5, dash: isDropTargeted ? [] : [7, 5])
-            )
+            if store.items.isEmpty || isDropTargeted {
+                well.fill(isDropTargeted ? DroppyUI.accent.opacity(0.14) : Color.white.opacity(0.03))
+                well.stroke(
+                    isDropTargeted ? DroppyUI.accent.opacity(0.85) : .white.opacity(0.22),
+                    style: StrokeStyle(lineWidth: 1.25, dash: isDropTargeted ? [] : [6, 5])
+                )
+            } else {
+                well.fill(Color.black.opacity(0.14))
+                well.strokeBorder(LiquidGlassRim.card(), lineWidth: 0.75)
+            }
             if store.items.isEmpty { emptyState } else { files }
             if let dropResult {
                 dropFeedbackChip(dropResult)

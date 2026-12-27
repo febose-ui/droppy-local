@@ -27,14 +27,10 @@ struct TransformSheet: View {
         let _ = displayPreferences.apply()
         VStack(spacing: 0) {
             header
-            Rectangle()
-                .fill(DroppyUI.stroke)
-                .frame(height: 1)
+            NotchHairline()
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Rectangle()
-                .fill(DroppyUI.stroke)
-                .frame(height: 1)
+            NotchHairline()
             keepOriginals
         }
         .frame(width: 480, height: 560)
@@ -42,7 +38,7 @@ struct TransformSheet: View {
             LiquidGlassPanelSurface(
                 cornerRadius: 16,
                 tint: DroppyUI.mint,
-                veilOpacity: 0.66,
+                veilOpacity: 0.38,
                 opaqueFill: DroppyUI.window
             )
         }
@@ -145,9 +141,7 @@ struct TransformSheet: View {
                                     .font(DroppyUI.captionFont(.semibold))
                                     .foregroundStyle(DroppyUI.textTertiary)
                                     .accessibilityAddTraits(.isHeader)
-                                Rectangle()
-                                    .fill(DroppyUI.stroke)
-                                    .frame(height: 1)
+                                NotchHairline()
                             }
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                                 ForEach(kinds) { tile($0) }
@@ -199,8 +193,19 @@ struct TransformSheet: View {
             }
             .padding(9)
             .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
-            .notchSurface()
-            .opacity(reason == nil ? 1 : 0.72)
+            .background {
+                if reason == nil {
+                    Color.clear.notchSurface()
+                } else {
+                    RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous)
+                        .fill(Color.white.opacity(0.025))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.6)
+                        }
+                }
+            }
+            .opacity(reason == nil ? 1 : 0.56)
         }
         .buttonStyle(DroppyPressStyle())
         .disabled(reason != nil)

@@ -79,7 +79,7 @@ struct MenuBarPopupView: View {
             LiquidGlassPanelSurface(
                 cornerRadius: 22,
                 tint: store.accentColor,
-                veilOpacity: 0.64,
+                veilOpacity: 0.38,
                 opaqueFill: DroppyUI.window
             )
         }
@@ -147,12 +147,12 @@ struct MenuBarPopupView: View {
         }
     }
 
-    /// The live pill preview is kept exactly as it was: it is the one glance at
-    /// the island's current finish and pinned note from the menu bar.
+    /// The live pill preview is kept as one calm glass stage holding a real
+    /// compact notch pill for the current finish and pinned note.
     private var preview: some View {
         let noteText = store.pinnedNote?.text ?? L10n.s("Room for what matters")
         return Button(action: onShowNotch) {
-            VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 5) {
                     Circle()
                         .fill(store.accentColor)
@@ -185,12 +185,19 @@ struct MenuBarPopupView: View {
                     }
                     .fixedSize()
                 }
-                .padding(12)
-                .notchSurface(corner: 13)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(Color.black.opacity(0.66))
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .strokeBorder(LiquidGlassRim.pill(), lineWidth: 0.75)
+                        }
+                )
             }
-            .padding(14)
-            .background(IslandBackground(finish: store.finish, cornerRadius: 16, tint: store.accentColor))
-            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LiquidGlassRim.card(), lineWidth: 0.85) }
+            .padding(12)
+            .notchSurface(tint: store.accentColor, corner: 16)
         }
         .modifier(HoverSheen(radius: 16, amount: 0.05))
         .help(L10n.s("Open island"))
@@ -233,13 +240,9 @@ struct MenuBarPopupView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-            }
+            .notchSurface(corner: 13)
         }
-        .modifier(HoverSheen(radius: 12, amount: 0.05))
+        .modifier(HoverSheen(radius: 13, amount: 0.05))
         .help(L10n.s("Open Drop Recipes"))
         .accessibilityLabel(L10n.f("Drop Recipes: %@", dropRecipesSubtitle(status)))
     }
@@ -312,9 +315,7 @@ struct MenuBarPopupView: View {
         }
         .frame(minHeight: 30)
         .padding(.top, 8)
-        .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.07)).frame(height: 0.5)
-        }
+        .overlay(alignment: .top) { NotchHairline() }
     }
 
     /// The app's feedback sounds, the same flag `DroppyStore.playFeedback`

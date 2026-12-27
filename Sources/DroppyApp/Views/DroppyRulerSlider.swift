@@ -169,7 +169,7 @@ public struct DroppyRulerSlider: View {
             LiquidGlassPanelSurface(
                 cornerRadius: 20,
                 tint: activeColor,
-                veilOpacity: 0.56,
+                veilOpacity: 0.34,
                 opaqueFill: DroppyUI.window
             )
             .shadow(color: .black.opacity(0.42), radius: 14, y: 5)

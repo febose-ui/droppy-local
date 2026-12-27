@@ -192,8 +192,8 @@ struct FloatingPlayerView: View {
             .background {
                 LiquidGlassPanelSurface(
                     cornerRadius: model.size.cornerRadius,
-                    tint: player.artworkTint ?? DroppyUI.accent,
-                    veilOpacity: 0.62,
+                    tint: player.artworkTint ?? DroppyUI.Palette.scheduleBlue,
+                    veilOpacity: 0.36,
                     opaqueFill: Color.black
                 )
             }

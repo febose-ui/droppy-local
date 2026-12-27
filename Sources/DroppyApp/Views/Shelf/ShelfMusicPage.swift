@@ -54,11 +54,13 @@ struct ShelfMusicPage: View {
     var body: some View {
         ZStack {
             // The artwork's colour lights the top of the page, so each track
-            // gives it a mood; it fades between tracks and dims when paused.
-            RadialGradient(colors: [tint.opacity(player.isPlaying ? 0.26 : 0.12), .clear],
+            // gives it a mood; when idle, keep a calm neutral-indigo hint instead
+            // of clashing the user's green accent against the blue placeholder art.
+            let ambientTint = player.source != nil ? tint : DroppyUI.Palette.scheduleBlue
+            RadialGradient(colors: [ambientTint.opacity(player.isPlaying ? 0.24 : 0.10), .clear],
                            center: .topLeading, startRadius: 4, endRadius: 330)
                 .allowsHitTesting(false)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: tint)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: ambientTint)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: player.isPlaying)
 
             VStack(spacing: 0) {
@@ -137,9 +139,9 @@ struct ShelfMusicPage: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.15), lineWidth: 0.75)
+                        .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.85)
                 }
-                .shadow(color: tint.opacity(0.5), radius: 12, y: 4)
+                .shadow(color: (player.source != nil ? tint : DroppyUI.Palette.scheduleBlue).opacity(player.isPlaying ? 0.48 : 0.28), radius: 12, y: 4)
                 // Paused, the artwork settles back a little, as in Music itself.
                 .scaleEffect(player.isPlaying || reduceMotion ? 1 : 0.94)
                 .opacity(player.isPlaying ? 1 : 0.82)

@@ -51,7 +51,7 @@ struct LauncherView: View {
             LiquidGlassPanelSurface(
                 cornerRadius: DroppyUI.rWindow,
                 tint: DroppyUI.accent,
-                veilOpacity: 0.64,
+                veilOpacity: 0.38,
                 opaqueFill: DroppyUI.Palette.launcherBackground
             )
         }
@@ -101,11 +101,7 @@ struct LauncherView: View {
                     .fixedSize()
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
-                    }
+                    .liquidGlassPill(in: RoundedRectangle(cornerRadius: 6, style: .continuous), interactive: true, darkVeil: 0.14)
                     .frame(minWidth: 28, minHeight: 28)
                     .contentShape(Rectangle())
             }
@@ -303,7 +299,13 @@ struct LauncherView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .contentShape(Rectangle())
-            .notchSurface(tint: selected ? DroppyUI.accent : nil, highlighted: selected, corner: DroppyUI.rSmall)
+            .background {
+                if selected {
+                    Color.clear
+                        .notchSurface(tint: DroppyUI.accent, highlighted: true, corner: 10)
+                }
+            }
+            .modifier(HoverSheen(radius: 10, amount: selected ? 0 : 0.05))
             .overlay(alignment: .leading) {
                 if selected {
                     RoundedRectangle(cornerRadius: 1.5, style: .continuous)
@@ -358,7 +360,8 @@ struct LauncherView: View {
         }
         .padding(.horizontal, 18)
         .frame(height: 34)
-        .background(DroppyUI.cardSunken)
+        .background(Color.black.opacity(0.16))
+        .overlay(alignment: .top) { NotchHairline() }
     }
 
     private func hint(_ key: String, _ label: String) -> some View {

@@ -104,17 +104,16 @@ struct CommandCenterBoard: View {
                         Image(systemName: layout.symbol)
                             .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
-                            .frame(width: 30, height: 24)
+                            .frame(width: 28, height: 22)
                             .background {
-                                let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 if selected, usesTranslucentChrome {
-                                    Color.clear.liquidGlassPill(in: shape, tint: store.accentColor, interactive: false, darkVeil: 0.14)
+                                    Color.clear.liquidGlassPill(in: Capsule(style: .continuous), tint: store.accentColor, interactive: false, darkVeil: 0.12)
                                 } else if selected {
-                                    shape.fill(store.accentColor.opacity(0.22))
+                                    Capsule(style: .continuous).fill(store.accentColor.opacity(0.22))
                                 }
                             }
-                            .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 7))
-                            .modifier(HoverSheen(radius: 7, amount: 0.06))
+                            .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 11))
+                            .modifier(HoverSheen(radius: 11, amount: selected ? 0 : 0.06))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(layout.name)
@@ -123,8 +122,16 @@ struct CommandCenterBoard: View {
                     .accessibilityHint(L10n.s("How entries are arranged."))
                 }
             }
-            .padding(1)
-            .background(usesTranslucentChrome ? Color.white.opacity(0.055) : DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 9))
+            .padding(2)
+            .background {
+                if usesTranslucentChrome {
+                    Capsule(style: .continuous)
+                        .fill(Color.black.opacity(0.22))
+                        .overlay { Capsule(style: .continuous).strokeBorder(LiquidGlassRim.card(), lineWidth: 0.7) }
+                } else {
+                    Capsule(style: .continuous).fill(DroppyUI.cardSunken)
+                }
+            }
 
             arrangeMenu
         }
@@ -195,7 +202,7 @@ struct CommandCenterBoard: View {
     // MARK: Pager
 
     private var pager: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(model.configuration.pageOrder, id: \.self) { page in
                 let selected = selectedPage == page
                 Button {
@@ -206,31 +213,44 @@ struct CommandCenterBoard: View {
                             .font(DroppyUI.captionFont(.semibold))
                             .accessibilityHidden(true)
                         Text(page.name)
-                            .font(DroppyUI.bodyFont(selected ? .semibold : .regular))
+                            .font(DroppyUI.bodyFont(selected ? .semibold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     }
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: CommandCenterMetrics.pinnedChromeRowHeight(scale: typeScale))
+                    .frame(height: max(22, CommandCenterMetrics.pinnedChromeRowHeight(scale: typeScale) - 4))
                     .background {
-                        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
                         if selected, usesTranslucentChrome {
-                            Color.clear.liquidGlassPill(in: shape, tint: store.accentColor, interactive: false, darkVeil: 0.16)
-                        } else {
-                            shape.fill(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.black.opacity(0.32) : DroppyUI.cardSunken))
+                            Color.clear.liquidGlassPill(in: Capsule(style: .continuous), tint: store.accentColor, interactive: false, darkVeil: 0.12)
+                        } else if selected {
+                            Capsule(style: .continuous)
+                                .fill(store.accentColor.opacity(0.20))
                                 .overlay {
-                                    shape.strokeBorder(selected ? store.accentColor.opacity(0.5) : DroppyUI.stroke, lineWidth: 0.85)
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(store.accentColor.opacity(0.5), lineWidth: 0.85)
                                 }
                         }
                     }
-                    .modifier(CommandCenterFocusRing(tint: store.accentColor))
-                    .modifier(HoverSheen(radius: 8, amount: 0.05))
+                    .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 12))
+                    .modifier(HoverSheen(radius: 12, amount: selected ? 0 : 0.05))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .help(page.name)
                 .accessibilityLabel(page.name)
                 .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background {
+            if usesTranslucentChrome {
+                Capsule(style: .continuous)
+                    .fill(Color.black.opacity(0.22))
+                    .overlay { Capsule(style: .continuous).strokeBorder(LiquidGlassRim.card(), lineWidth: 0.7) }
+            } else {
+                Capsule(style: .continuous)
+                    .fill(DroppyUI.cardSunken)
+                    .overlay { Capsule(style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 0.85) }
             }
         }
     }

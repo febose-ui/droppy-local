@@ -21,8 +21,8 @@ extension BasketContent {
                     }
                 }
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .padding(.horizontal, 6)
         }
         .clipShape(well)
     }

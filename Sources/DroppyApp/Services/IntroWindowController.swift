@@ -70,25 +70,25 @@ struct IntroView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(IntroContent.rows, id: \.title) { row in
-                    HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(IntroContent.rows.enumerated()), id: \.element.title) { index, row in
+                    if index > 0 {
+                        NotchHairline()
+                            .padding(.leading, 48)
+                    }
+                    HStack(alignment: .top, spacing: 11) {
                         Image(systemName: row.symbol)
-                            .font(DroppyUI.font(12.5, .semibold))
+                            .font(DroppyUI.font(13, .semibold))
                             .foregroundStyle(isDark ? DroppyUI.accent : Color.accentColor)
                             .frame(width: 26, height: 26)
                             .background {
                                 RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                    .fill((isDark ? DroppyUI.accent : Color.accentColor).opacity(isDark ? 0.18 : 0.12))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                            .strokeBorder((isDark ? DroppyUI.accent : Color.accentColor).opacity(0.28), lineWidth: 0.7)
-                                    }
+                                    .fill((isDark ? DroppyUI.accent : Color.accentColor).opacity(isDark ? 0.20 : 0.12))
                             }
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1.5) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(row.title)
-                                .font(DroppyUI.font(11.5, .semibold))
+                                .font(DroppyUI.font(12, .semibold))
                             Text(row.detail)
                                 .font(DroppyUI.font(10.5))
                                 .foregroundStyle(.secondary)
@@ -96,20 +96,20 @@ struct IntroView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background {
-                        if isDark {
-                            Color.clear.notchSurface(corner: 10)
-                        } else {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color(nsColor: .controlBackgroundColor).opacity(flat ? 1 : 0.72))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
-                                }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8.5)
+                }
+            }
+            .background {
+                if isDark {
+                    Color.clear.notchSurface(corner: 14)
+                } else {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor).opacity(flat ? 1 : 0.72))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
                         }
-                    }
                 }
             }
 
@@ -171,7 +171,7 @@ struct IntroView: View {
                 LiquidGlassPanelSurface(
                     cornerRadius: 0,
                     tint: DroppyUI.accent,
-                    veilOpacity: 0.64,
+                    veilOpacity: 0.38,
                     opaqueFill: DroppyUI.window
                 )
             } else if flat {

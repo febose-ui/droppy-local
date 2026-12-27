@@ -128,20 +128,21 @@ struct WhatsNewView: View {
                         }
                     }
             }
-            VStack(alignment: .leading, spacing: 7) {
-                ForEach(entries, id: \.1) { symbol, text in
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(entries.enumerated()), id: \.element.1) { index, entry in
+                    let (symbol, text) = entry
+                    if index > 0 {
+                        NotchHairline()
+                            .padding(.leading, 46)
+                    }
                     HStack(alignment: .center, spacing: 10) {
                         Image(systemName: symbol)
                             .font(DroppyUI.font(12, .semibold))
                             .foregroundStyle(isDark ? DroppyUI.accent : Color.accentColor)
                             .frame(width: 26, height: 26)
                             .background {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill((isDark ? DroppyUI.accent : Color.accentColor).opacity(isDark ? 0.16 : 0.12))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder((isDark ? DroppyUI.accent : Color.accentColor).opacity(0.26), lineWidth: 0.7)
-                                    }
+                                RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                    .fill((isDark ? DroppyUI.accent : Color.accentColor).opacity(isDark ? 0.20 : 0.12))
                             }
                             .accessibilityHidden(true)
                         Text(text)
@@ -149,20 +150,20 @@ struct WhatsNewView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background {
-                        if isDark {
-                            Color.clear.notchSurface(corner: 11)
-                        } else {
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(Color(nsColor: .controlBackgroundColor).opacity(flat ? 1 : 0.72))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
-                                }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9.5)
+                }
+            }
+            .background {
+                if isDark {
+                    Color.clear.notchSurface(corner: 14)
+                } else {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor).opacity(flat ? 1 : 0.72))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
                         }
-                    }
                 }
             }
             Spacer(minLength: 4)
@@ -200,7 +201,7 @@ struct WhatsNewView: View {
                 LiquidGlassPanelSurface(
                     cornerRadius: 0,
                     tint: DroppyUI.accent,
-                    veilOpacity: 0.64,
+                    veilOpacity: 0.38,
                     opaqueFill: DroppyUI.window
                 )
             } else if flat {

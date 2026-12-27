@@ -228,9 +228,9 @@ struct IslandTodayView: View {
         }
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
-        .padding(.horizontal, 7)
+        .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(tint.opacity(0.14), in: Capsule())
+        .liquidGlassPill(in: Capsule(style: .continuous), tint: tint, interactive: true, darkVeil: 0.14)
     }
 
     private func dayNavigationBar(now: Date, isToday: Bool) -> some View {
@@ -268,7 +268,7 @@ struct IslandTodayView: View {
                     in: Capsule(style: .continuous),
                     tint: DroppyUI.Palette.scheduleBlue,
                     interactive: false,
-                    darkVeil: 0.22
+                    darkVeil: 0.12
                 )
                 .accessibilityHidden(true)
         } else {
@@ -345,18 +345,28 @@ struct IslandTodayView: View {
                         .frame(height: 34)
                         .background {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(
+                                let tileShape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                ZStack {
+                                    tileShape.fill(
                                         LinearGradient(
                                             colors: [DroppyUI.Palette.scheduleSelection, DroppyUI.Palette.scheduleBlue],
                                             startPoint: .top,
                                             endPoint: .bottom
                                         )
                                     )
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                            .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
-                                    }
+                                    tileShape.fill(
+                                        LinearGradient(
+                                            colors: [.white.opacity(0.24), .clear],
+                                            startPoint: .top,
+                                            endPoint: .center
+                                        )
+                                    )
+                                    tileShape.strokeBorder(
+                                        LiquidGlassRim.pill(tint: .white),
+                                        lineWidth: 0.8
+                                    )
+                                }
+                                .shadow(color: DroppyUI.Palette.scheduleBlue.opacity(0.32), radius: 8, y: 2)
                             } else if isToday {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                                     .fill(DroppyUI.Palette.scheduleBlue.opacity(0.12))

@@ -138,10 +138,19 @@ struct ShareSheet: View {
                     .frame(minHeight: 120)
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 6) { ForEach(items, content: row) }
-                        .padding(.bottom, items.count > 3 ? 6 : 0)
+                    VStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                            if index > 0 {
+                                NotchHairline()
+                                    .padding(.leading, 42)
+                            }
+                            row(item)
+                        }
+                    }
+                    .notchSurface(corner: 14)
+                    .padding(.bottom, items.count > 3 ? 6 : 0)
                 }
-                .frame(maxHeight: 170)
+                .frame(maxHeight: 176)
                 .bottomScrollFade(items.count > 3 ? 14 : 0)
                 totalRow
             }
@@ -156,7 +165,7 @@ struct ShareSheet: View {
             LiquidGlassPanelSurface(
                 cornerRadius: DroppyUI.rPanel,
                 tint: DroppyUI.accent,
-                veilOpacity: 0.62,
+                veilOpacity: 0.38,
                 opaqueFill: DroppyUI.window
             )
         }
@@ -214,10 +223,9 @@ struct ShareSheet: View {
                 .lineLimit(1)
                 .fixedSize()
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .frame(minHeight: 42)
-        .notchSurface()
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
         .help(item.url.path)
         .accessibilityElement(children: .combine)
     }
@@ -298,32 +306,33 @@ struct ShareSheet: View {
                 )
                 .opacity(items.isEmpty ? 0.45 : 1)
 
-            // The hosted half: a real hook, but unconfigured here. Tapping it
-            // only reports the honest "Coming later" message — never a link.
+            // The hosted half: a real hook, but unconfigured here. Presented as
+            // a quiet footer note rather than competing visually with the local actions.
             Button { requestHosted() } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
                         Text(HostedShare.label)
-                            .font(DroppyUI.emphasisFont(.medium))
-                            .foregroundStyle(DroppyUI.text)
+                            .font(DroppyUI.captionFont(.semibold))
+                            .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.9)
                         Spacer(minLength: 6)
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(.system(size: 12))
+                            .font(.system(size: 11))
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
                     Text(HostedShare.reason)
                         .font(DroppyUI.font(DroppyUI.TextSize.caption))
-                        .foregroundStyle(DroppyUI.textSecondary)
+                        .foregroundStyle(DroppyUI.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
+                .padding(.top, 8)
+                .padding(.horizontal, 2)
                 .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
-            .notchSurface()
+            .overlay(alignment: .top) { NotchHairline() }
             .disabled(items.isEmpty || isBusy)
             .opacity(items.isEmpty ? 0.5 : 1)
             .accessibilityLabel(HostedShare.label)

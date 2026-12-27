@@ -73,7 +73,7 @@ struct BasketContent: View {
             LiquidGlassPanelSurface(
                 cornerRadius: 24,
                 tint: isDropTargeted ? DroppyUI.accent : nil,
-                veilOpacity: 0.64,
+                veilOpacity: 0.38,
                 opaqueFill: DroppyUI.Palette.canvasBlack,
                 rimAccent: isDropTargeted ? DroppyUI.accent : nil
             )
@@ -136,7 +136,7 @@ struct BasketContent: View {
     }
 
     var full: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             header
             if !selectedItems.isEmpty { selectionActions }
             dropWell
@@ -149,7 +149,7 @@ struct BasketContent: View {
                 reviewInRecipesControl
             }
         }
-        .padding(10)
+        .padding(8)
     }
 
     // MARK: Header
@@ -237,10 +237,10 @@ struct BasketContent: View {
                 Text(String(store.items.count))
                     .font(.system(size: 9, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.95))
+                    .foregroundStyle(.white.opacity(0.88))
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
-                    .background(DroppyUI.accent.opacity(0.24), in: Capsule())
+                    .background(Color.white.opacity(0.12), in: Capsule())
                     .accessibilityHidden(true)
             }
             Text(slotTitle)
@@ -287,9 +287,10 @@ struct BasketContent: View {
             LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: DroppyUI.successHex)
         } label: {
             Image(systemName: "arrow.uturn.backward")
-                .font(.system(size: 10, weight: .bold))
-                .frame(width: 20, height: 20)
-                .background(.white.opacity(0.12), in: Circle())
+                .font(.system(size: 9.5, weight: .bold))
+                .frame(width: 22, height: 22)
+                .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.14)
+                .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
         .keyboardShortcut("z", modifiers: .command)
@@ -313,8 +314,8 @@ struct BasketContent: View {
         Button(action: model.onClose) {
             Image(systemName: "xmark")
                 .font(.system(size: 9, weight: .bold))
-                .frame(width: 20, height: 20)
-                .background(.white.opacity(0.12), in: Circle())
+                .frame(width: 22, height: 22)
+                .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.14)
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
@@ -368,10 +369,17 @@ struct BasketContent: View {
 
     var clearAfterDropToggle: some View {
         Button { store.clearAfterDrop.toggle() } label: {
-            Image(systemName: store.clearAfterDrop ? "trash.circle.fill" : "trash.circle")
-                .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(store.clearAfterDrop ? 0.95 : 0.5))
-                .frame(width: 20, height: 20)
+            Image(systemName: store.clearAfterDrop ? "trash.fill" : "trash")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(store.clearAfterDrop ? 0.95 : 0.6))
+                .frame(width: 22, height: 22)
+                .liquidGlassPill(
+                    in: Circle(),
+                    tint: store.clearAfterDrop ? DroppyUI.amber : nil,
+                    interactive: true,
+                    darkVeil: 0.14
+                )
+                .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
         .help(clearAfterDropHelp)
