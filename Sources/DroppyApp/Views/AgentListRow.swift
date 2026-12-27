@@ -72,16 +72,43 @@ struct AgentSectionHeading: View {
                 .fixedSize()
             Spacer(minLength: 0)
             if let actionTitle, let onAction {
-                Button(actionTitle, action: onAction)
-                    .buttonStyle(.plain)
-                    .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(AgentInk.onBright)
-                    .lineLimit(1)
-                    .padding(.horizontal, DroppyUI.Space.s + 2)
-                    .frame(height: 18)
-                    .background(AgentDisplayState.done.tint, in: Capsule())
-                    .fixedSize()
-                    .help(actionTitle)
+                Button(action: onAction) {
+                    Text(actionTitle)
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(AgentInk.onBright)
+                        .lineLimit(1)
+                        .padding(.horizontal, DroppyUI.Space.s + 3)
+                        .frame(height: 20)
+                        .background {
+                            ZStack {
+                                Capsule().fill(
+                                    LinearGradient(
+                                        colors: [AgentDisplayState.done.tint, AgentDisplayState.done.tint.opacity(0.84)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                Capsule().fill(
+                                    LinearGradient(
+                                        colors: [.white.opacity(0.22), .clear],
+                                        startPoint: .top,
+                                        endPoint: .center
+                                    )
+                                )
+                                Capsule().strokeBorder(
+                                    LinearGradient(
+                                        colors: [.white.opacity(0.45), .white.opacity(0.12)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    ),
+                                    lineWidth: 0.75
+                                )
+                            }
+                        }
+                        .fixedSize()
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help(actionTitle)
             }
         }
         .padding(.leading, 2)

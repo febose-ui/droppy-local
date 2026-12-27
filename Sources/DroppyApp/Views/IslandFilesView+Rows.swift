@@ -23,6 +23,9 @@ extension IslandFilesView {
                     .menuStyle(.button)
                     .buttonStyle(.plain)
                     .menuIndicator(.hidden)
+                    .padding(.horizontal, 7)
+                    .frame(height: 22)
+                    .liquidGlassPill(in: Capsule(), tint: DroppyUI.Palette.filesPurple, interactive: true, darkVeil: 0.18)
                     .fixedSize()
                 }
                 Button {
@@ -30,7 +33,12 @@ extension IslandFilesView {
                 } label: {
                     Text(L10n.s("Review in Drop Recipes"))
                         .font(DroppyUI.captionFont(.semibold))
+                        .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .liquidGlassPill(in: Capsule(), tint: DroppyUI.mint, interactive: true, darkVeil: 0.18)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .disabled(reviewInProgress)
@@ -43,6 +51,7 @@ extension IslandFilesView {
                 }
                 .buttonStyle(DroppyPressStyle())
                 .font(DroppyUI.captionFont())
+                .foregroundStyle(DroppyUI.textSecondary)
                 .fixedSize()
             }
             if let recipe = chosenRecipe {
@@ -61,12 +70,12 @@ extension IslandFilesView {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
-        .background(DroppyUI.Palette.floatingChipSurface.opacity(0.96), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.75)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(DroppyUI.Palette.floatingChipSurface.opacity(0.76))
         }
-        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+        .notchSurface(corner: 12)
+        .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
         .padding(.horizontal, 2)
     }
 
@@ -259,13 +268,10 @@ extension IslandFilesView {
         } label: {
             Image(systemName: "eye")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.78))
+                .foregroundStyle(Color.white.opacity(0.82))
                 .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
-                .background(Color.white.opacity(0.065), in: Circle())
-                .overlay {
-                    Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.7)
-                }
-                .contentShape(Rectangle())
+                .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
+                .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(Self.quickLookLabel(for: item))

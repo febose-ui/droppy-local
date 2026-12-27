@@ -38,19 +38,12 @@ struct AgentApprovalRow: View {
     }
 }
 
-/// The softly lit pane an approval sits on, shared by the row and an orphaned
+/// The softly lit glass pane an approval sits on, shared by the row and an orphaned
 /// card so both read as the same request.
 private struct ApprovalSurface: ViewModifier {
     func body(content: Content) -> some View {
-        content.background {
-            ZStack {
-                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .fill(DroppyUI.Palette.deepCardSurface)
-                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.09), .clear],
-                                         startPoint: .top, endPoint: .bottom))
-            }
-        }
+        content
+            .notchSurface(tint: DroppyUI.amber, highlighted: true, corner: DroppyUI.rTile)
     }
 }
 
@@ -191,7 +184,7 @@ struct ConfirmationLine: View {
         .foregroundStyle(tint)
         .padding(.horizontal, DroppyUI.Space.m)
         .frame(height: 26)
-        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+        .notchSurface(tint: tint, corner: DroppyUI.rSmall)
         .help(confirmation.text)
     }
 }
@@ -270,7 +263,41 @@ private struct ChoiceButton: View {
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .frame(height: 28)
-            .background(background.opacity(hovering ? 0.85 : 1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .background {
+                let shape = RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                switch style {
+                case .allow:
+                    ZStack {
+                        shape.fill(
+                            LinearGradient(
+                                colors: [AgentDisplayState.done.tint, AgentDisplayState.done.tint.opacity(0.84)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        shape.fill(
+                            LinearGradient(
+                                colors: [.white.opacity(hovering ? 0.28 : 0.18), .clear],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                        shape.strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(0.45), .white.opacity(0.10)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.75
+                        )
+                    }
+                    .shadow(color: AgentDisplayState.done.tint.opacity(0.24), radius: 6, y: 2)
+                case .always:
+                    Color.clear.liquidGlassPill(in: shape, interactive: true, darkVeil: hovering ? 0.12 : 0.18)
+                case .deny:
+                    Color.clear.liquidGlassPill(in: shape, tint: DroppyUI.test, interactive: true, darkVeil: hovering ? 0.14 : 0.22)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
@@ -305,14 +332,6 @@ private struct ChoiceButton: View {
         case .allow: AgentInk.onBright
         case .always: DroppyUI.text.opacity(0.92)
         case .deny: DroppyUI.test
-        }
-    }
-
-    private var background: Color {
-        switch style {
-        case .allow: AgentDisplayState.done.tint
-        case .always: DroppyUI.cardRaised
-        case .deny: DroppyUI.test.opacity(0.14)
         }
     }
 }

@@ -68,7 +68,15 @@ struct AgentsEmptyState: View {
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.l)
                         .frame(height: 28)
-                        .background(.white.opacity(0.92), in: Capsule())
+                        .background(
+                            LinearGradient(
+                                colors: [.white, Color.white.opacity(0.9)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            in: Capsule()
+                        )
+                        .shadow(color: .black.opacity(0.22), radius: 6, y: 2)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .help(L10n.s("Start Claude Code, Codex or OpenCode in a project"))

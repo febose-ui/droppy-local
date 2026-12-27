@@ -56,7 +56,7 @@ public struct ScreenshotHUDView: View {
                 .fill(DroppyUI.Palette.hudSurface)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                        .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.75)
                 )
 
             if let img = monitor.latestScreenshot?.image {
@@ -220,13 +220,13 @@ public struct ScreenshotHUDView: View {
         .menuIndicator(.hidden)
         .menuStyle(.borderlessButton)
         .frame(width: 28, height: 28)
-        .background(Color.white.opacity(0.1), in: Circle())
+        .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.16)
         .fixedSize()
         .help(L10n.s("New capture"))
         .accessibilityLabel(L10n.s("New capture"))
     }
 
-    // Copy button (prominent white)
+    // Copy button (prominent luminous glass pill)
     private func copyButton(showsTitle: Bool) -> some View {
         Button {
             monitor.copyToPasteboard()
@@ -237,14 +237,28 @@ public struct ScreenshotHUDView: View {
                     .foregroundStyle(.black)
                     .padding(.horizontal, 14)
                     .frame(height: 28)
-                    .background(Color.white, in: Capsule())
+                    .background(
+                        LinearGradient(
+                            colors: [.white, Color.white.opacity(0.9)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        in: Capsule()
+                    )
                     .contentShape(Capsule())
             } else {
                 Image(systemName: "doc.on.doc")
                     .font(DroppyUI.bodyFont(.bold))
                     .foregroundStyle(.black)
                     .frame(width: 28, height: 28)
-                    .background(Color.white, in: Circle())
+                    .background(
+                        LinearGradient(
+                            colors: [.white, Color.white.opacity(0.9)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        in: Circle()
+                    )
                     .contentShape(Circle())
             }
         }
@@ -258,9 +272,9 @@ public struct ScreenshotHUDView: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white.opacity(0.68))
+                .foregroundStyle(.white.opacity(0.72))
                 .frame(width: 28, height: 28)
-                .background(Color.white.opacity(0.08), in: Circle())
+                .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
@@ -272,9 +286,9 @@ public struct ScreenshotHUDView: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(DroppyUI.bodyFont(.bold))
-                .foregroundStyle(DroppyUI.whiteForeground(0.85))
+                .foregroundStyle(DroppyUI.whiteForeground(0.88))
                 .frame(width: 28, height: 28)
-                .background(Color.white.opacity(0.1), in: Circle())
+                .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.16)
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
@@ -304,11 +318,11 @@ public struct ScreenshotHUDView: View {
         Button(action: action) {
             Text(title)
                 .font(DroppyUI.captionFont(.medium))
-                .foregroundStyle(DroppyUI.whiteForeground(0.85))
+                .foregroundStyle(DroppyUI.whiteForeground(0.88))
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(height: 28)
-                .background(Color.white.opacity(0.1), in: Capsule())
+                .liquidGlassPill(in: Capsule(), interactive: true, darkVeil: 0.16)
                 .contentShape(Capsule())
         }
         .buttonStyle(DroppyPressStyle())

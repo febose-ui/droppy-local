@@ -105,8 +105,14 @@ struct CommandCenterBoard: View {
                             .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                             .frame(width: 30, height: 24)
-                            .background(selected ? store.accentColor.opacity(0.22) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 7))
+                            .background {
+                                let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                if selected, usesTranslucentChrome {
+                                    Color.clear.liquidGlassPill(in: shape, tint: store.accentColor, interactive: false, darkVeil: 0.14)
+                                } else if selected {
+                                    shape.fill(store.accentColor.opacity(0.22))
+                                }
+                            }
                             .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 7))
                             .modifier(HoverSheen(radius: 7, amount: 0.06))
                     }
@@ -207,12 +213,16 @@ struct CommandCenterBoard: View {
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: CommandCenterMetrics.pinnedChromeRowHeight(scale: typeScale))
-                    .background(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.black.opacity(0.4) : DroppyUI.cardSunken),
-                                in: RoundedRectangle(cornerRadius: 8))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(selected ? store.accentColor.opacity(0.5) : DroppyUI.stroke,
-                                          lineWidth: 1)
+                    .background {
+                        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        if selected, usesTranslucentChrome {
+                            Color.clear.liquidGlassPill(in: shape, tint: store.accentColor, interactive: false, darkVeil: 0.16)
+                        } else {
+                            shape.fill(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.black.opacity(0.32) : DroppyUI.cardSunken))
+                                .overlay {
+                                    shape.strokeBorder(selected ? store.accentColor.opacity(0.5) : DroppyUI.stroke, lineWidth: 0.85)
+                                }
+                        }
                     }
                     .modifier(CommandCenterFocusRing(tint: store.accentColor))
                     .modifier(HoverSheen(radius: 8, amount: 0.05))

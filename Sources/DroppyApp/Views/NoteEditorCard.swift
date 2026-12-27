@@ -16,8 +16,10 @@ struct NoteEditorCard: View {
     let keepNote: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.snapshotNow) private var snapshotNow
     @State private var body_: String
     @State private var hoveredItem: UUID?
+    private var clockNow: Date { snapshotNow ?? Date() }
 
     /// The body starts from the saved note rather than an empty `@State`
     /// filled in `onAppear`, so opening a note never flashes its placeholder
@@ -157,7 +159,7 @@ struct NoteEditorCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(DroppyPressStyle())
-                if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
+                if !note.isCompleted, let label = NoteDue.label(note, now: clockNow) { DueChip(label: label, urgency: NoteDue.urgency(note, now: clockNow)) }
                 if !note.checklist.isEmpty {
                     Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
                         .font(DroppyUI.bodyFont(.medium).monospacedDigit())
@@ -180,10 +182,10 @@ struct NoteEditorCard: View {
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 10)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .notchSurface(tint: DroppyUI.amber, highlighted: cardFocused, corner: 12)
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(DroppyUI.amber.opacity(cardFocused ? 0.55 : 0.35), lineWidth: 1)
+                .strokeBorder(DroppyUI.amber.opacity(cardFocused ? 0.55 : 0.32), lineWidth: 1)
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: cardFocused)
         .onAppear { body_ = note.body }
@@ -259,7 +261,7 @@ struct NoteEditorCard: View {
         HStack(spacing: 10) {
             Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(DroppyUI.danger)
             Text(L10n.s("Delete this note?"))
-                .font(.system(size: 12, weight: .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(.white.opacity(0.9))
             Spacer(minLength: 0)
             Button(L10n.s("Keep"), action: keepNote)

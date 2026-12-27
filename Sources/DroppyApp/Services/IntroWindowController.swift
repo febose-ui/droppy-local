@@ -43,40 +43,71 @@ struct IntroView: View {
     let openSettings: () -> Void
     var onDismiss: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
+
+    private var isDark: Bool { colorScheme == .dark }
+    private var flat: Bool { reduceTransparency || snapshotReduceTransparency }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 12) {
                 if let icon = DropletArtwork.appIcon {
                     Image(nsImage: icon)
                         .resizable()
-                        .frame(width: 52, height: 52)
+                        .frame(width: 46, height: 46)
+                        .shadow(color: DroppyUI.accent.opacity(isDark ? 0.42 : 0.24), radius: 10, y: 3)
                 }
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.s("Welcome to Droppy Local"))
-                        .font(DroppyUI.font(22, .bold))
+                        .font(DroppyUI.font(20, .bold))
                         .fixedSize(horizontal: false, vertical: true)
                     Text(L10n.s("Your island for files, clipboard, agents and music."))
-                        .font(DroppyUI.font(12))
+                        .font(DroppyUI.font(11.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: 6) {
                 ForEach(IntroContent.rows, id: \.title) { row in
-                    HStack(alignment: .top, spacing: 11) {
+                    HStack(alignment: .top, spacing: 10) {
                         Image(systemName: row.symbol)
-                            .font(DroppyUI.font(14, .semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 22, height: 22)
-                        VStack(alignment: .leading, spacing: 2) {
+                            .font(DroppyUI.font(12.5, .semibold))
+                            .foregroundStyle(isDark ? DroppyUI.accent : Color.accentColor)
+                            .frame(width: 26, height: 26)
+                            .background {
+                                RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                    .fill((isDark ? DroppyUI.accent : Color.accentColor).opacity(isDark ? 0.18 : 0.12))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                            .strokeBorder((isDark ? DroppyUI.accent : Color.accentColor).opacity(0.28), lineWidth: 0.7)
+                                    }
+                            }
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1.5) {
                             Text(row.title)
-                                .font(DroppyUI.font(12, .semibold))
+                                .font(DroppyUI.font(11.5, .semibold))
                             Text(row.detail)
                                 .font(DroppyUI.font(10.5))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background {
+                        if isDark {
+                            Color.clear.notchSurface(corner: 10)
+                        } else {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(nsColor: .controlBackgroundColor).opacity(flat ? 1 : 0.72))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
+                                }
                         }
                     }
                 }
@@ -90,17 +121,73 @@ struct IntroView: View {
             Spacer(minLength: 0)
 
             HStack {
-                Button(L10n.s("Settings…"), action: openSettings)
+                Button(action: openSettings) {
+                    Text(L10n.s("Settings…"))
+                        .font(DroppyUI.emphasisFont(.medium))
+                        .foregroundStyle(isDark ? DroppyUI.text : .primary)
+                        .padding(.horizontal, 14)
+                        .frame(height: 29)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .background {
+                    if isDark {
+                        Color.clear.liquidGlassPill(in: Capsule(), interactive: true, darkVeil: 0.18)
+                    } else {
+                        Capsule()
+                            .fill(Color(nsColor: .controlBackgroundColor).opacity(0.85))
+                            .overlay { Capsule().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.75) }
+                    }
+                }
                 Spacer()
-                Button(L10n.s("Open the island"), action: openIsland)
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                Button(action: openIsland) {
+                    Text(L10n.s("Open the island"))
+                        .font(DroppyUI.emphasisFont(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .frame(height: 29)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .background {
+                    if isDark {
+                        Color.clear.liquidGlassPill(in: Capsule(), tint: DroppyUI.accent, interactive: true, darkVeil: 0.14)
+                    } else {
+                        Capsule()
+                            .fill(Color.accentColor)
+                            .overlay {
+                                Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                            }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(22)
+        .padding(18)
         .frame(width: 500)
         .frame(minHeight: 460)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background {
+            if isDark {
+                LiquidGlassPanelSurface(
+                    cornerRadius: 0,
+                    tint: DroppyUI.accent,
+                    veilOpacity: 0.64,
+                    opaqueFill: DroppyUI.window
+                )
+            } else if flat {
+                Color(nsColor: .windowBackgroundColor)
+            } else {
+                ZStack {
+                    GlassBackdrop(cornerRadius: 0)
+                    Color(nsColor: .windowBackgroundColor).opacity(0.78)
+                    LinearGradient(
+                        colors: [Color.accentColor.opacity(0.08), .clear],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            }
+        }
         .onAppear {
             DroppyUI.updateTypeScale(dynamicTypeSize)
         }
