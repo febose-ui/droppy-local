@@ -70,31 +70,15 @@ struct BasketContent: View {
         .scaleEffect(model.presentationScale, anchor: .top)
         .opacity(model.presentationOpacity)
         .background {
-            shape
-                .fill(DroppyUI.Palette.canvasBlack)
-                .overlay {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [.white.opacity(0.055), .clear],
-                            startPoint: .top,
-                            endPoint: .center
-                        )
-                    )
-                }
-        }
-        .overlay {
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [
-                        .white.opacity(isDropTargeted ? 0.48 : 0.22),
-                        .white.opacity(isDropTargeted ? 0.26 : 0.08),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 1
+            LiquidGlassPanelSurface(
+                cornerRadius: 24,
+                tint: isDropTargeted ? DroppyUI.accent : nil,
+                veilOpacity: 0.64,
+                opaqueFill: DroppyUI.Palette.canvasBlack,
+                rimAccent: isDropTargeted ? DroppyUI.accent : nil
             )
         }
+        .clipShape(shape)
         .contentShape(shape)
         .onHover { inside in
             model.onPointer(inside)
@@ -351,10 +335,10 @@ struct BasketContent: View {
                 .minimumScaleFactor(0.85)
         }
         .font(DroppyUI.bodyFont(.medium))
-        .foregroundStyle(.white.opacity(0.72))
-        .padding(.horizontal, 6)
+        .foregroundStyle(.white.opacity(0.84))
+        .padding(.horizontal, 7)
         .padding(.vertical, 3)
-        .background(.white.opacity(0.10), in: Capsule())
+        .liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.18)
         .contentShape(Capsule())
         .overlay {
             TrayDragSource(

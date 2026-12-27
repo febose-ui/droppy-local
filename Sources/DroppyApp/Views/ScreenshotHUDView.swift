@@ -27,15 +27,14 @@ public struct ScreenshotHUDView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(DroppyUI.window.opacity(0.97))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-                )
-                .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
-        )
+        .background {
+            LiquidGlassPanelSurface(
+                cornerRadius: 22,
+                veilOpacity: 0.62,
+                opaqueFill: DroppyUI.window
+            )
+            .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
+        }
         .onHover { inside in
             monitor.isHovered = inside
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { holding = inside }

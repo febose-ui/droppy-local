@@ -384,7 +384,6 @@ struct SBlockRow<Content: View>: View {
 
 struct SToast: View {
     let text: String
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Text(text)
@@ -394,16 +393,7 @@ struct SToast: View {
             .help(text)
             .padding(.horizontal, 14)
             .frame(height: 30)
-            // Reduce Transparency: a solid chip instead of the frosted material.
-            .background {
-                if reduceTransparency {
-                    Capsule().fill(DroppyUI.Palette.darkControl)
-                } else {
-                    Capsule().fill(.ultraThinMaterial)
-                }
-            }
-            .overlay { Capsule().strokeBorder(Color.white.opacity(DroppyUI.Opacity.a12), lineWidth: 1) }
-            .clipShape(Capsule())
+            .liquidGlassPill(in: Capsule(style: .continuous), interactive: false, darkVeil: 0.14)
             // A toast appears without focus, so VoiceOver would never reach it.
             .onAppear { AccessibilityNotification.Announcement(text).post() }
     }

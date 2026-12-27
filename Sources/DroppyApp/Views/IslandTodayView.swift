@@ -260,14 +260,16 @@ struct IslandTodayView: View {
         if isToday {
             Text(L10n.s("Today"))
                 .font(DroppyUI.bodyFont(.medium))
-                .foregroundStyle(DroppyUI.Palette.scheduleToday.opacity(0.78))
+                .foregroundStyle(DroppyUI.Palette.scheduleToday.opacity(0.84))
                 .lineLimit(1)
                 .frame(width: ScheduleDayNavigationLayout.returnTargetWidth,
                        height: ScheduleDayNavigationLayout.returnTargetHeight)
-                .background(DroppyUI.Palette.scheduleBlue.opacity(0.10), in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(DroppyUI.Palette.scheduleBlue.opacity(0.18), lineWidth: 0.75)
-                }
+                .liquidGlassPill(
+                    in: Capsule(style: .continuous),
+                    tint: DroppyUI.Palette.scheduleBlue,
+                    interactive: false,
+                    darkVeil: 0.22
+                )
                 .accessibilityHidden(true)
         } else {
             Button {
@@ -280,10 +282,12 @@ struct IslandTodayView: View {
                     .fixedSize()
                     .padding(.horizontal, 9)
                     .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
-                    .background(DroppyUI.Palette.scheduleBlue.opacity(0.16), in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(DroppyUI.Palette.scheduleBlue.opacity(0.32), lineWidth: 0.75)
-                    }
+                    .liquidGlassPill(
+                        in: Capsule(style: .continuous),
+                        tint: DroppyUI.Palette.scheduleBlue,
+                        interactive: true,
+                        darkVeil: 0.16
+                    )
                     .contentShape(Capsule())
             }
             .buttonStyle(DroppyPressStyle())
@@ -381,12 +385,9 @@ struct IslandTodayView: View {
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.82))
+                .foregroundStyle(.white.opacity(0.86))
                 .frame(width: ScheduleDayNavigationLayout.targetSize, height: ScheduleDayNavigationLayout.targetSize)
-                .background(Color.white.opacity(0.065), in: Circle())
-                .overlay {
-                    Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
-                }
+                .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.20)
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())

@@ -47,22 +47,15 @@ struct LauncherView: View {
         }
         .id(l10n.revision)
         .frame(width: Self.contentSize.width, height: Self.contentSize.height)
-        .background(DroppyUI.Palette.launcherBackground)
-        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(DroppyUI.increasedContrast ? 0.55 : 0.22),
-                            Color.white.opacity(DroppyUI.increasedContrast ? 0.35 : 0.08),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
+        .background {
+            LiquidGlassPanelSurface(
+                cornerRadius: DroppyUI.rWindow,
+                tint: DroppyUI.accent,
+                veilOpacity: 0.64,
+                opaqueFill: DroppyUI.Palette.launcherBackground
+            )
         }
+        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         // `placeAndShow` mounts this content before it makes the panel key.
         // A task runs after the mount turn, so the field really takes the
         // keyboard instead of focusing into a window that isn't key yet.

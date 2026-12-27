@@ -145,7 +145,14 @@ struct SCard<Content: View>: View {
             .clipShape(shape)
             .overlay {
                 shape.strokeBorder(
-                    DroppyUI.whiteForeground(DroppyUI.Opacity.a06),
+                    LinearGradient(
+                        colors: [
+                            DroppyUI.whiteForeground(DroppyUI.Opacity.a10),
+                            DroppyUI.whiteForeground(DroppyUI.Opacity.a04),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
                     lineWidth: 0.75
                 )
             }

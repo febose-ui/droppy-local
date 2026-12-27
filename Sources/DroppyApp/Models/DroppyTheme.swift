@@ -120,12 +120,14 @@ struct GlassBackdrop: View {
     /// Apple's clearer variant: more of the desktop shows through. Kept for
     /// small controls; big surfaces carrying text stay on the regular glass.
     var clear = false
+    /// Optional subtle tint applied to macOS 26 `NSGlassEffectView`.
+    var tintColor: NSColor? = nil
 
     var body: some View {
         if let wallpaper = GlassSnapshot.wallpaper {
             GlassSnapshotStandIn(wallpaper: wallpaper)
         } else {
-            LiquidGlassView(cornerRadius: cornerRadius, clear: clear)
+            LiquidGlassView(cornerRadius: cornerRadius, clear: clear, tintColor: tintColor)
         }
     }
 }
@@ -133,6 +135,7 @@ struct GlassBackdrop: View {
 private struct LiquidGlassView: NSViewRepresentable {
     let cornerRadius: CGFloat
     let clear: Bool
+    let tintColor: NSColor?
 
     func makeNSView(context: Context) -> NSView {
         if #available(macOS 26.0, *) {
@@ -165,6 +168,202 @@ private struct LiquidGlassView: NSViewRepresentable {
         if view.cornerRadius != cornerRadius { view.cornerRadius = cornerRadius }
         let style: NSGlassEffectView.Style = clear ? .clear : .regular
         if view.style != style { view.style = style }
+        if view.tintColor != tintColor { view.tintColor = tintColor }
+    }
+}
+
+/// Shared refractive edge gradients for Liquid Glass panels, cards, and pills.
+enum LiquidGlassRim {
+    static func panel(highContrast: Bool = DroppyUI.increasedContrast) -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: .white.opacity(highContrast ? 0.68 : 0.36), location: 0),
+                .init(color: .white.opacity(highContrast ? 0.38 : 0.11), location: 0.28),
+                .init(color: .white.opacity(highContrast ? 0.34 : 0.08), location: 0.74),
+                .init(color: .white.opacity(highContrast ? 0.56 : 0.24), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    static func card(tint: Color? = nil, highlighted: Bool = false, highContrast: Bool = DroppyUI.increasedContrast) -> LinearGradient {
+        if highlighted, let tint {
+            return LinearGradient(
+                stops: [
+                    .init(color: tint.opacity(highContrast ? 0.72 : 0.50), location: 0),
+                    .init(color: tint.opacity(highContrast ? 0.45 : 0.22), location: 0.45),
+                    .init(color: tint.opacity(highContrast ? 0.52 : 0.30), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            stops: [
+                .init(color: .white.opacity(highContrast ? 0.54 : 0.24), location: 0),
+                .init(color: .white.opacity(highContrast ? 0.30 : 0.08), location: 0.38),
+                .init(color: .white.opacity(highContrast ? 0.28 : 0.06), location: 0.78),
+                .init(color: .white.opacity(highContrast ? 0.42 : 0.14), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    static func pill(tint: Color? = nil, highContrast: Bool = DroppyUI.increasedContrast) -> LinearGradient {
+        if let tint {
+            return LinearGradient(
+                stops: [
+                    .init(color: tint.opacity(highContrast ? 0.72 : 0.48), location: 0),
+                    .init(color: .white.opacity(highContrast ? 0.42 : 0.18), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            stops: [
+                .init(color: .white.opacity(highContrast ? 0.58 : 0.30), location: 0),
+                .init(color: .white.opacity(highContrast ? 0.32 : 0.10), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// Real macOS 26 Liquid Glass shell for floating windows (Menu Bar Popup,
+/// Pulse Launcher, Floating Basket, Floating Player, Screenshot HUD). Uses
+/// `NSGlassEffectView` behind a dark smoked optical veil so text stays legible
+/// over bright wallpapers while catching overhead light and ambient tint.
+/// Automatically flattens to an opaque surface under Reduce Transparency.
+struct LiquidGlassPanelSurface: View {
+    let cornerRadius: CGFloat
+    var tint: Color? = nil
+    var veilOpacity: Double = 0.62
+    var opaqueFill: Color = DroppyUI.window
+    var rimAccent: Color? = nil
+    var rimLineWidth: CGFloat = 1
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
+
+    private var useGlass: Bool { !reduceTransparency && !snapshotReduceTransparency }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        ZStack {
+            if useGlass {
+                GlassBackdrop(cornerRadius: cornerRadius)
+                shape.fill(DroppyUI.Palette.canvasBlack.opacity(veilOpacity))
+                // Top overhead specular catchlight across the upper bevel.
+                shape.fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.11), location: 0),
+                            .init(color: .white.opacity(0.03), location: 0.24),
+                            .init(color: .clear, location: 0.55),
+                            .init(color: .white.opacity(0.03), location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                if let tint {
+                    RadialGradient(
+                        colors: [tint.opacity(0.13), .clear],
+                        center: UnitPoint(x: 0.18, y: 0.04),
+                        startRadius: 4,
+                        endRadius: 300
+                    )
+                    .blendMode(.plusLighter)
+                    RadialGradient(
+                        colors: [tint.opacity(0.08), .clear],
+                        center: UnitPoint(x: 0.88, y: 0.96),
+                        startRadius: 4,
+                        endRadius: 260
+                    )
+                    .blendMode(.plusLighter)
+                }
+            } else {
+                shape.fill(opaqueFill)
+            }
+        }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(
+                rimAccent.map { LiquidGlassRim.card(tint: $0, highlighted: true) }
+                    ?? LiquidGlassRim.panel(),
+                lineWidth: rimLineWidth
+            )
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Crystalline frosted glass capsule/rounded pill wrapper for controls sitting
+/// inside a Liquid Glass shell (avoiding nested `NSGlassEffectView` compositing
+/// artifacts while keeping real specular depth). Flattens cleanly under Reduce
+/// Transparency.
+struct LiquidGlassPillStyle<S: InsettableShape>: ViewModifier {
+    let shape: S
+    var tint: Color? = nil
+    var interactive: Bool = true
+    var darkVeil: Double = 0.22
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
+
+    private var useGlass: Bool { !reduceTransparency && !snapshotReduceTransparency }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if useGlass {
+            content
+                .background {
+                    ZStack {
+                        shape.fill(.ultraThinMaterial)
+                        shape.fill(DroppyUI.Palette.canvasBlack.opacity(darkVeil))
+                        shape.fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: (tint ?? Color.white).opacity(tint == nil ? 0.16 : 0.30), location: 0),
+                                    .init(color: (tint ?? Color.white).opacity(tint == nil ? 0.05 : 0.12), location: 0.52),
+                                    .init(color: Color.white.opacity(0.03), location: 1),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
+                    .clipShape(shape)
+                }
+                .overlay {
+                    shape.strokeBorder(LiquidGlassRim.pill(tint: tint), lineWidth: 0.75)
+                        .allowsHitTesting(false)
+                }
+        } else {
+            content
+                .background {
+                    shape.fill(tint.map { $0.opacity(0.24) } ?? DroppyUI.Palette.darkControl)
+                }
+                .overlay {
+                    shape.strokeBorder(LiquidGlassRim.pill(tint: tint), lineWidth: 0.75)
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+}
+
+extension View {
+    func liquidGlassPill<S: InsettableShape>(
+        in shape: S = Capsule(style: .continuous),
+        tint: Color? = nil,
+        interactive: Bool = true,
+        darkVeil: Double = 0.22
+    ) -> some View {
+        modifier(LiquidGlassPillStyle(shape: shape, tint: tint, interactive: interactive, darkVeil: darkVeil))
     }
 }
 
@@ -310,15 +509,15 @@ struct IslandBackground: View {
 
             if finish != .solid {
                 // Glass melts in from the bottom, the way it does on getdroppy.app:
-                // pure black at the notch, soft material toward the lower edge.
+                // pure black at the notch, luminous frosted liquid glass toward the lower edge.
                 Rectangle()
                     .fill(.ultraThinMaterial)
-                    .opacity(finish == .liquid ? 0.55 : 0.30)
+                    .opacity(finish == .liquid ? 0.64 : 0.36)
                     .mask {
                         LinearGradient(
                             stops: [
-                                .init(color: .clear, location: 0.24),
-                                .init(color: .black.opacity(0.55), location: 0.62),
+                                .init(color: .clear, location: 0.18),
+                                .init(color: .black.opacity(0.62), location: 0.56),
                                 .init(color: .black, location: 1.0),
                             ],
                             startPoint: .top,
@@ -326,15 +525,21 @@ struct IslandBackground: View {
                         )
                     }
 
+                // Specular top bevel sheen + subtle bottom glass refraction lift.
                 LinearGradient(
-                    colors: [.clear, .white.opacity(finish == .dynamic ? 0.025 : 0.05)],
-                    startPoint: .center,
+                    stops: [
+                        .init(color: .white.opacity(finish == .liquid ? 0.085 : 0.045), location: 0),
+                        .init(color: .clear, location: 0.28),
+                        .init(color: .clear, location: 0.72),
+                        .init(color: .white.opacity(finish == .liquid ? 0.065 : 0.035), location: 1),
+                    ],
+                    startPoint: .top,
                     endPoint: .bottom
                 )
 
                 RadialGradient(
-                    colors: [(tint ?? DroppyUI.accent).opacity(artwork == nil ? 0.04 : 0.08), .clear],
-                    center: UnitPoint(x: 0.86, y: 1.1),
+                    colors: [(tint ?? DroppyUI.accent).opacity(artwork == nil ? 0.06 : 0.10), .clear],
+                    center: UnitPoint(x: 0.86, y: 1.08),
                     startRadius: 0,
                     endRadius: 340
                 )
@@ -344,15 +549,15 @@ struct IslandBackground: View {
                     RadialGradient(
                         // Without album art the accent is only a hint; the
                         // stronger wash is kept for the Music tab's artwork.
-                        colors: [tint.opacity(artwork == nil ? 0.07 : 0.14), .clear],
-                        center: UnitPoint(x: 0.12, y: 1.15),
+                        colors: [tint.opacity(artwork == nil ? 0.10 : 0.16), .clear],
+                        center: UnitPoint(x: 0.12, y: 1.12),
                         startRadius: 0,
                         endRadius: 420
                     )
                     .blendMode(.plusLighter)
 
                     LinearGradient(
-                        colors: [.clear, tint.opacity(artwork == nil ? 0.015 : 0.07)],
+                        colors: [.clear, tint.opacity(artwork == nil ? 0.025 : 0.08)],
                         startPoint: .top,
                         endPoint: .bottom
                     )

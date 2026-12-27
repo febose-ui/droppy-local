@@ -144,6 +144,8 @@ struct IslandClipboardView: View {
     @AppStorage(SettingsKey.clipboardTags, store: .droppy) var showTags = true
     @AppStorage(SettingsKey.clipboardAutoFocus, store: .droppy) var autoFocus = false
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) var snapshotReduceTransparency
 
     static let tint = DroppyUI.Palette.clipCyan
     static let inverseInk = Color(nsColor: .windowBackgroundColor)

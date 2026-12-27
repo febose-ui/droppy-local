@@ -48,18 +48,37 @@ extension IslandClipboardView {
             .background {
                 if let swatch {
                     shape.fill(Color(nsColor: swatch))
-                } else {
-                    shape
-                        .fill(DroppyUI.Palette.deepCardSurface)
                         .overlay {
                             shape.fill(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(kind == .code ? 0.04 : 0.055), Color.clear],
-                                    startPoint: .top,
+                                    colors: [Color.white.opacity(0.16), Color.clear],
+                                    startPoint: .topLeading,
                                     endPoint: .center
                                 )
                             )
                         }
+                } else {
+                    let useGlass = !reduceTransparency && !snapshotReduceTransparency
+                    ZStack {
+                        if useGlass {
+                            shape.fill(.ultraThinMaterial)
+                            shape.fill(DroppyUI.Palette.deepCardSurface.opacity(0.66))
+                        } else {
+                            shape.fill(DroppyUI.Palette.deepCardSurface)
+                        }
+                        shape.fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.white.opacity(useGlass ? (kind == .code ? 0.065 : 0.095) : 0.045), location: 0),
+                                    .init(color: Color.white.opacity(useGlass ? 0.02 : 0.01), location: 0.38),
+                                    .init(color: Color.clear, location: 0.72),
+                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0), location: 1),
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    }
                 }
             }
             .overlay(alignment: .bottom) {
@@ -70,18 +89,14 @@ extension IslandClipboardView {
             .overlay {
                 if copied || keyboardSelected {
                     shape.strokeBorder(
-                        copied ? Self.tint.opacity(0.9) : Self.tint.opacity(0.75),
+                        copied ? Self.tint.opacity(0.92) : Self.tint.opacity(0.78),
                         lineWidth: 1.5
                     )
                 } else {
                     shape.strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(item.isPinned ? 0.32 : 0.16),
-                                Color.white.opacity(item.isPinned ? 0.16 : 0.06),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
+                        LiquidGlassRim.card(
+                            tint: item.isPinned ? Self.tint : nil,
+                            highlighted: item.isPinned
                         ),
                         lineWidth: 0.75
                     )

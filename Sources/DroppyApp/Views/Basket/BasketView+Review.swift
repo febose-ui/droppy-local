@@ -57,11 +57,7 @@ extension BasketContent {
                 .font(DroppyUI.bodyFont(.medium))
                 .padding(.vertical, 4)
                 .padding(.horizontal, 7)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(.white.opacity(0.11), lineWidth: 0.75)
-                }
+                .notchSurface(corner: 8)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.s("Choose recipe"))
@@ -72,11 +68,12 @@ extension BasketContent {
                     .font(DroppyUI.bodyFont(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 5)
-                    .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(DroppyUI.mint.opacity(0.32), lineWidth: 0.75)
-                    }
+                    .liquidGlassPill(
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                        tint: DroppyUI.mint,
+                        interactive: true,
+                        darkVeil: 0.16
+                    )
             }
             .buttonStyle(DroppyPressStyle())
             .modifier(HoverSheen(radius: 8, amount: 0.06))

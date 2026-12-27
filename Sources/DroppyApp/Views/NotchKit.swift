@@ -270,14 +270,19 @@ enum AgentAppIcons {
     }
 }
 
-/// The refined surface shared by the notch's cards and rows: a dark pane with
-/// an optional tint and a hairline edge. Purely visual — it adds no size, so
-/// pages keep their fixed heights. `tint` lets a card pick up the colour of
-/// the thing it represents (a tile, a state, a subject).
+/// The refined Liquid Glass surface shared by the notch's cards and rows: a
+/// frosted translucent pane with specular top highlight, optional tint wash,
+/// and multi-stop refractive rim. Purely visual — it adds no size, so pages
+/// keep their fixed heights. Automatically flattens under Reduce Transparency.
 struct NotchSurface: ViewModifier {
     var tint: Color? = nil
     var highlighted: Bool = false
     var corner: CGFloat = NotchMetrics.surfaceCorner
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
+
+    private var useGlass: Bool { !reduceTransparency && !snapshotReduceTransparency }
 
     func body(content: Content) -> some View {
         let base = tint ?? Color.white
@@ -285,43 +290,46 @@ struct NotchSurface: ViewModifier {
         let highContrast = DroppyUI.increasedContrast
         content
             .background {
-                shape
-                    .fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.84 : 0.72))
-                    .overlay {
-                        if highlighted, tint != nil {
-                            shape.fill(
-                                LinearGradient(
-                                    colors: [base.opacity(0.13), base.opacity(0.045)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                        } else {
-                            shape.fill(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.055), Color.white.opacity(0.018), Color.clear],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                        }
+                ZStack {
+                    if useGlass {
+                        shape.fill(.ultraThinMaterial)
+                        shape.fill(Color(hex: "#0A0B10").opacity(highlighted ? 0.62 : 0.56))
+                    } else {
+                        shape.fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.90 : 0.84))
                     }
+                    if highlighted, tint != nil {
+                        shape.fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: base.opacity(0.20), location: 0),
+                                    .init(color: base.opacity(0.07), location: 0.55),
+                                    .init(color: base.opacity(0.03), location: 1),
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    } else {
+                        // Diagonal top specular highlight + gentle bottom edge lift.
+                        shape.fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.white.opacity(useGlass ? 0.095 : 0.05), location: 0),
+                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0.015), location: 0.35),
+                                    .init(color: Color.clear, location: 0.72),
+                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0), location: 1),
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    }
+                }
+                .clipShape(shape)
             }
             .overlay {
                 shape.strokeBorder(
-                    LinearGradient(
-                        stops: highlighted && tint != nil
-                            ? [
-                                .init(color: base.opacity(highContrast ? 0.65 : 0.42), location: 0),
-                                .init(color: base.opacity(highContrast ? 0.42 : 0.18), location: 1),
-                            ]
-                            : [
-                                .init(color: Color.white.opacity(highContrast ? 0.48 : 0.16), location: 0),
-                                .init(color: Color.white.opacity(highContrast ? 0.30 : 0.065), location: 1),
-                            ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
+                    LiquidGlassRim.card(tint: tint, highlighted: highlighted, highContrast: highContrast),
                     lineWidth: NotchMetrics.surfaceStroke
                 )
             }
@@ -382,7 +390,7 @@ extension View {
     }
 }
 
-/// The dark card inside the panel that holds a replay, an approval or a lap.
+/// The Liquid Glass card inside the panel that holds a replay, an approval or a lap.
 struct NotchCard: ViewModifier {
     var highlight: Color? = nil
 
@@ -390,11 +398,7 @@ struct NotchCard: ViewModifier {
         content
             .padding(NotchMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(hex: "#0F1013"), in: RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous)
-                    .strokeBorder(highlight?.opacity(0.45) ?? .white.opacity(0.09), lineWidth: NotchMetrics.surfaceStroke)
-            }
+            .notchSurface(tint: highlight, highlighted: highlight != nil)
     }
 }
 

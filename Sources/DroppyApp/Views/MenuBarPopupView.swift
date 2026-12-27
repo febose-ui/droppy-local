@@ -76,32 +76,12 @@ struct MenuBarPopupView: View {
         .frame(width: 360)
         .fixedSize(horizontal: false, vertical: true)
         .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(DroppyUI.window)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.04), Color.clear],
-                                startPoint: .top,
-                                endPoint: .center
-                            )
-                        )
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(DroppyUI.increasedContrast ? 0.6 : 0.24),
-                            Color.white.opacity(DroppyUI.increasedContrast ? 0.35 : 0.09),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
+            LiquidGlassPanelSurface(
+                cornerRadius: 22,
+                tint: store.accentColor,
+                veilOpacity: 0.64,
+                opaqueFill: DroppyUI.window
+            )
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .scaleEffect(presentation.presented ? 1 : IslandMotion.menuStartScale(reduceMotion: reduceMotion), anchor: .top)
@@ -155,14 +135,9 @@ struct MenuBarPopupView: View {
                         .font(DroppyUI.bodyFont(.bold))
                 }
                 .foregroundStyle(DroppyUI.text)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 11)
                 .frame(minWidth: 74, minHeight: 30)
-                .background(store.accentColor.opacity(0.24), in: Capsule(style: .continuous))
-                .overlay {
-                    Capsule(style: .continuous)
-                        .strokeBorder(store.accentColor.opacity(0.48), lineWidth: 1)
-                }
-                .clipShape(Capsule(style: .continuous))
+                .liquidGlassPill(in: Capsule(style: .continuous), tint: store.accentColor, interactive: true, darkVeil: 0.14)
                 .contentShape(Capsule(style: .continuous))
             }
             .modifier(HoverSheen(radius: 99, amount: 0.08))
@@ -211,12 +186,11 @@ struct MenuBarPopupView: View {
                     .fixedSize()
                 }
                 .padding(12)
-                .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 13))
-                .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
+                .notchSurface(corner: 13)
             }
             .padding(14)
             .background(IslandBackground(finish: store.finish, cornerRadius: 16, tint: store.accentColor))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
+            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LiquidGlassRim.card(), lineWidth: 0.85) }
         }
         .modifier(HoverSheen(radius: 16, amount: 0.05))
         .help(L10n.s("Open island"))

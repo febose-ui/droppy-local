@@ -186,9 +186,21 @@ struct ShelfPanel: View {
                 endPoint: .bottom
             )
             if finish.isGlass {
-                // Clean matte readability floor so glass stays legible over bright windows.
-                DroppyUI.Palette.shelfGlassFloor.opacity(0.46)
+                // Balanced readability veil so Liquid Glass refracts clearly while text stays crisp.
+                DroppyUI.Palette.shelfGlassFloor.opacity(0.36)
                     .allowsHitTesting(false)
+                // Soft inner glass sheen catching overhead light under the notch melt.
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.12),
+                        .init(color: .white.opacity(0.065), location: 0.28),
+                        .init(color: .clear, location: 0.62),
+                        .init(color: .white.opacity(0.045), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .allowsHitTesting(false)
             }
             ZStack {
                 if reduceMotion || !usesSwipeTransition {
@@ -220,13 +232,13 @@ struct ShelfPanel: View {
         }
         .overlay {
             if isDropTargeted {
-                outline.stroke(accent.opacity(0.7), lineWidth: 1.5)
+                outline.stroke(accent.opacity(0.8), lineWidth: 1.5)
             } else if effectiveGlass {
                 // Glass catches light on its lower edge and shoulders; a flat
                 // hairline would read as a sticker.
-                outline.stroke(GlassRim.gradient, lineWidth: 1)
+                outline.stroke(LiquidGlassRim.panel(), lineWidth: 1)
             } else {
-                outline.stroke(.white.opacity(0.1), lineWidth: 1)
+                outline.stroke(LiquidGlassRim.panel(), lineWidth: 0.85)
             }
         }
         .simultaneousGesture(
@@ -320,32 +332,40 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(DroppyUI.Palette.shelfPagerSurface.opacity(finish.isGlass ? 0.72 : 0.86), in: pagerShape)
         .background {
-            if effectiveGlass {
-                GlassBackdrop(cornerRadius: PagerStyle.shapeCorner).clipShape(pagerShape)
-            } else if reduceTransparency || snapshotReduceTransparency {
-                pagerShape.fill(DroppyUI.panel)
-            } else {
-                pagerShape.fill(.ultraThinMaterial)
+            ZStack {
+                if effectiveGlass {
+                    GlassBackdrop(cornerRadius: PagerStyle.shapeCorner)
+                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.48))
+                    pagerShape.fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.11), .clear, .white.opacity(0.03)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                } else if reduceTransparency || snapshotReduceTransparency {
+                    pagerShape.fill(DroppyUI.panel)
+                } else {
+                    pagerShape.fill(.ultraThinMaterial)
+                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.62))
+                    pagerShape.fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.08), .clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                }
             }
+            .clipShape(pagerShape)
         }
         // The selected cap sits closer to the bar's edge than the bar's corner
         // is deep, so clip the row to the bar: a first or last selection can
         // never poke past the rounded ends.
         .clipShape(pagerShape)
         .overlay {
-            pagerShape.strokeBorder(
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(DroppyUI.increasedContrast ? 0.48 : 0.22),
-                        Color.white.opacity(DroppyUI.increasedContrast ? 0.28 : 0.08),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 0.75
-            )
+            pagerShape.strokeBorder(LiquidGlassRim.panel(), lineWidth: 0.85)
         }
         .environment(\.colorScheme, .dark)
     }
@@ -422,25 +442,9 @@ struct ShelfPanel: View {
             .frame(height: ShelfMetrics.pagerHeight - 6)
             .background {
                 if isActive {
-                    RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [tint.opacity(0.18), Color.white.opacity(0.09)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [tint.opacity(0.36), Color.white.opacity(0.12)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 0.75
-                                )
-                        }
+                    let selectionShape = RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
+                    Color.clear
+                        .liquidGlassPill(in: selectionShape, tint: tint, interactive: false, darkVeil: 0.14)
                         .matchedGeometryEffect(id: "pagerSelection", in: pagerSelection)
                 }
             }

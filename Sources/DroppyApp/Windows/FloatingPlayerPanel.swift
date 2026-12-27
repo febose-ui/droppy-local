@@ -190,29 +190,12 @@ struct FloatingPlayerView: View {
         }
         .frame(width: model.size.contentSize.width, height: model.size.contentSize.height)
             .background {
-                RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous)
-                    .fill(Color.black)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.07), .clear, .white.opacity(0.02)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [.white.opacity(0.22), .white.opacity(0.08)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 1
-                    )
+                LiquidGlassPanelSurface(
+                    cornerRadius: model.size.cornerRadius,
+                    tint: player.artworkTint ?? DroppyUI.accent,
+                    veilOpacity: 0.62,
+                    opaqueFill: Color.black
+                )
             }
             .clipShape(RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous))
             .animation(IslandMotion.playerAnimation(reduceMotion: reduceMotion), value: model.size)
@@ -328,23 +311,29 @@ struct FloatingPlayerView: View {
             // card cannot push the footer out of its fixed 320 × 520 frame.
             ArtworkTile(cornerRadius: 0)
                 .frame(height: FloatingPlayerLayoutMetrics.playerArtworkHeight(typeScale: currentTypeScale))
-                .overlay(alignment: .bottom) {
+                .mask {
                     LinearGradient(
-                        colors: [.clear, Color.black.opacity(0.55), Color.black],
+                        stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black, location: 0.78),
+                            .init(color: .clear, location: 1),
+                        ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    .frame(height: 64)
-                    .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(.black.opacity(0.5))
-                        .frame(width: 20, height: 20)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(.black.opacity(0.45))
+                        .frame(width: 22, height: 22)
                         .overlay {
                             Image(systemName: "music.note")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(.system(size: 9.5, weight: .bold))
                                 .foregroundStyle(.white)
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.5)
                         }
                         .padding(12)
                         .accessibilityHidden(true)
@@ -444,10 +433,10 @@ struct FloatingPlayerView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .foregroundStyle(.white.opacity(0.55))
+        .foregroundStyle(.white.opacity(0.68))
         .padding(.horizontal, 10)
         .frame(height: 26)
-        .background(.white.opacity(0.06), in: Capsule())
+        .liquidGlassPill(in: Capsule(style: .continuous), interactive: false, darkVeil: 0.16)
         .accessibilityElement(children: .combine)
     }
 

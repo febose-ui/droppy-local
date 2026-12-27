@@ -5,28 +5,55 @@ import SwiftUI
 
 struct DroppyButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     enum Kind { case primary, glass, ghost }
 
     var kind: Kind = .glass
     var compact = false
 
+    private var useGlass: Bool { !reduceTransparency && !snapshotReduceTransparency }
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let shape = Capsule(style: .continuous)
+        let label = configuration.label
             .font(DroppyUI.font(compact ? 11.5 : 12.5, .semibold))
             .foregroundStyle(kind == .primary ? Color.white : DroppyUI.text)
             .padding(.horizontal, compact ? 11 : 15)
             .padding(.vertical, compact ? 6 : 9)
-            .background {
-                Capsule(style: .continuous)
-                    .fill(background)
+
+        Group {
+            if kind == .glass, useGlass {
+                label.liquidGlassPill(in: shape, interactive: true, darkVeil: 0.16)
+            } else {
+                label
+                    .background {
+                        shape.fill(background)
+                            .overlay {
+                                if kind == .primary {
+                                    shape.fill(
+                                        LinearGradient(
+                                            colors: [Color.white.opacity(0.22), Color.clear],
+                                            startPoint: .top,
+                                            endPoint: .center
+                                        )
+                                    )
+                                }
+                            }
+                    }
+                    .overlay {
+                        shape.strokeBorder(
+                            kind == .primary
+                                ? AnyShapeStyle(LiquidGlassRim.pill())
+                                : AnyShapeStyle(DroppyUI.strokeStrong),
+                            lineWidth: kind == .primary ? 0.75 : 1
+                        )
+                    }
             }
-            .overlay {
-                Capsule(style: .continuous)
-                    .strokeBorder(kind == .primary ? .clear : DroppyUI.strokeStrong, lineWidth: 1)
-            }
-            .opacity(configuration.isPressed ? 0.78 : 1)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+        }
+        .opacity(configuration.isPressed ? 0.78 : 1)
+        .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
     }
 
     private var background: AnyShapeStyle {

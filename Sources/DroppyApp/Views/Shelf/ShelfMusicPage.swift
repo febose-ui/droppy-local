@@ -113,7 +113,7 @@ struct ShelfMusicPage: View {
         }
     }
 
-    /// Scrubber, transport and volume: anchored inside one refined glass dock.
+    /// Scrubber, transport and volume: anchored inside one refined Liquid Glass dock.
     private var transport: some View {
         VStack(spacing: 0) {
             progressRow
@@ -127,7 +127,7 @@ struct ShelfMusicPage: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, queue.isOpen ? 5 : 8)
-        .notchSurface(corner: 14)
+        .notchSurface(tint: player.source != nil ? tint : nil, highlighted: player.isPlaying, corner: 16)
     }
 
     private var playerRow: some View {
@@ -334,7 +334,13 @@ struct ShelfMusicPage: View {
                 .frame(width: 34, height: 32)
                 .background {
                     if queue.isOpen {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.16))
+                        Color.clear
+                            .liquidGlassPill(
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous),
+                                tint: player.source != nil ? tint : nil,
+                                interactive: false,
+                                darkVeil: 0.14
+                            )
                     }
                 }
                 .contentShape(Rectangle())
