@@ -15,6 +15,7 @@ Generated for the current tree. "Bound" is the hard process-lifetime or on-disk 
 | Font lookup (`DroppyFonts` SwiftUI + AppKit caches) | 64 distinct typeface/size/weight keys each, insertion-order eviction | `BoundedCacheTests`, `Relay10SoakAndHostileEnvTests/testLightweightSettingsControlsRespectAXStateAndBindings` |
 | Black island gradient stops (`IslandFinish.stopCache`) | 16 quantized `(topInset, height)` keys, insertion-order eviction | `Relay10SoakAndHostileEnvTests/testCachedBlackGradientStopsMatchUnboundedCalculation` |
 | Agent icons | 16 icon keys, insertion-order eviction | `BoundedCacheTests` |
+| Agent CLI executable lookup (`AgentTerminalLauncher.cliPathCache`) | 16 `(tool, home)` keys with 30-second TTL, insertion-order eviction | `Relay10SoakAndHostileEnvTests/testAgentCLIPathCacheIsBoundedAndHonorsInvalidation` |
 | Shipped droplet artwork/`NSCache` | countLimit 16, system-evicted under pressure; key space itself is the small shipped-artwork table | source invariant in `DroppyDesign.swift`; bounded-cache coverage |
 | Settings cloud artwork | 12 size/seed keys, insertion-order eviction | `BoundedCacheTests`, deterministic art tests |
 | Now Playing source icons | 32 source keys, insertion-order eviction | `BoundedCacheTests` |

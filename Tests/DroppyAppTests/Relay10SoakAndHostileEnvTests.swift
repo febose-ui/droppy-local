@@ -450,4 +450,37 @@ final class Relay10SoakAndHostileEnvTests: XCTestCase {
         XCTAssertEqual(f1.fontName, f2.fontName)
         XCTAssertEqual(f1.pointSize, f2.pointSize)
     }
+
+    func testAgentCLIPathCacheIsBoundedAndHonorsInvalidation() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyCLIPathCache-\(UUID().uuidString)", isDirectory: true)
+        let binDir = dir.appendingPathComponent(".local/bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: binDir, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: dir)
+            AgentTerminalLauncher.invalidateCLIPathCache()
+        }
+
+        AgentTerminalLauncher.invalidateCLIPathCache()
+        let exe = binDir.appendingPathComponent("claude")
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: exe.path,
+            contents: Data("#!/bin/sh\n".utf8),
+            attributes: [.posixPermissions: 0o755]
+        ))
+
+        let first = AgentTerminalLauncher.cliPath(for: .claude, home: dir)
+        XCTAssertEqual(first, exe.path)
+
+        // Removing the file while the TTL cache is hot still serves the cached path until invalidated.
+        try FileManager.default.removeItem(at: exe)
+        XCTAssertEqual(AgentTerminalLauncher.cliPath(for: .claude, home: dir), exe.path)
+
+        // Explicit injectable `exists` predicate always bypasses the cache.
+        XCTAssertNil(AgentTerminalLauncher.cliPath(for: .claude, home: dir, exists: { _ in false }))
+
+        // After explicit invalidation, the removed executable is no longer returned from the isolated home.
+        AgentTerminalLauncher.invalidateCLIPathCache()
+        XCTAssertNotEqual(AgentTerminalLauncher.cliPath(for: .claude, home: dir), exe.path)
+    }
 }

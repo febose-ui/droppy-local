@@ -4,8 +4,11 @@ import Foundation
 /// Codex's own app server (`hooks/list` for the current hashes, then
 /// `config/batchWrite` under `hooks.state`), the same thing its hooks screen does.
 enum CodexHookTrust {
-    static func codexBinary(home: URL = AppRuntime.home,
-                            exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+    static func codexBinary(home: URL = AppRuntime.home) -> String? {
+        AgentTerminalLauncher.cliPath(for: .codex, home: home)
+    }
+
+    static func codexBinary(home: URL = AppRuntime.home, exists: (String) -> Bool) -> String? {
         AgentTerminalLauncher.cliPath(for: .codex, home: home, exists: exists)
     }
 

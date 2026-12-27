@@ -147,13 +147,18 @@ final class IslandScreenModel: ObservableObject {
 extension View {
     /// A list cut by the page's bottom edge fades out instead of ending
     /// mid-row. Shared by the Agents, Schedule and Homework lists.
+    @ViewBuilder
     func bottomScrollFade(_ height: CGFloat = 22) -> some View {
-        mask {
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: height)
+        if height > 0 {
+            mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: height)
+                }
             }
+        } else {
+            self
         }
     }
 }

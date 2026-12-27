@@ -11,8 +11,12 @@ enum NoteHandoffs {
     static func binary(for tool: AgentSession.Tool) -> String? { AgentTerminalLauncher.binary(for: tool) }
 
     /// Where the CLIs install themselves; the app doesn't get the shell's PATH.
+    static func cliPath(for tool: AgentSession.Tool, home: URL = AppRuntime.home) -> String? {
+        AgentTerminalLauncher.cliPath(for: tool, home: home)
+    }
+
     static func cliPath(for tool: AgentSession.Tool, home: URL = AppRuntime.home,
-                        exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+                        exists: (String) -> Bool) -> String? {
         AgentTerminalLauncher.cliPath(for: tool, home: home, exists: exists)
     }
 

@@ -104,11 +104,26 @@ enum AgentBoard {
     static let stuckAfter: TimeInterval = 10 * 60
 
     static func rows(sessions: [AgentSession], hook: [String: HookSession], pending: [PendingApproval], now: Date) -> [AgentRowModel] {
+        guard !sessions.isEmpty || !hook.isEmpty else { return [] }
         var hookByKey: [String: HookSession] = [:]
+        hookByKey.reserveCapacity(hook.count)
         for session in hook.values { hookByKey[session.id.lowercased()] = session }
-        let waitingSince = Dictionary(pending.map { ($0.request.agentId.lowercased(), $0.receivedAt) }, uniquingKeysWith: min)
+        var waitingSince: [String: Date] = [:]
+        if !pending.isEmpty {
+            waitingSince.reserveCapacity(pending.count)
+            for approval in pending {
+                let key = approval.request.agentId.lowercased()
+                if let existing = waitingSince[key] {
+                    if approval.receivedAt < existing { waitingSince[key] = approval.receivedAt }
+                } else {
+                    waitingSince[key] = approval.receivedAt
+                }
+            }
+        }
         var used = Set<String>()
+        used.reserveCapacity(hook.count)
         var rows: [AgentRowModel] = []
+        rows.reserveCapacity(sessions.count + hook.count)
 
         for session in sessions {
             let key = session.nativeSessionID?.lowercased()

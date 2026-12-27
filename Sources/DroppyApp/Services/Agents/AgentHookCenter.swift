@@ -16,8 +16,12 @@ final class AgentHookCenter: ObservableObject {
     private var actionTask: Task<Void, Never>?
 
     /// Whether the agent's command-line tool is on this Mac at all.
+    static func cliInstalled(_ agent: AgentHookInstaller.Agent, home: URL = AppRuntime.home) -> Bool {
+        AgentTerminalLauncher.cliPath(for: agent == .claude ? .claude : .codex, home: home) != nil
+    }
+
     static func cliInstalled(_ agent: AgentHookInstaller.Agent, home: URL = AppRuntime.home,
-                             exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> Bool {
+                             exists: (String) -> Bool) -> Bool {
         AgentTerminalLauncher.cliPath(for: agent == .claude ? .claude : .codex, home: home, exists: exists) != nil
     }
 

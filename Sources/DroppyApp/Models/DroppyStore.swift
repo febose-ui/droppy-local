@@ -194,10 +194,20 @@ final class DroppyStore: ObservableObject {
 
     private var cachedPinnedNote: IslandNote?
     private var pinnedNoteCacheValid = false
+    private var cachedPendingNotesCount: Int?
 
     private func invalidatePinnedNoteCache() {
         pinnedNoteCacheValid = false
         cachedPinnedNote = nil
+        cachedPendingNotesCount = nil
+    }
+
+    var pendingNotesCount: Int {
+        if let cachedPendingNotesCount { return cachedPendingNotesCount }
+        var count = 0
+        for note in notes where !note.isCompleted { count += 1 }
+        cachedPendingNotesCount = count
+        return count
     }
 
     var starredNotes: [IslandNote] {

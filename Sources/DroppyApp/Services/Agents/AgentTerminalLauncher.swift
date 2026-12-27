@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Foundation
+import os
 
 /// A session Droppy started in Terminal: which agent, where, when, and how to
 /// find it again (Claude takes a session id up front; the others are found by
@@ -29,9 +30,43 @@ enum AgentTerminalLauncher {
         }
     }
 
+    private struct CLIPathCacheKey: Hashable, Sendable {
+        let tool: AgentSession.Tool
+        let homePath: String
+    }
+
+    private struct CLIPathCacheEntry: Sendable {
+        let path: String?
+        let expiresAt: Date
+    }
+
+    private static let cliPathCache = OSAllocatedUnfairLock(
+        initialState: BoundedCache<CLIPathCacheKey, CLIPathCacheEntry>(maximumEntries: 16)
+    )
+    private static let cliPathTTL: TimeInterval = 30
+
+    static func invalidateCLIPathCache() {
+        cliPathCache.withLock { $0.removeAll() }
+    }
+
     /// Where the CLIs install themselves; the app doesn't get the shell's PATH.
+    /// Default filesystem lookups are cached for 30s (bounded to 16 entries) so
+    /// SwiftUI sheets and hand-off choosers do not stat PATH on every redraw.
+    static func cliPath(for tool: AgentSession.Tool, home: URL = AppRuntime.home) -> String? {
+        guard binary(for: tool) != nil else { return nil }
+        let key = CLIPathCacheKey(tool: tool, homePath: home.path)
+        let now = Date()
+        if let cached = cliPathCache.withLock({ $0[key] }), cached.expiresAt > now {
+            return cached.path
+        }
+        let found = cliPath(for: tool, home: home) { FileManager.default.isExecutableFile(atPath: $0) }
+        cliPathCache.withLock { $0.insert(CLIPathCacheEntry(path: found, expiresAt: now.addingTimeInterval(cliPathTTL)), forKey: key) }
+        return found
+    }
+
+    /// Uncached CLI lookup using a caller-supplied predicate (used by tests and custom probes).
     static func cliPath(for tool: AgentSession.Tool, home: URL = AppRuntime.home,
-                        exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+                        exists: (String) -> Bool) -> String? {
         guard let name = binary(for: tool) else { return nil }
         let folders = [".local/bin", ".opencode/bin", ".claude/local", ".bun/bin", ".npm-global/bin", ".volta/bin",
                        ".local/share/mise/shims", ".asdf/shims"].map { home.appendingPathComponent($0).path }

@@ -81,7 +81,7 @@ struct IslandNotesView: View {
         _editTitle = State(initialValue: store.notes.first { $0.id == Self.previewExpanded }?.text ?? "")
     }
 
-    var pendingCount: Int { store.notes.filter { !$0.isCompleted }.count }
+    var pendingCount: Int { store.pendingNotesCount }
     var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     var shownNoteID: UUID? { store.pinnedNote?.id }
 

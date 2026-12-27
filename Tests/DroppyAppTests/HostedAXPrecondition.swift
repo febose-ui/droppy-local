@@ -56,11 +56,25 @@ enum HostedAXPreconditionProbe {
         }
     }
 
+    private static func isScreenLocked() -> Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return (session?["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false
+    }
+
     /// Probes one minimal SwiftUI button window through the same HIServices
-    /// self-pid path VoiceOver uses. The result is cached: the host's ability
-    /// to materialise AX is environmental, so every audit class must agree on
-    /// one answer instead of paying another 20-second timeout.
+    /// self-pid path VoiceOver uses. The result is cached for an unlocked
+    /// session, while screen-lock state is re-checked live so an idle lock
+    /// mid-suite skips cleanly instead of stalling 160 s on locked WindowServer.
     static func current() async -> HostedAXPrecondition {
+        if isScreenLocked() {
+            let policy = String(describing: NSApplication.shared.activationPolicy())
+            let trusted = AXIsProcessTrusted()
+            let snapshot = HostedAXSnapshot(screenIsLocked: true, processTrusted: trusted,
+                                            activationPolicy: policy, axWindowCount: 0,
+                                            probeWindowFound: false, probeDescendantCount: 0,
+                                            probeHasControl: false)
+            return evaluate(snapshot: snapshot)
+        }
         if let cached { return cached }
         let result = await probe()
         cached = result
