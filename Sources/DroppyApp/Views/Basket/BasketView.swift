@@ -69,8 +69,32 @@ struct BasketContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .scaleEffect(model.presentationScale, anchor: .top)
         .opacity(model.presentationOpacity)
-        .background(Color.black, in: shape)
-        .overlay { shape.strokeBorder(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }
+        .background {
+            shape
+                .fill(DroppyUI.Palette.canvasBlack)
+                .overlay {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.055), .clear],
+                            startPoint: .top,
+                            endPoint: .center
+                        )
+                    )
+                }
+        }
+        .overlay {
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [
+                        .white.opacity(isDropTargeted ? 0.48 : 0.22),
+                        .white.opacity(isDropTargeted ? 0.26 : 0.08),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 1
+            )
+        }
         .contentShape(shape)
         .onHover { inside in
             model.onPointer(inside)

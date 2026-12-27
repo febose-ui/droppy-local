@@ -98,7 +98,19 @@ extension IslandDayList {
                     .padding(.bottom, 10)
                     .listMotion(value: groups.flatMap { $0.entries.map(\.id) } + [showsHeaders ? "headers" : "flat"])
                 }
-                .bottomScrollFade(fitted < Self.minRowHeight ? 16 : 0)
+                .mask {
+                    if fitted < Self.minRowHeight {
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 8)
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 16)
+                        }
+                    } else {
+                        Color.black
+                    }
+                }
                 .task(id: upcoming?.id) {
                     guard fitted < Self.minRowHeight,
                           let targetID = Self.autoScrollTarget(for: upcoming?.id, groups: groups, showsHeaders: showsHeaders) else {

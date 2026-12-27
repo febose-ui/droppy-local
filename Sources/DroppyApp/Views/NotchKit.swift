@@ -281,28 +281,49 @@ struct NotchSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         let base = tint ?? Color.white
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        let highContrast = DroppyUI.increasedContrast
         content
             .background {
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.80 : 0.68))
+                shape
+                    .fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.84 : 0.72))
                     .overlay {
                         if highlighted, tint != nil {
-                            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                                .fill(base.opacity(0.085))
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [base.opacity(0.13), base.opacity(0.045)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
                         } else {
-                            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                                .fill(Color.white.opacity(0.03))
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.055), Color.white.opacity(0.018), Color.clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
                         }
                     }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .strokeBorder(
-                        highlighted && tint != nil
-                            ? base.opacity(0.28)
-                            : Color.white.opacity(0.085),
-                        lineWidth: NotchMetrics.surfaceStroke
-                    )
+                shape.strokeBorder(
+                    LinearGradient(
+                        stops: highlighted && tint != nil
+                            ? [
+                                .init(color: base.opacity(highContrast ? 0.65 : 0.42), location: 0),
+                                .init(color: base.opacity(highContrast ? 0.42 : 0.18), location: 1),
+                            ]
+                            : [
+                                .init(color: Color.white.opacity(highContrast ? 0.48 : 0.16), location: 0),
+                                .init(color: Color.white.opacity(highContrast ? 0.30 : 0.065), location: 1),
+                            ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: NotchMetrics.surfaceStroke
+                )
             }
     }
 }

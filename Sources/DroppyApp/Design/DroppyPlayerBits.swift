@@ -9,13 +9,16 @@ struct PlayerProgressBar: View {
     var tint: Color = .white
 
     var body: some View {
+        let hasTiming = player.duration > 0
         VStack(spacing: 5) {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.16))
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: max(4, proxy.size.width * player.progress))
+                    if hasTiming {
+                        Capsule()
+                            .fill(tint)
+                            .frame(width: max(4, proxy.size.width * player.progress))
+                    }
                 }
                 .contentShape(Rectangle())
                 .gesture(
@@ -35,9 +38,9 @@ struct PlayerProgressBar: View {
 
             if showsTimes {
                 HStack {
-                    Text(Self.clock(player.elapsed))
+                    Text(hasTiming ? Self.clock(player.elapsed) : "--:--")
                     Spacer()
-                    Text("-" + Self.clock(max(0, player.duration - player.elapsed)))
+                    Text(hasTiming ? "-" + Self.clock(max(0, player.duration - player.elapsed)) : "--:--")
                 }
                 .font(DroppyUI.mono(DroppyUI.TextSize.caption, .medium))
                 .foregroundStyle(.white.opacity(0.48))

@@ -136,6 +136,7 @@ struct TransformSheet: View {
             }
             .padding(16)
         }
+        .bottomScrollFade(16)
     }
 
     private func tile(_ kind: TransformKind) -> some View {

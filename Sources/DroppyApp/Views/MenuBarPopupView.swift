@@ -78,8 +78,31 @@ struct MenuBarPopupView: View {
         .background {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(DroppyUI.window)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.04), Color.clear],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                }
         }
-        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(DroppyUI.strokeStrong, lineWidth: 1) }
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(DroppyUI.increasedContrast ? 0.6 : 0.24),
+                            Color.white.opacity(DroppyUI.increasedContrast ? 0.35 : 0.09),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+        }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .scaleEffect(presentation.presented ? 1 : IslandMotion.menuStartScale(reduceMotion: reduceMotion), anchor: .top)
         .opacity(presentation.presented ? 1 : IslandMotion.menuStartOpacity(reduceMotion: reduceMotion))

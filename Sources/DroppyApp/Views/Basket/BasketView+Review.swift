@@ -41,17 +41,27 @@ extension BasketContent {
                     }
                 }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textSecondary)
                         .accessibilityHidden(true)
                     Text(chosenRecipe?.name ?? L10n.s("Choose recipe"))
                         .lineLimit(1)
                     Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .accessibilityHidden(true)
                 }
                 .font(DroppyUI.bodyFont(.medium))
-                .padding(.vertical, 3)
-                .padding(.horizontal, 5)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .padding(.vertical, 4)
+                .padding(.horizontal, 7)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(.white.opacity(0.11), lineWidth: 0.75)
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.s("Choose recipe"))
@@ -61,10 +71,15 @@ extension BasketContent {
                 Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
                     .font(DroppyUI.bodyFont(.semibold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 5)
                     .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(DroppyUI.mint.opacity(0.32), lineWidth: 0.75)
+                    }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DroppyPressStyle())
+            .modifier(HoverSheen(radius: 8, amount: 0.06))
             .foregroundStyle(DroppyUI.mint)
             .accessibilityLabel(L10n.s("Review in Drop Recipes"))
             .disabled(reviewInProgress)

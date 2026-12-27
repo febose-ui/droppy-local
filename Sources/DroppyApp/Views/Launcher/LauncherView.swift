@@ -51,7 +51,17 @@ struct LauncherView: View {
         .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(DroppyUI.increasedContrast ? 0.55 : 0.22),
+                            Color.white.opacity(DroppyUI.increasedContrast ? 0.35 : 0.08),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
         }
         // `placeAndShow` mounts this content before it makes the panel key.
         // A task runs after the mount turn, so the field really takes the
@@ -93,12 +103,16 @@ struct LauncherView: View {
             Button { dismiss() } label: {
                 Text(L10n.s("esc"))
                     .font(DroppyUI.captionFont(.semibold))
-                    .foregroundStyle(DroppyUI.textTertiary)
+                    .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(DroppyUI.card, in: Capsule(style: .continuous))
+                    .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+                    }
                     .frame(minWidth: 28, minHeight: 28)
                     .contentShape(Rectangle())
             }
@@ -108,6 +122,13 @@ struct LauncherView: View {
         }
         .padding(.horizontal, 18)
         .frame(height: 58)
+        .background(
+            LinearGradient(
+                colors: [Color.white.opacity(0.04), Color.clear],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 
     private func moveSelection(_ delta: Int) {
@@ -253,20 +274,20 @@ struct LauncherView: View {
         return Button { center.activate(item) } label: {
             HStack(spacing: 10) {
                 Image(systemName: item.symbol)
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? DroppyUI.accent : DroppyUI.textSecondary)
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)
-                        .font(DroppyUI.emphasisFont(.medium))
+                        .font(DroppyUI.emphasisFont(selected ? .semibold : .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     if let subtitle = item.subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(DroppyUI.captionFont())
-                            .foregroundStyle(DroppyUI.textTertiary)
+                            .foregroundStyle(selected ? DroppyUI.textSecondary : DroppyUI.textTertiary)
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
@@ -275,16 +296,29 @@ struct LauncherView: View {
                 // Reserve the return-key slot in both states: selecting a row
                 // must never change how much width its title has.
                 Image(systemName: "return")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .frame(width: 14)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(DroppyUI.accent)
+                    .frame(width: 22, height: 18)
+                    .background(DroppyUI.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .strokeBorder(DroppyUI.accent.opacity(0.32), lineWidth: 0.75)
+                    }
                     .opacity(selected ? 1 : 0)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .contentShape(Rectangle())
-            .notchSurface(highlighted: selected, corner: DroppyUI.rSmall)
+            .notchSurface(tint: selected ? DroppyUI.accent : nil, highlighted: selected, corner: DroppyUI.rSmall)
+            .overlay(alignment: .leading) {
+                if selected {
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(DroppyUI.accent)
+                        .frame(width: 2.5, height: 18)
+                        .padding(.leading, 3)
+                }
+            }
         }
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering in if hovering { center.select(item) } }
@@ -335,10 +369,17 @@ struct LauncherView: View {
     }
 
     private func hint(_ key: String, _ label: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             Text(key)
                 .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 4.5, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+                }
             Text(label)
                 .font(DroppyUI.captionFont())
                 .foregroundStyle(DroppyUI.textTertiary)

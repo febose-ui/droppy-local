@@ -69,7 +69,7 @@ struct ShelfMusicPage: View {
                 // plain breathing space); open, they follow the player and
                 // Playing Next takes the room beneath.
                 if queue.isOpen {
-                    Spacer(minLength: 12)
+                    Spacer().frame(height: 8)
                 } else {
                     VStack(spacing: 10) {
                         if player.errorMessage != nil { MediaRecoveryRow(player: player) }
@@ -84,13 +84,13 @@ struct ShelfMusicPage: View {
                         MediaRecoveryRow(player: player).padding(.top, 10)
                     }
                     PlayingNextList(player: player)
-                        .padding(.top, 12)
+                        .padding(.top, 8)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .transition(.opacity)
                 }
             }
             .padding(.top, ShelfMetrics.musicTop)
-            .padding(.bottom, 22)
+            .padding(.bottom, queue.isOpen ? 10 : 22)
             .padding(.horizontal, ShelfMetrics.schoolInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
@@ -113,14 +113,21 @@ struct ShelfMusicPage: View {
         }
     }
 
-    /// Scrubber, transport and volume: the part of the page that doesn't change.
+    /// Scrubber, transport and volume: anchored inside one refined glass dock.
     private var transport: some View {
         VStack(spacing: 0) {
             progressRow
-            controlRow.padding(.top, 4)
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 8).padding(.bottom, 6)
+            controlRow.padding(.top, queue.isOpen ? 2 : 4)
+            Rectangle()
+                .fill(.white.opacity(0.09))
+                .frame(height: 0.5)
+                .padding(.top, queue.isOpen ? 4 : 7)
+                .padding(.bottom, queue.isOpen ? 3 : 5)
             IslandVolumeSlider(player: player, tint: .white.opacity(0.85), enabled: canControlPlayback)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, queue.isOpen ? 5 : 8)
+        .notchSurface(corner: 14)
     }
 
     private var playerRow: some View {
@@ -128,6 +135,10 @@ struct ShelfMusicPage: View {
             ArtworkTile(cornerRadius: 14)
                 .frame(width: artworkSize, height: artworkSize)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.15), lineWidth: 0.75)
+                }
                 .shadow(color: tint.opacity(0.5), radius: 12, y: 4)
                 // Paused, the artwork settles back a little, as in Music itself.
                 .scaleEffect(player.isPlaying || reduceMotion ? 1 : 0.94)
@@ -460,6 +471,10 @@ struct PlayingNextList: View {
                 }
                 .frame(width: 32, height: 32)
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+                }
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 0) {
@@ -469,7 +484,7 @@ struct PlayingNextList: View {
                         .lineLimit(1)
                     Text(track.artist)
                         .font(DroppyUI.emphasisFont())
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(.white.opacity(0.64))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)

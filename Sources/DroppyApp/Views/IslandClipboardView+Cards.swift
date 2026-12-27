@@ -45,17 +45,47 @@ extension IslandClipboardView {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .frame(height: ClipboardCardLayout.cardHeight(scale: DroppyUI.typeScale))
-            .background(swatch.map { Color(nsColor: $0) } ?? DroppyUI.Palette.deepCardSurface, in: shape)
+            .background {
+                if let swatch {
+                    shape.fill(Color(nsColor: swatch))
+                } else {
+                    shape
+                        .fill(DroppyUI.Palette.deepCardSurface)
+                        .overlay {
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(kind == .code ? 0.04 : 0.055), Color.clear],
+                                    startPoint: .top,
+                                    endPoint: .center
+                                )
+                            )
+                        }
+                }
+            }
             .overlay(alignment: .bottom) {
                 cardFooter(item, kind: kind, missing: missing, copied: copied, pixelSize: art.pixelSize, swatch: swatch)
             }
             .overlay { groupDragOverlay(item, availability: status) }
             .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt, availability: status) }
             .overlay {
-                shape.strokeBorder(
-                    copied ? Self.tint.opacity(0.9) : keyboardSelected ? Self.tint.opacity(0.7) : Color.white.opacity(item.isPinned ? 0.24 : 0.08),
-                    lineWidth: copied || keyboardSelected ? 1.5 : 0.75
-                )
+                if copied || keyboardSelected {
+                    shape.strokeBorder(
+                        copied ? Self.tint.opacity(0.9) : Self.tint.opacity(0.75),
+                        lineWidth: 1.5
+                    )
+                } else {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(item.isPinned ? 0.32 : 0.16),
+                                Color.white.opacity(item.isPinned ? 0.16 : 0.06),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                }
             }
             .clipShape(shape)
             .modifier(HoverSheen(radius: 12, amount: 0.04))
@@ -79,9 +109,9 @@ extension IslandClipboardView {
     func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool, availability status: ClipFileAvailability) -> some View {
         let ink: Color = onArt ? .black : Color.primary
         let fill: Color = onArt ? .white.opacity(0.92) : .clear
-        return HStack(spacing: 3) {
+        return HStack(spacing: 2) {
             if showTitles || (showTags && item.tag != nil) {
-                HStack(spacing: 3) {
+                HStack(spacing: 2) {
                     if (showSourceOverride ?? showSource), let icon = sourceIcon(item) {
                         Image(nsImage: icon).resizable().frame(width: 11, height: 11)
                             .accessibilityHidden(true)
@@ -89,12 +119,14 @@ extension IslandClipboardView {
                     Text(showTags ? (item.tag ?? kind.label) : kind.label)
                         .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(ink.opacity(onArt ? 1 : 0.85))
+                        .layoutPriority(1)
                     Text(L10n.f("\u{00B7} %@", ClipKind.ago(item.date)))
                         .font(DroppyUI.captionFont())
                         .foregroundStyle(ink.opacity(onArt ? 0.58 : 0.45))
+                        .minimumScaleFactor(0.85)
                 }
                 .lineLimit(1)
-                .padding(.horizontal, onArt ? 5 : 2)
+                .padding(.horizontal, onArt ? 4 : 1)
                 .frame(height: 17)
                 .background(fill, in: Capsule())
             }

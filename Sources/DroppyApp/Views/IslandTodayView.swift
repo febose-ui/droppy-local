@@ -114,7 +114,7 @@ struct IslandTodayView: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = snapshotNow ?? previewNow ?? context.date
             let isToday = Calendar.current.isDate(selected, inSameDayAs: now)
-            let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
+            let pending = store.allHomework(from: calendar).filter { !store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
             let dueSoon = HomeworkBoard.dueSoonCount(pending, now: now)
             let loadState = ScheduleLoadState(accessDenied: calendar.accessDenied,
@@ -235,46 +235,55 @@ struct IslandTodayView: View {
 
     private func dayNavigationBar(now: Date, isToday: Bool) -> some View {
         HStack(spacing: ScheduleDayNavigationLayout.spacing) {
-            dayStepButton("chevron.left", days: -1)
             Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(.white.opacity(0.95))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 2)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityValue(isToday ? L10n.s("Today") : "")
-            todayReturnButton(now: now, isToday: isToday)
-            dayStepButton("chevron.right", days: 1)
+            HStack(spacing: 4) {
+                dayStepButton("chevron.left", days: -1)
+                todayReturnButton(now: now, isToday: isToday)
+                dayStepButton("chevron.right", days: 1)
+            }
         }
         .frame(height: ScheduleDayNavigationLayout.targetSize)
     }
 
-    /// The way back to today. Its slot is always there (an empty spacer on
-    /// today) so the date keeps one position while stepping through days.
+    /// The way back to today. Its slot is always there so stepping off today
+    /// never shifts the navigation controls.
     @ViewBuilder
     private func todayReturnButton(now: Date, isToday: Bool) -> some View {
         if isToday {
             Text(L10n.s("Today"))
                 .font(DroppyUI.bodyFont(.medium))
-                .foregroundStyle(DroppyUI.Palette.scheduleToday.opacity(0.7))
+                .foregroundStyle(DroppyUI.Palette.scheduleToday.opacity(0.78))
                 .lineLimit(1)
                 .frame(width: ScheduleDayNavigationLayout.returnTargetWidth,
                        height: ScheduleDayNavigationLayout.returnTargetHeight)
+                .background(DroppyUI.Palette.scheduleBlue.opacity(0.10), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(DroppyUI.Palette.scheduleBlue.opacity(0.18), lineWidth: 0.75)
+                }
                 .accessibilityHidden(true)
         } else {
             Button {
                 go(to: now)
             } label: {
                 Text(L10n.s("Today"))
-                    .font(DroppyUI.bodyFont(.medium))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.Palette.scheduleToday)
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 9)
                     .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
-                    .background(DroppyUI.Palette.scheduleBlue.opacity(0.14), in: Capsule())
+                    .background(DroppyUI.Palette.scheduleBlue.opacity(0.16), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(DroppyUI.Palette.scheduleBlue.opacity(0.32), lineWidth: 0.75)
+                    }
                     .contentShape(Capsule())
             }
             .buttonStyle(DroppyPressStyle())
@@ -333,10 +342,24 @@ struct IslandTodayView: View {
                         .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(DroppyUI.Palette.scheduleSelection)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [DroppyUI.Palette.scheduleSelection, DroppyUI.Palette.scheduleBlue],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+                                    }
                             } else if isToday {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                                     .fill(DroppyUI.Palette.scheduleBlue.opacity(0.12))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                            .strokeBorder(DroppyUI.Palette.scheduleBlue.opacity(0.24), lineWidth: 0.75)
+                                    }
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -361,6 +384,9 @@ struct IslandTodayView: View {
                 .foregroundStyle(.white.opacity(0.82))
                 .frame(width: ScheduleDayNavigationLayout.targetSize, height: ScheduleDayNavigationLayout.targetSize)
                 .background(Color.white.opacity(0.065), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())

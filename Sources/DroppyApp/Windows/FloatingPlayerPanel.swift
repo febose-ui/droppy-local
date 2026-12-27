@@ -205,7 +205,14 @@ struct FloatingPlayerView: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous)
-                    .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.22), .white.opacity(0.08)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
             }
             .clipShape(RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous))
             .animation(IslandMotion.playerAnimation(reduceMotion: reduceMotion), value: model.size)
@@ -265,7 +272,9 @@ struct FloatingPlayerView: View {
             .layoutPriority(1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: player.trackName)
             Spacer(minLength: 0)
-            WaveformBadge(player: player, height: 13, width: 17)
+            if player.source != nil {
+                WaveformBadge(player: player, height: 13, width: 17)
+            }
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
@@ -319,6 +328,15 @@ struct FloatingPlayerView: View {
             // card cannot push the footer out of its fixed 320 × 520 frame.
             ArtworkTile(cornerRadius: 0)
                 .frame(height: FloatingPlayerLayoutMetrics.playerArtworkHeight(typeScale: currentTypeScale))
+                .overlay(alignment: .bottom) {
+                    LinearGradient(
+                        colors: [.clear, Color.black.opacity(0.55), Color.black],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 64)
+                    .allowsHitTesting(false)
+                }
                 .overlay(alignment: .bottomLeading) {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(.black.opacity(0.5))
@@ -445,7 +463,9 @@ struct FloatingPlayerView: View {
                 HStack(alignment: .top, spacing: 8) {
                     trackTitle(size: 16, weight: .semibold, artistSize: 11.5)
                     Spacer(minLength: 0)
-                    WaveformBadge(player: player, height: 14, width: 20)
+                    if player.source != nil {
+                        WaveformBadge(player: player, height: 14, width: 20)
+                    }
                 }
 
                 scrubber
@@ -501,6 +521,12 @@ struct ArtworkTile: View {
             artwork
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay {
+            if cornerRadius > 0 {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75)
+            }
+        }
     }
 
     private var artwork: some View {

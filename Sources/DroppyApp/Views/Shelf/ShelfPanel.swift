@@ -181,15 +181,13 @@ struct ShelfPanel: View {
                 Rectangle().fill(.ultraThinMaterial)
             }
             LinearGradient(
-                stops: finish.blackStops(topInset: topInset, height: shapeSize.height).map {
-                    .init(color: .black.opacity($0.opacity), location: $0.location)
-                },
+                stops: finish.cachedBlackGradientStops(topInset: topInset, height: shapeSize.height),
                 startPoint: .top,
                 endPoint: .bottom
             )
             if finish.isGlass {
                 // Clean matte readability floor so glass stays legible over bright windows.
-                DroppyUI.Palette.shelfGlassFloor.opacity(0.38)
+                DroppyUI.Palette.shelfGlassFloor.opacity(0.46)
                     .allowsHitTesting(false)
             }
             ZStack {
@@ -336,7 +334,19 @@ struct ShelfPanel: View {
         // is deep, so clip the row to the bar: a first or last selection can
         // never poke past the rounded ends.
         .clipShape(pagerShape)
-        .overlay { pagerShape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75) }
+        .overlay {
+            pagerShape.strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(DroppyUI.increasedContrast ? 0.48 : 0.22),
+                        Color.white.opacity(DroppyUI.increasedContrast ? 0.28 : 0.08),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 0.75
+            )
+        }
         .environment(\.colorScheme, .dark)
     }
 
@@ -413,10 +423,23 @@ struct ShelfPanel: View {
             .background {
                 if isActive {
                     RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
-                        .fill(Color.white.opacity(0.13))
+                        .fill(
+                            LinearGradient(
+                                colors: [tint.opacity(0.18), Color.white.opacity(0.09)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
                         .overlay {
                             RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [tint.opacity(0.36), Color.white.opacity(0.12)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    ),
+                                    lineWidth: 0.75
+                                )
                         }
                         .matchedGeometryEffect(id: "pagerSelection", in: pagerSelection)
                 }
@@ -480,7 +503,7 @@ private struct HomeworkPagerBadgeDot: View {
     @ObservedObject private var calendar = CalendarService.shared
 
     var body: some View {
-        let pending = store.pendingHomework(store.allHomework(calendar.homework))
+        let pending = store.pendingHomework(store.allHomework(from: calendar))
         if HomeworkBoard.hasTonight(pending, now: Date()) {
             PagerBadgeMark()
         }
