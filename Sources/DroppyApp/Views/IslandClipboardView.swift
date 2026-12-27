@@ -268,7 +268,12 @@ struct IslandClipboardView: View {
                 .font(.system(size: 9.5, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 24, height: 24)
-                .background(Color.primary.opacity(0.06), in: Circle())
+                .liquidGlassPill(
+                    in: Circle(),
+                    tint: symbol == "plus" ? Self.tint : nil,
+                    interactive: true,
+                    darkVeil: 0.18
+                )
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(help)

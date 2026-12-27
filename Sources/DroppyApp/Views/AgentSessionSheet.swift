@@ -140,7 +140,7 @@ struct AgentSessionSheet: View {
                     .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 22, height: 22)
-                    .background(DroppyUI.card, in: Circle())
+                    .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
             }
             .buttonStyle(DroppyPressStyle())
             .keyboardShortcut(.cancelAction)
@@ -192,7 +192,7 @@ struct AgentSessionSheet: View {
                 .padding(.horizontal, DroppyUI.Space.m)
                 .padding(.vertical, DroppyUI.Space.s + 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                .notchSurface(corner: DroppyUI.rSmall)
         }
     }
 
@@ -331,11 +331,7 @@ struct AgentSessionSheet: View {
             .padding(.leading, DroppyUI.Space.m)
             .padding(.trailing, 5)
             .frame(height: 30)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                    .strokeBorder(steerFocused ? DroppyUI.strokeStrong : DroppyUI.stroke, lineWidth: 1)
-            }
+            .notchSurface(tint: steerFocused ? DroppyUI.amber : nil, highlighted: steerFocused, corner: DroppyUI.rSmall)
             if let receipt = steerReceipt, now.timeIntervalSince(receipt.date) < 20 {
                 let statusText: String = switch receipt.status {
                 case .queued: L10n.s("Queued for next step")

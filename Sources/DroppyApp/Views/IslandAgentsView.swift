@@ -55,7 +55,8 @@ struct IslandAgentsView: View {
             island?.isEditingText = false
         }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
-            hiddenFolders = LapPrivacy.hiddenFolders()
+            let next = LapPrivacy.hiddenFolders()
+            if next != hiddenFolders { hiddenFolders = next }
         }
         .onChange(of: antigravityEnabled) { _, enabled in
             if !enabled {
@@ -134,11 +135,11 @@ struct IslandAgentsView: View {
         Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
                 .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(DroppyUI.text.opacity(0.9))
+                .foregroundStyle(DroppyUI.text.opacity(0.94))
                 .lineLimit(1)
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 22)
-                .background(DroppyUI.cardRaised, in: Capsule())
+                .liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.16)
                 .fixedSize()
         }
         .buttonStyle(DroppyPressStyle())

@@ -125,7 +125,7 @@ struct IslandUsageView: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 22, height: 22)
-                    .background(Color.white.opacity(0.07), in: Circle())
+                    .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
             }
             .buttonStyle(DroppyPressStyle())
             .help(L10n.s("Open Usage in Settings"))
@@ -166,11 +166,10 @@ struct IslandUsageView: View {
                 .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)
         }
-        .foregroundStyle(.white.opacity(cliProxy.isLoading ? 0.72 : 0.92))
+        .foregroundStyle(.white.opacity(cliProxy.isLoading ? 0.72 : 0.94))
         .padding(.horizontal, 9)
         .frame(minHeight: 22 * DroppyUI.typeScale)
-        .background(Color.white.opacity(0.09), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+        .liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.16)
     }
 
     var refreshButtonTitle: String {

@@ -44,12 +44,13 @@ extension IslandNotesView {
                         Image(systemName: "calendar")
                             .font(.system(size: 9.5, weight: .semibold))
                             .accessibilityHidden(true)
-                        Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow)).font(.system(size: 11, weight: .semibold))
+                        Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime, now: clockNow))
+                            .font(DroppyUI.bodyFont(.semibold))
                     }
                     .foregroundStyle(DroppyUI.amber)
-                    .padding(.horizontal, 7)
-                    .frame(height: 20)
-                    .background(DroppyUI.amber.opacity(0.14), in: Capsule())
+                    .padding(.horizontal, 8)
+                    .frame(height: 21)
+                    .liquidGlassPill(in: Capsule(style: .continuous), tint: DroppyUI.amber, interactive: true, darkVeil: 0.18)
                     .fixedSize()
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -121,9 +122,9 @@ extension IslandNotesView {
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(TagChip.tint)
-                    .padding(.horizontal, 7)
-                    .frame(height: 20)
-                    .background(TagChip.tint.opacity(0.15), in: Capsule())
+                    .padding(.horizontal, 8)
+                    .frame(height: 21)
+                    .liquidGlassPill(in: Capsule(style: .continuous), tint: TagChip.tint, interactive: true, darkVeil: 0.18)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.f("Remove #%@ filter", tagFilter))

@@ -75,7 +75,7 @@ struct OutputPickerContent: View {
                         .font(DroppyUI.font(9, .bold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
-                        .background(DroppyUI.card, in: Circle())
+                        .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
@@ -99,7 +99,7 @@ struct OutputPickerContent: View {
                 .frame(height: OutputDeviceSupport.listHeight(forCount: devices.count, scale: DroppyUI.typeScale))
             }
 
-            Divider().background(DroppyUI.stroke)
+            NotchHairline()
 
             Button { NSWorkspace.shared.open(Self.soundSettingsURL) } label: {
                 HStack(spacing: 6) {
@@ -114,7 +114,7 @@ struct OutputPickerContent: View {
         }
         .padding(DroppyUI.Space.m)
         .frame(width: 280)
-        .notchSurface()
+        .notchSurface(corner: 16)
         // The island is black in either system appearance; draw for dark.
         .environment(\.colorScheme, .dark)
     }
@@ -138,15 +138,22 @@ struct OutputPickerContent: View {
                 if isCurrent {
                     Image(systemName: "checkmark")
                         .font(DroppyUI.font(10, .bold))
-                        .foregroundStyle(Color(hex: 0x34D399))
+                        .foregroundStyle(DroppyUI.success)
                         .accessibilityLabel(L10n.s("Current output"))
                 }
             }
-            .foregroundStyle(DroppyUI.whiteForeground(isCurrent ? 0.95 : 0.68))
-            .padding(.horizontal, 8)
+            .foregroundStyle(DroppyUI.whiteForeground(isCurrent ? 0.96 : 0.72))
+            .padding(.horizontal, 9)
             .frame(height: OutputDeviceSupport.rowHeight(scale: DroppyUI.typeScale))
-            .background(.white.opacity(isCurrent ? 0.10 : 0.04),
-                        in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .background {
+                let rowShape = RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                if isCurrent {
+                    Color.clear.liquidGlassPill(in: rowShape, tint: DroppyUI.success, interactive: false, darkVeil: 0.18)
+                } else {
+                    rowShape.fill(.white.opacity(0.045))
+                        .overlay { rowShape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
+                }
+            }
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(isCurrent ? L10n.f("%@, current output", name) : name)

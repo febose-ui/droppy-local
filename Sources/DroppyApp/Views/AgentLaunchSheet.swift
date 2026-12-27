@@ -80,7 +80,7 @@ struct AgentLaunchSheet: View {
                         .font(DroppyUI.captionFont(.bold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
-                        .background(DroppyUI.card, in: Circle())
+                        .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
@@ -112,7 +112,7 @@ struct AgentLaunchSheet: View {
         }
         .agentSheetChrome()
         .onChange(of: typing) { _, focused in island?.isEditingText = focused }
-        .onChange(of: folder, initial: true) { _, path in
+        .onChange(of: folder) { _, path in
             isRepo = path.map { AgentWorktrees.isGitRepo(URL(fileURLWithPath: $0)) } ?? false
             if !isRepo { ownWorktree = false }
         }
@@ -141,11 +141,14 @@ struct AgentLaunchSheet: View {
                     .padding(.horizontal, 9)
                     .frame(maxWidth: .infinity)
                     .frame(height: 30)
-                    .background(selected ? DroppyUI.cardRaised : DroppyUI.card,
-                                in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                            .strokeBorder(selected ? DroppyUI.amber.opacity(0.6) : .clear, lineWidth: 1)
+                    .background {
+                        let chipShape = RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                        if selected {
+                            Color.clear.liquidGlassPill(in: chipShape, tint: DroppyUI.amber, interactive: false, darkVeil: 0.16)
+                        } else {
+                            chipShape.fill(DroppyUI.card)
+                                .overlay { chipShape.strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5) }
+                        }
                     }
                     .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                 }
@@ -223,39 +226,43 @@ struct AgentLaunchSheet: View {
     }
 
     private var folderMenu: some View {
-        Menu {
-            ForEach(recentFolders, id: \.self) { path in
-                Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
+        HStack(spacing: 6) {
+            Menu {
+                ForEach(recentFolders, id: \.self) { path in
+                    Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
+                }
+                if !recentFolders.isEmpty { Divider() }
+                Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "folder")
+                        .font(.system(size: 11))
+                        .accessibilityHidden(true)
+                    Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
+                        .font(DroppyUI.emphasisFont())
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                        .help(folder ?? L10n.s("Choose a project folder"))
+                }
+                .foregroundStyle(DroppyUI.text.opacity(folder == nil ? 0.5 : 0.9))
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if !recentFolders.isEmpty { Divider() }
-            Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "folder")
-                    .font(.system(size: 11))
-                    .accessibilityHidden(true)
-                Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-                    .font(DroppyUI.emphasisFont())
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .help(folder ?? L10n.s("Choose a project folder"))
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9))
-                    .fixedSize()
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(DroppyUI.text.opacity(folder == nil ? 0.5 : 0.9))
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(L10n.s("Folder"))
+            .accessibilityValue(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
+            .help(folder ?? L10n.s("Choose a project folder"))
+
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 9))
+                .foregroundStyle(DroppyUI.textTertiary)
+                .fixedSize()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .accessibilityLabel(L10n.s("Folder"))
-        .accessibilityValue(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-        .help(folder ?? L10n.s("Choose a project folder"))
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .liquidGlassPill(in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous), interactive: true, darkVeil: 0.18)
     }
 
     private func chooseFolder() {

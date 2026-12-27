@@ -129,17 +129,20 @@ struct ShareSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             header
-            Divider()
+            NotchHairline()
             if items.isEmpty {
                 EmptyState(icon: "square.and.arrow.up", title: L10n.s("Nothing selected"),
                            subtitle: L10n.s("Drop a file on the notch to share it."))
                     .frame(minHeight: 120)
             } else {
-                ScrollView {
-                    VStack(spacing: 8) { ForEach(items, content: row) }
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 6) { ForEach(items, content: row) }
+                        .padding(.bottom, items.count > 3 ? 6 : 0)
                 }
+                .frame(maxHeight: 170)
+                .bottomScrollFade(items.count > 3 ? 14 : 0)
                 totalRow
             }
             actions
@@ -147,9 +150,17 @@ struct ShareSheet: View {
                 statusLine(statusText)
             }
         }
-        .padding(18)
-        .frame(width: Self.sheetWidth(), alignment: .leading)
-        .notchSurface(corner: DroppyUI.rPanel)
+        .padding(16)
+        .frame(minWidth: Self.sheetWidth(), maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            LiquidGlassPanelSurface(
+                cornerRadius: DroppyUI.rPanel,
+                tint: DroppyUI.accent,
+                veilOpacity: 0.62,
+                opaqueFill: DroppyUI.window
+            )
+        }
+        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous))
     }
 
     private var header: some View {
@@ -169,7 +180,7 @@ struct ShareSheet: View {
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 26, height: 26)
-                    .background(Color.white.opacity(0.08), in: Circle())
+                    .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
                     .contentShape(Circle())
             }
             .buttonStyle(DroppyPressStyle())
@@ -203,8 +214,9 @@ struct ShareSheet: View {
                 .lineLimit(1)
                 .fixedSize()
         }
-        .padding(10)
-        .frame(minHeight: 44)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(minHeight: 42)
         .notchSurface()
         .help(item.url.path)
         .accessibilityElement(children: .combine)
@@ -267,14 +279,23 @@ struct ShareSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
-            .notchSurface(tint: DroppyUI.accent, highlighted: canShare)
+            .liquidGlassPill(
+                in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous),
+                tint: canShare ? DroppyUI.accent : nil,
+                interactive: true,
+                darkVeil: 0.16
+            )
             .disabled(!canShare)
             .opacity(items.isEmpty ? 0.45 : 1)
             .keyboardShortcut(.defaultAction)
 
             NativeShareButton(items: sharePayload, title: L10n.s("Share…"), isEnabled: canShare)
                 .frame(height: 32)
-                .notchSurface()
+                .liquidGlassPill(
+                    in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous),
+                    interactive: true,
+                    darkVeil: 0.18
+                )
                 .opacity(items.isEmpty ? 0.45 : 1)
 
             // The hosted half: a real hook, but unconfigured here. Tapping it

@@ -26,6 +26,8 @@ final class TransformWindowController: NSObject, NSWindowDelegate {
             panel.title = L10n.s("Transform")
             panel.titleVisibility = .hidden
             panel.titlebarAppearsTransparent = true
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
             panel.isMovableByWindowBackground = true
             panel.level = .floating
             panel.delegate = self

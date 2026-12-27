@@ -174,11 +174,7 @@ struct IslandFilesView: View {
             .foregroundStyle(Self.tint)
             .padding(.horizontal, 9)
             .frame(minWidth: Self.trayTargetWidth, minHeight: Self.actionTargetSize)
-            .background(Self.tint.opacity(0.13), in: Capsule())
-            .overlay {
-                Capsule()
-                    .strokeBorder(Self.tint.opacity(0.28), lineWidth: 0.7)
-            }
+            .liquidGlassPill(in: Capsule(style: .continuous), tint: Self.tint, interactive: true, darkVeil: 0.16)
             .clipShape(Capsule())
         }
         .buttonStyle(DroppyPressStyle())
@@ -204,10 +200,7 @@ struct IslandFilesView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(accent)
                 .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
-                .background(hasRecipe ? accent.opacity(0.18) : Color.white.opacity(0.065), in: Circle())
-                .overlay {
-                    Circle().strokeBorder(hasRecipe ? accent.opacity(0.45) : Color.white.opacity(0.1), lineWidth: 0.7)
-                }
+                .liquidGlassPill(in: Circle(), tint: hasRecipe ? accent : nil, interactive: true, darkVeil: 0.18)
                 .contentShape(Circle())
         }
         .menuStyle(.button)

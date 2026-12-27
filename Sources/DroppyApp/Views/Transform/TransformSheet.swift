@@ -38,7 +38,15 @@ struct TransformSheet: View {
             keepOriginals
         }
         .frame(width: 480, height: 560)
-        .background(DroppyUI.window)
+        .background {
+            LiquidGlassPanelSurface(
+                cornerRadius: 16,
+                tint: DroppyUI.mint,
+                veilOpacity: 0.66,
+                opaqueFill: DroppyUI.window
+            )
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onExitCommand {
             if !run.phase.isIdle {
                 run.reset()
@@ -73,14 +81,28 @@ struct TransformSheet: View {
             }
             Spacer(minLength: 8)
             if !run.phase.isIdle {
-                Button(L10n.s("Back")) { run.reset() }
-                    .buttonStyle(DroppyPressStyle())
-                    .help(L10n.s("Back"))
-            }
-            Button(L10n.s("Close")) { onClose?() }
+                Button { run.reset() } label: {
+                    Text(L10n.s("Back"))
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(DroppyUI.text)
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.18)
+                }
                 .buttonStyle(DroppyPressStyle())
-                .keyboardShortcut(.cancelAction)
-                .help(L10n.s("Close"))
+                .help(L10n.s("Back"))
+            }
+            Button { onClose?() } label: {
+                Text(L10n.s("Close"))
+                    .font(DroppyUI.bodyFont(.semibold))
+                    .foregroundStyle(DroppyUI.text)
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.18)
+            }
+            .buttonStyle(DroppyPressStyle())
+            .keyboardShortcut(.cancelAction)
+            .help(L10n.s("Close"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

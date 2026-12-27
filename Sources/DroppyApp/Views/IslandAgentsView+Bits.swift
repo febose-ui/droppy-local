@@ -27,14 +27,14 @@ func agentRowHelp(_ row: AgentRowModel) -> String {
 }
 
 extension View {
-    /// The look every sheet over the Agents list shares.
+    /// The frosted Liquid Glass look every sheet over the Agents list shares.
     func agentSheetChrome() -> some View {
         padding(DroppyUI.Space.l)
-            .background(DroppyUI.panel, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
-            .overlay {
+            .background {
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .strokeBorder(DroppyUI.strokeStrong, lineWidth: 1)
+                    .fill(DroppyUI.panel.opacity(0.62))
             }
+            .notchSurface(corner: DroppyUI.rTile)
     }
 }
 

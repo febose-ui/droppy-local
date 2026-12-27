@@ -74,7 +74,11 @@ struct HandoffChooser: View {
                 Text(L10n.s("Hand to an agent")).font(DroppyUI.titleFont(.semibold)).foregroundStyle(.white)
                 Spacer()
                 Button(action: onCancel) {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.65))
+                        .frame(width: 22, height: 22)
+                        .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
@@ -96,10 +100,14 @@ struct HandoffChooser: View {
                         .foregroundStyle(.white.opacity(available ? 0.95 : 0.35))
                         .padding(.horizontal, 9)
                         .frame(height: 30)
-                        .background(.white.opacity(tool == candidate ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(tool == candidate ? DroppyUI.amber.opacity(0.6) : .clear, lineWidth: 1)
+                        .background {
+                            let chipShape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            if tool == candidate {
+                                Color.clear.liquidGlassPill(in: chipShape, tint: DroppyUI.amber, interactive: false, darkVeil: 0.16)
+                            } else {
+                                chipShape.fill(.white.opacity(0.04))
+                                    .overlay { chipShape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
+                            }
                         }
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -109,35 +117,41 @@ struct HandoffChooser: View {
                 }
             }
 
-            Menu {
-                ForEach(recentFolders, id: \.self) { path in
-                    Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
+            HStack(spacing: 6) {
+                Menu {
+                    ForEach(recentFolders, id: \.self) { path in
+                        Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
+                    }
+                    if !recentFolders.isEmpty { Divider() }
+                    Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "folder").font(.system(size: 11))
+                        Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
+                            .font(DroppyUI.emphasisFont())
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                    }
+                    .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if !recentFolders.isEmpty { Divider() }
-                Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "folder").font(.system(size: 11))
-                    Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-                        .font(.system(size: 12))
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
-                }
-                .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .allowsHitTesting(false)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .liquidGlassPill(in: RoundedRectangle(cornerRadius: 9, style: .continuous), interactive: true, darkVeil: 0.18)
 
             Text(L10n.f("Starts %@ in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.", tool.rawValue))
                 .font(DroppyUI.bodyFont())
                 .foregroundStyle(.white.opacity(0.4))
                 .fixedSize(horizontal: false, vertical: true)
 
+            let canStart = folder != nil && installed.contains(tool)
             HStack {
                 Spacer()
                 Button(L10n.s("Cancel"), action: onCancel)
@@ -147,18 +161,27 @@ struct HandoffChooser: View {
                 Button {
                     if let folder { onStart(tool, URL(fileURLWithPath: folder)) }
                 } label: {
-                    Text(L10n.s("Start")).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(AgentInk.onBright)
-                        .padding(.horizontal, 14).frame(height: 28)
-                        .background(DroppyUI.amber.opacity(folder == nil || !installed.contains(tool) ? 0.35 : 1), in: Capsule())
+                    Text(L10n.s("Start"))
+                        .font(DroppyUI.emphasisFont(.semibold))
+                        .foregroundStyle(canStart ? AgentInk.onBright : DroppyUI.textTertiary)
+                        .padding(.horizontal, 14)
+                        .frame(height: 28)
+                        .background(canStart ? DroppyUI.amber : DroppyUI.card, in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(Color.white.opacity(canStart ? 0.22 : 0.09), lineWidth: 0.75)
+                        }
                 }
                 .buttonStyle(DroppyPressStyle())
-                .disabled(folder == nil || !installed.contains(tool))
+                .disabled(!canStart)
                 .keyboardShortcut(.defaultAction)
             }
         }
         .padding(14)
-        .background(DroppyUI.Palette.handoffSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(DroppyUI.Palette.handoffSurface.opacity(0.66))
+        }
+        .notchSurface(corner: 14)
         .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
         .frame(maxHeight: .infinity, alignment: .center)
         .background(Color.black.opacity(0.55).onTapGesture(perform: onCancel))
