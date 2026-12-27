@@ -310,7 +310,7 @@ struct IslandCompactPill: View {
                             let now = snapshotNow ?? context.date
                             HStack(spacing: 6) {
                                 let dueThisWeek = HomeworkBoard.dueThisWeek(
-                                    store.pendingHomework(store.allHomework(calendar.homework)), now: now
+                                    store.pendingHomework(store.allHomework(from: calendar)), now: now
                                 )
                                 if dueThisWeek > 0 {
                                     HStack(spacing: 2) {

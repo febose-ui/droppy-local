@@ -86,12 +86,9 @@ struct IslandNotesView: View {
     var shownNoteID: UUID? { store.pinnedNote?.id }
 
     /// Overdue and dated soonest first, then starred, then hand order; finished newest first.
-    /// Narrowed by the search and the tag filter.
+    /// Narrowed by the search and the tag filter, cached by store revision.
     var ordered: (pending: [IslandNote], done: [IslandNote]) {
-        let shown = searchIndex.filter(store.notes, query: query).filter { note in
-            tagFilter.map { note.tags.contains($0) } ?? true
-        }
-        return NoteDue.ordered(shown)
+        searchIndex.ordered(store.notes, revision: store.notesRevision, query: query, tagFilter: tagFilter)
     }
 
     /// The date the add field has found, unless Backspace or a click turned it down.

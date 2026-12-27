@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 
 enum IslandFinish: String, CaseIterable, Identifiable {
@@ -79,6 +80,34 @@ enum IslandFinish: String, CaseIterable, Identifiable {
         }
         if end < 1 { stops.append((1, lip)) }
         return stops
+    }
+
+    private struct StopCacheKey: Hashable, Sendable {
+        let finish: IslandFinish
+        let topInsetBits: UInt64
+        let heightBits: UInt64
+    }
+
+    private static let stopCache = OSAllocatedUnfairLock(
+        initialState: BoundedCache<StopCacheKey, [Gradient.Stop]>(maximumEntries: 16)
+    )
+
+    /// Cached SwiftUI `Gradient.Stop` array so `ShelfPanel` body evaluations
+    /// during opens, closes, and tab switches avoid rebuilding 26 stops each frame.
+    func cachedBlackGradientStops(topInset: CGFloat, height: CGFloat) -> [Gradient.Stop] {
+        let key = StopCacheKey(
+            finish: self,
+            topInsetBits: Double(topInset == 0 ? 0 : topInset).bitPattern,
+            heightBits: Double(height == 0 ? 0 : height).bitPattern
+        )
+        return Self.stopCache.withLock { cache in
+            if let cached = cache[key] { return cached }
+            let stops = blackStops(topInset: topInset, height: height).map {
+                Gradient.Stop(color: .black.opacity($0.opacity), location: $0.location)
+            }
+            cache.insert(stops, forKey: key)
+            return stops
+        }
     }
 }
 

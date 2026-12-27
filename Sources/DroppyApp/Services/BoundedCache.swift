@@ -33,3 +33,5 @@ struct BoundedCache<Key: Hashable, Value> {
         order.removeAll(keepingCapacity: false)
     }
 }
+
+extension BoundedCache: Sendable where Key: Sendable, Value: Sendable {}

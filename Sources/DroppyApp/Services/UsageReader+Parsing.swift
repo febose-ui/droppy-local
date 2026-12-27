@@ -1,12 +1,14 @@
+import Darwin
 import Foundation
 
 extension UsageReader {
     // MARK: - JSONL parsers
 
-    private static let claudeNeedle = Data("\"usage\"".utf8)
-    private static let codexTokenNeedle = Data("\"token_count\"".utf8)
-    private static let codexSessionNeedle = Data("\"session_meta\"".utf8)
-    private static let codexTurnNeedle = Data("\"turn_context\"".utf8)
+    private static let claudeUsageBytes: [UInt8] = Array("\"usage\"".utf8)
+    private static let claudeCwdBytes: [UInt8] = Array("\"cwd\"".utf8)
+    private static let codexTokenBytes: [UInt8] = Array("\"token_count\"".utf8)
+    private static let codexSessionBytes: [UInt8] = Array("\"session_meta\"".utf8)
+    private static let codexTurnBytes: [UInt8] = Array("\"turn_context\"".utf8)
 
     /// Maximum JSONL transcript size read into memory (64 MiB).
     static let maxJSONLBytes = 64 * 1024 * 1024
@@ -22,16 +24,45 @@ extension UsageReader {
         return try? Data(contentsOf: url)
     }
 
-    private static func forEachLine(in data: Data, _ body: (Data.SubSequence) -> Void) {
-        var cursor = data.startIndex
-        let end = data.endIndex
-        while cursor < end {
-            let lineEnd = data[cursor..<end].firstIndex(of: 0x0A) ?? end
-            if lineEnd > cursor {
-                body(data[cursor..<lineEnd])
+    /// Streams newline-delimited slices directly over the raw byte buffer
+    /// using C `memchr` with zero intermediate `Data` copies.
+    private static func forEachLine(in data: Data, _ body: (UnsafeRawPointer, Int) -> Void) {
+        data.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            let total = raw.count
+            var offset = 0
+            while offset < total {
+                let ptr = base.advanced(by: offset)
+                let remaining = total - offset
+                let length: Int
+                if let nl = memchr(ptr, 0x0A, remaining) {
+                    length = ptr.distance(to: UnsafeRawPointer(nl))
+                } else {
+                    length = remaining
+                }
+                if length > 0 {
+                    body(ptr, length)
+                }
+                offset += length + 1
             }
-            cursor = lineEnd < end ? data.index(after: lineEnd) : end
         }
+    }
+
+    @inline(__always)
+    private static func bytesContain(_ haystack: UnsafeRawPointer, count: Int, needle: [UInt8]) -> Bool {
+        guard count >= needle.count else { return false }
+        return needle.withUnsafeBytes { raw in
+            guard let needlePtr = raw.baseAddress else { return false }
+            return memmem(haystack, count, needlePtr, raw.count) != nil
+        }
+    }
+
+    @inline(__always)
+    private static func parseJSONObject(at ptr: UnsafeRawPointer, count: Int) -> [String: Any]? {
+        // Zero-copy view into the live `withUnsafeBytes` buffer; JSONSerialization
+        // finishes synchronously before returning so `.none` deallocator is safe.
+        let lineData = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: ptr), count: count, deallocator: .none)
+        return (try? JSONSerialization.jsonObject(with: lineData)) as? [String: Any]
     }
 
     static func parseClaudeJSONL(at url: URL, maxBytes: Int = maxJSONLBytes) -> [TokenEvent] {
@@ -49,13 +80,14 @@ extension UsageReader {
         var orderedKeys: [String] = []
         var lineIndex = 0
 
-        forEachLine(in: data) { lineSlice in
+        forEachLine(in: data) { linePtr, lineLen in
             lineIndex += 1
-            // Scan the zero-copy slice before allocating or parsing JSON so
+            // Scan the raw byte slice with C `memmem` before parsing JSON so
             // large tool outputs and base64 payloads cost almost nothing.
-            let hasUsage = lineSlice.range(of: claudeNeedle) != nil
-            guard hasUsage || latestCwd == nil else { return }
-            guard let json = try? JSONSerialization.jsonObject(with: Data(lineSlice)) as? [String: Any] else { return }
+            let hasUsage = bytesContain(linePtr, count: lineLen, needle: claudeUsageBytes)
+            let needsCwd = latestCwd == nil && bytesContain(linePtr, count: lineLen, needle: claudeCwdBytes)
+            guard hasUsage || needsCwd else { return }
+            guard let json = parseJSONObject(at: linePtr, count: lineLen) else { return }
             if let cwd = json["cwd"] as? String, !cwd.isEmpty {
                 latestCwd = cwd
             }
@@ -125,12 +157,12 @@ extension UsageReader {
         var prevTotal = 0
         var events: [TokenEvent] = []
 
-        forEachLine(in: data) { lineSlice in
-            let isToken = lineSlice.range(of: codexTokenNeedle) != nil
-            let isMeta = lineSlice.range(of: codexSessionNeedle) != nil
-            let isTurn = lineSlice.range(of: codexTurnNeedle) != nil
+        forEachLine(in: data) { linePtr, lineLen in
+            let isToken = bytesContain(linePtr, count: lineLen, needle: codexTokenBytes)
+            let isMeta = !isToken && bytesContain(linePtr, count: lineLen, needle: codexSessionBytes)
+            let isTurn = !isToken && !isMeta && bytesContain(linePtr, count: lineLen, needle: codexTurnBytes)
             guard isToken || isMeta || isTurn else { return }
-            guard let json = try? JSONSerialization.jsonObject(with: Data(lineSlice)) as? [String: Any],
+            guard let json = parseJSONObject(at: linePtr, count: lineLen),
                   let type = json["type"] as? String,
                   let payload = json["payload"] as? [String: Any]
             else { return }

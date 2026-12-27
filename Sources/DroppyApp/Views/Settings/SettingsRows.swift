@@ -81,15 +81,19 @@ struct SRow<Trailing: View>: View {
     }
 }
 
-/// System switch, at the size the recording shows.
+/// Lightweight switch at the mini size the recording shows.
 struct SSwitch: View {
     @Binding var isOn: Bool
+    var label: String? = nil
 
     var body: some View {
-        Toggle("", isOn: $isOn)
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+        DroppySwitchRepresentable(
+            isOn: $isOn,
+            width: 28,
+            height: 16,
+            accessibilityLabel: label
+        )
+        .frame(width: 28, height: 16)
     }
 }
 
@@ -114,7 +118,7 @@ struct SToggleRow: View {
         SRow(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile) {
             // The title sits in an adjacent Text, so the switch carries the
             // same label for VoiceOver.
-            SSwitch(isOn: $isOn)
+            SSwitch(isOn: $isOn, label: title)
                 .accessibilityLabel(title)
         }
     }
@@ -130,9 +134,8 @@ struct SCheck: View {
     }
 
     var body: some View {
-        Toggle(title, isOn: $isOn)
-            .toggleStyle(.checkbox)
-            .font(DroppyUI.emphasisFont())
+        DroppyCheckboxRepresentable(title: title, isOn: $isOn)
+            .fixedSize()
     }
 }
 

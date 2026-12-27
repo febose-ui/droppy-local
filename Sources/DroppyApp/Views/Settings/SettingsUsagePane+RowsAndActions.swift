@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 
 extension SettingsUsagePane {
@@ -293,11 +294,15 @@ extension SettingsUsagePane {
         model.show(L10n.s("Usage report copied"))
     }
 
-    static func exportStamp(_ date: Date) -> String {
+    private static let exportStampFormatterLock: OSAllocatedUnfairLock<DateFormatter> = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return formatter.string(from: date)
+        return OSAllocatedUnfairLock(initialState: formatter)
+    }()
+
+    static func exportStamp(_ date: Date) -> String {
+        exportStampFormatterLock.withLock { $0.string(from: date) }
     }
 
     var trimmedKey: String {

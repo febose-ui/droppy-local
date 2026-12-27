@@ -12,7 +12,8 @@ Generated for the current tree. "Bound" is the hard process-lifetime or on-disk 
 | Clipboard source-app badges | 64 bundle IDs, LRU plus hit/miss TTL; workspace launch/mount invalidation | `ClipAvailabilityTests` cache tests |
 | Clipboard search document cache | one folded document per live clipboard item (therefore at most the hard 5,000-entry history); identity+tag keyed and rebuilt/dropped with history revisions | `ClipboardScaleBenchmarkTests`, session-soak assertions |
 | Notes search index | live-note keyed; full passes evict deleted IDs and narrow passes cap stale entries at max(64, 2× live notes) | `NotesSearchIndexTests` mutation/deletion semantics and candidate-count guards |
-| Font lookup | 64 distinct typeface/size/weight keys, insertion-order eviction | `BoundedCacheTests` |
+| Font lookup (`DroppyFonts` SwiftUI + AppKit caches) | 64 distinct typeface/size/weight keys each, insertion-order eviction | `BoundedCacheTests`, `Relay10SoakAndHostileEnvTests/testLightweightSettingsControlsRespectAXStateAndBindings` |
+| Black island gradient stops (`IslandFinish.stopCache`) | 16 quantized `(topInset, height)` keys, insertion-order eviction | `Relay10SoakAndHostileEnvTests/testCachedBlackGradientStopsMatchUnboundedCalculation` |
 | Agent icons | 16 icon keys, insertion-order eviction | `BoundedCacheTests` |
 | Shipped droplet artwork/`NSCache` | countLimit 16, system-evicted under pressure; key space itself is the small shipped-artwork table | source invariant in `DroppyDesign.swift`; bounded-cache coverage |
 | Settings cloud artwork | 12 size/seed keys, insertion-order eviction | `BoundedCacheTests`, deterministic art tests |

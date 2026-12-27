@@ -54,7 +54,13 @@ extension IslandUsageView {
         return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
     }
 
-    func quotaGroup(_ group: QuotaGroup, referenceDate: Date, cooling: Bool) -> some View {
+    func quotaGroup(
+        _ group: QuotaGroup,
+        referenceDate: Date,
+        cooling: Bool,
+        now: Date,
+        labelNow: Date
+    ) -> some View {
         LazyVStack(alignment: .leading, spacing: 6) {
             groupHeader(group)
             ForEach(group.accounts) { account in
@@ -62,7 +68,9 @@ extension IslandUsageView {
                     account,
                     referenceDate: referenceDate,
                     isUpdating: cliProxy.loadingAccountIDs.contains(account.id),
-                    cooling: cooling
+                    cooling: cooling,
+                    now: now,
+                    labelNow: labelNow
                 )
             }
         }
@@ -104,7 +112,9 @@ extension IslandUsageView {
         _ account: CLIProxyAccountLimit,
         referenceDate: Date,
         isUpdating: Bool,
-        cooling: Bool
+        cooling: Bool,
+        now: Date,
+        labelNow: Date
     ) -> some View {
         let handle = Self.splitHandle(account.displayNameForDisplay)
         // Low quota is encoded on the percentage and the bar; only a status
@@ -115,7 +125,7 @@ extension IslandUsageView {
             identityRow(account, handle: handle, isUpdating: isUpdating)
 
             if !account.windows.isEmpty {
-                windowsBlock(account, referenceDate: referenceDate)
+                windowsBlock(account, referenceDate: referenceDate, now: now, labelNow: labelNow)
                 let note = statusNote(for: account)
                 if let note {
                     statusNoteRow(note.text, tint: note.tint)

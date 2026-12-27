@@ -46,7 +46,7 @@ extension BasketContent {
                 .scaleEffect(isDropTargeted && !reduceMotion ? 1.08 : 1)
                 .accessibilityHidden(true)
             Text(L10n.s("Drop files here"))
-                .font(.system(size: 12, weight: .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
             if instantAppearEnabled {
                 Label(L10n.s("Instant appear"), systemImage: "bolt.fill")
                     .font(DroppyUI.captionFont(.medium))

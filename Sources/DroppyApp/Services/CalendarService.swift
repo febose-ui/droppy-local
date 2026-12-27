@@ -29,7 +29,10 @@ final class CalendarService: ObservableObject {
     /// replaces `monthEntries` with that week, but Home's Now / Next and
     /// "Later today" still ask for *today* — they must not go blank.
     private var fullTodayEntries: [CalendarEntry] = []
-    @Published private(set) var homework: [CalendarEntry] = []
+    @Published private(set) var homework: [CalendarEntry] = [] {
+        didSet { homeworkRevision &+= 1 }
+    }
+    private(set) var homeworkRevision: UInt64 = 0
     /// The week after today, whatever range the Schedule is browsing, so "next
     /// school day" and tomorrow's first lesson are known on a Friday evening or
     /// a weekend. Timetable only: EventKit isn't queried a second time for it.

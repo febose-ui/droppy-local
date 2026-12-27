@@ -70,10 +70,11 @@ final class NotesDatabase: @unchecked Sendable {
     func loadAll() -> [IslandNote] {
         queue.sync {
             var notes: [IslandNote] = []
+            let decoder = JSONDecoder()
             query("SELECT id, data FROM notes ORDER BY sort_index, created_at") { statement in
                 guard let id = Self.text(statement, 0).flatMap(UUID.init(uuidString:)),
                       let json = Self.text(statement, 1), let data = json.data(using: .utf8) else { return }
-                if let note = try? JSONDecoder().decode(IslandNote.self, from: data) {
+                if let note = try? decoder.decode(IslandNote.self, from: data) {
                     notes.append(note)
                     saved[id] = data
                 }

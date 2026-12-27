@@ -36,7 +36,7 @@ struct LockScreenPane: View {
                         SSwitch(isOn: Binding(
                             get: { awake.isLidClosedActive },
                             set: { awake.setLidClosedActive($0) }
-                        ))
+                        ), label: L10n.s("Lid-closed awake"))
                         .accessibilityLabel(L10n.s("Lid-closed awake"))
                     }
                 }

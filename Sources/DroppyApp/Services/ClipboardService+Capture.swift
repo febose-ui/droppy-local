@@ -53,28 +53,44 @@ extension ClipboardService {
 
     func recordCapture(_ newItem: ClipboardItem) {
         let protectedID: UUID
-        if let existingIdx = items.firstIndex(where: { $0.hasSameContent(as: newItem) }) {
+        var next = items
+        if let existingIdx = next.firstIndex(where: { $0.hasSameContent(as: newItem) }) {
             // "Reject duplicates" leaves the saved entry where it is, but a
             // fresh copy of a file says which file the path holds now.
             if defaults.bool(forKey: SettingsKey.rejectDuplicates) {
-                if items[existingIdx].fileIDs != newItem.fileIDs {
-                    items[existingIdx] = Self.with(newItem.fileIDs, items[existingIdx])
+                if next[existingIdx].fileIDs != newItem.fileIDs {
+                    next[existingIdx] = Self.with(newItem.fileIDs, next[existingIdx])
+                    items = next
                     saveItems()
                 }
                 return
             }
-            let previous = items.remove(at: existingIdx)
+            let previous = next.remove(at: existingIdx)
             var again = Self.with(newItem.fileIDs, touched(previous, date: max(previous.date, newItem.date)))
             if defaults.bool(forKey: SettingsKey.clipboardCopyFavorite) { again.isStarred = true }
-            items.insert(again, at: 0)
+            next.insert(again, at: 0)
             protectedID = again.id
         } else {
-            items.insert(newItem, at: 0)
+            next.insert(newItem, at: 0)
             protectedID = newItem.id
         }
-        items.sort { $0.date > $1.date }
+        // Only run O(N log N) sort if dates are actually out of descending order
+        // (common captures insert the newest item at index 0).
+        var isDescending = true
+        if next.count > 1 {
+            for idx in 1..<next.count {
+                if next[idx - 1].date < next[idx].date {
+                    isDescending = false
+                    break
+                }
+            }
+        }
+        if !isDescending {
+            next.sort { $0.date > $1.date }
+        }
+        items = next
         trim()
-        enforceSizeCap(protecting: [protectedID])
+        enforceSizeCap(protecting: [protectedID], saveOnEvict: false)
         saveItems()
     }
 

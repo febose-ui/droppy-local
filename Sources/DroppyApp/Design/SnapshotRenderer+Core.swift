@@ -10,6 +10,11 @@ private final class SnapshotRenderWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
+    /// Never let macOS clamp the offscreen capture origin back onto a visible display.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+
     @discardableResult
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         guard responder == nil else { return false }
@@ -210,9 +215,11 @@ extension SnapshotRenderer {
             backing: .buffered,
             defer: false
         )
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
         window.contentView = hosting
         window.setFrame(NSRect(origin: NSPoint(x: -30_000, y: -30_000), size: size), display: true)
-        window.orderFrontRegardless()
+        window.orderBack(nil)
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         window.makeFirstResponder(nil)

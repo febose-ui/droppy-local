@@ -258,14 +258,14 @@ enum DropLoads {
         start: (Int, @escaping @Sendable (URL?) -> Void) -> Void,
         completion: @escaping @MainActor ([URL]) -> Void
     ) {
+        // DispatchGroup's notify block and `onMain` are sendable, while this
+        // completion is only invoked after an explicit main-actor hop.
+        let completionBox = UncheckedSendableBox(completion)
         guard count > 0 else {
-            onMain { completion([]) }
+            onMain { completionBox.value([]) }
             return
         }
         let group = DispatchGroup()
-        // DispatchGroup's notify block is sendable, while this completion is
-        // only invoked after the following explicit main-actor hop.
-        let completionBox = UncheckedSendableBox(completion)
         let slots = OSAllocatedUnfairLock(initialState: [URL?](repeating: nil, count: count))
         for index in 0..<count {
             group.enter()

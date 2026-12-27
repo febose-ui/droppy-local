@@ -44,7 +44,7 @@ struct ShelfPane: View {
             SSection(title: L10n.s("Opening and closing")) {
                 SCard {
                     SRow(title: L10n.s("Auto-expand"), help: L10n.s("Open the shelf when the pointer rests on the notch.")) {
-                        SSwitch(isOn: $store.hoverToExpand)
+                        SSwitch(isOn: $store.hoverToExpand, label: L10n.s("Auto-expand"))
                             .accessibilityLabel(L10n.s("Auto-expand"))
                     }
                     SToggleRow(L10n.s("Auto-collapse"), key: SettingsKey.autoCollapse, on: true, help: L10n.s("Close the shelf when the pointer leaves it."))

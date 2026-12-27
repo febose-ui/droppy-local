@@ -28,7 +28,7 @@ struct SPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) { content() }
+            LazyVStack(alignment: .leading, spacing: 0) { content() }
                 // Cap at the 704pt column but let it shrink with the detail
                 // column instead of clipping when the sidebar is wide.
                 .frame(maxWidth: SettingsMetrics.contentWidth)
@@ -49,8 +49,7 @@ struct SPinnedPage<Banner: View, Content: View>: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 Section {
-                    VStack(alignment: .leading, spacing: 0) { content() }
-                        .padding(.bottom, 24)
+                    content()
                 } header: {
                     VStack(spacing: 9) {
                         banner()
@@ -62,6 +61,7 @@ struct SPinnedPage<Banner: View, Content: View>: View {
                     .background(SettingsMetrics.background)
                 }
             }
+            .padding(.bottom, 24)
             .frame(maxWidth: SettingsMetrics.contentWidth)
             .padding(.top, 20)
             .frame(maxWidth: .infinity)
@@ -137,11 +137,18 @@ struct SCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous)
         VStack(spacing: 0) { content() }
             .frame(maxWidth: .infinity)
             .padding(.top, -1)
             .background(SettingsMetrics.card)
-            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(
+                    DroppyUI.whiteForeground(DroppyUI.Opacity.a06),
+                    lineWidth: 0.75
+                )
+            }
             .padding(.bottom, bottomGap)
     }
 }

@@ -20,34 +20,23 @@ extension IslandUsageView {
     }
 
     @ViewBuilder
-    func windowsBlock(_ account: CLIProxyAccountLimit, referenceDate: Date) -> some View {
+    func windowsBlock(
+        _ account: CLIProxyAccountLimit,
+        referenceDate: Date,
+        now: Date,
+        labelNow: Date
+    ) -> some View {
         let ordered = Self.orderedWindows(account.windows)
         let worst = ordered.first
         let rest = Array(ordered.dropFirst())
-        let labelNow = snapshotNow ?? Date()
-        let needsClock = account.windows.contains { $0.resetAt != nil || $0.remainingSeconds != nil }
-
-        if needsClock {
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                windowStack(
-                    worst: worst,
-                    rest: rest,
-                    account: account,
-                    referenceDate: referenceDate,
-                    now: snapshotNow ?? context.date,
-                    labelNow: labelNow
-                )
-            }
-        } else {
-            windowStack(
-                worst: worst,
-                rest: rest,
-                account: account,
-                referenceDate: referenceDate,
-                now: labelNow,
-                labelNow: labelNow
-            )
-        }
+        windowStack(
+            worst: worst,
+            rest: rest,
+            account: account,
+            referenceDate: referenceDate,
+            now: now,
+            labelNow: labelNow
+        )
     }
 
     func windowStack(

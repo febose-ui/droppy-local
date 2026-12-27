@@ -21,10 +21,33 @@ final class NoteSearchIndex {
     private var lastFoldedQuery = ""
     private var lastMatchIDs: Set<UUID> = []
     private var hasQueryBase = false
+    private struct OrderedCacheKey: Equatable {
+        let revision: UInt64
+        let query: String
+        let tagFilter: String?
+    }
+    private var orderedCacheKey: OrderedCacheKey?
+    private var orderedCacheValue: (pending: [IslandNote], done: [IslandNote]) = ([], [])
     /// Test-visible complexity signal: rows actually checked by the latest
     /// query after prefix narrowing. Time remains diagnostic; this is the
     /// flake-proof proof that folded work and candidates are reused.
     private(set) var lastCandidateCount = 0
+
+    /// Cached `(pending, done)` ordering for `IslandNotesView`: typing in the
+    /// composer, hovering, or selecting a row reuses the already-filtered and
+    /// sorted lists in O(1) whenever `(revision, query, tagFilter)` is unchanged.
+    func ordered(_ notes: [IslandNote], revision: UInt64, query: String, tagFilter: String?) -> (pending: [IslandNote], done: [IslandNote]) {
+        let key = OrderedCacheKey(revision: revision, query: query, tagFilter: tagFilter)
+        if orderedCacheKey == key {
+            return orderedCacheValue
+        }
+        let filtered = filter(notes, query: query)
+        let shown = tagFilter.map { tag in filtered.filter { $0.tags.contains(tag) } } ?? filtered
+        let result = NoteDue.ordered(shown)
+        orderedCacheKey = key
+        orderedCacheValue = result
+        return result
+    }
 
     func filter(_ notes: [IslandNote], query: String) -> [IslandNote] {
         let foldedQuery = query.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)

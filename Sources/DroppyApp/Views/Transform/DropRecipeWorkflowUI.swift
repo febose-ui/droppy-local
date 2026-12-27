@@ -91,7 +91,7 @@ struct DropRecipeNoticeBanner: View {
                 .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint)
                 .accessibilityHidden(true)
             Text(notice.message)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)

@@ -96,8 +96,39 @@ final class NotesSearchIndexTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let view = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/IslandNotesView.swift"), encoding: .utf8)
-        XCTAssertTrue(view.contains("searchIndex.filter(store.notes, query: query)"))
+        XCTAssertTrue(
+            view.contains("searchIndex.ordered(store.notes, revision: store.notesRevision, query: query, tagFilter: tagFilter)")
+                || view.contains("searchIndex.filter(store.notes, query: query)")
+        )
         XCTAssertFalse(view.contains("NoteText.matches(note, query: query)"),
                        "the keystroke path must not refold every note")
+    }
+
+    func testOrderedCacheReusesResultUntilRevisionQueryOrTagChanges() {
+        let index = NoteSearchIndex()
+        let notes = [
+            IslandNote(text: "Alpha #work", sortIndex: 0),
+            IslandNote(text: "Beta #home", sortIndex: 1),
+            IslandNote(text: "Gamma #work", isCompleted: true, sortIndex: 2),
+        ]
+        let first = index.ordered(notes, revision: 1, query: "a", tagFilter: "work")
+        XCTAssertEqual(first.pending.map(\.text), ["Alpha #work"])
+        XCTAssertEqual(first.done.map(\.text), ["Gamma #work"])
+        let candidatesAfterFirst = index.lastCandidateCount
+
+        // Repeated call at the same revision/query/tag hits O(1) cache without re-scanning.
+        let cached = index.ordered(notes, revision: 1, query: "a", tagFilter: "work")
+        XCTAssertEqual(cached.pending.map(\.text), ["Alpha #work"])
+        XCTAssertEqual(index.lastCandidateCount, candidatesAfterFirst)
+
+        // Changing tag filter or revision recomputes cleanly.
+        let untagged = index.ordered(notes, revision: 1, query: "a", tagFilter: nil)
+        XCTAssertEqual(untagged.pending.map(\.text), ["Alpha #work", "Beta #home"])
+
+        var updated = notes
+        updated[1].text = "Alpha updated #work"
+        updated[1].refreshDerived()
+        let refreshed = index.ordered(updated, revision: 2, query: "alpha", tagFilter: "work")
+        XCTAssertEqual(refreshed.pending.map(\.text), ["Alpha #work", "Alpha updated #work"])
     }
 }

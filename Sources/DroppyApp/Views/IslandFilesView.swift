@@ -105,8 +105,9 @@ struct IslandFilesView: View {
     }
 
     var body: some View {
-        let currentFiles = files
-        let fileIDs = currentFiles.map(\.id)
+        let snapshot = clipboard.todaysFilesSnapshot(now: snapshotNow ?? Date())
+        let currentFiles = snapshot.items
+        let fileIDs = snapshot.ids
         IslandPageTemplate(
             icon: "folder.fill",
             iconTint: Self.tint,

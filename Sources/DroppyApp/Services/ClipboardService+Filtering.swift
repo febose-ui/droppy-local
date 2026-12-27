@@ -279,7 +279,18 @@ extension ClipboardService {
         let filtered = Self.todaysFileClips(items, now: now, calendar: calendar)
         todaysFilesCacheKey = key
         todaysFilesCacheItems = filtered
+        todaysFilesCacheIDs = []
         return filtered
+    }
+
+    /// Cached `(items, ids)` pair for Today's Files so repeated SwiftUI body
+    /// evaluations never allocate a fresh `[UUID]` array via `.map(\.id)`.
+    func todaysFilesSnapshot(now: Date = Date(), calendar: Calendar = .current) -> (items: [ClipboardItem], ids: [UUID]) {
+        let current = todaysFiles(now: now, calendar: calendar)
+        if todaysFilesCacheIDs.count != current.count {
+            todaysFilesCacheIDs = current.map(\.id)
+        }
+        return (current, todaysFilesCacheIDs)
     }
 
     /// The one filter behind Today's Files: file-backed clips stamped inside

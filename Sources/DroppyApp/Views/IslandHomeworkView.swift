@@ -8,7 +8,7 @@ struct IslandHomeworkView: View {
 
     @ObservedObject var store: DroppyStore
     @ObservedObject var calendar: CalendarService
-    @ObservedObject var island: IslandState
+    let island: IslandState
     @ObservedObject private var revision: RevisionService
 
     @State private var draft = ""
@@ -26,7 +26,7 @@ struct IslandHomeworkView: View {
          initialTonightFilter: Bool = false, initialDoneExpanded: Bool = false, fixedNow: Date? = nil) {
         _store = ObservedObject(initialValue: store)
         _calendar = ObservedObject(initialValue: calendar)
-        _island = ObservedObject(initialValue: island)
+        self.island = island
         _revision = ObservedObject(initialValue: revision ?? RevisionService.shared)
         _showTonight = State(initialValue: initialTonightFilter)
         _showDone = State(initialValue: initialDoneExpanded)
@@ -36,7 +36,7 @@ struct IslandHomeworkView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = fixedNow ?? snapshotNow ?? context.date
-            let all = store.allHomework(calendar.homework)
+            let all = store.allHomework(from: calendar)
             let snapshot = HomeworkBoard.snapshot(all, isDone: store.isDone, tonightOnly: showTonight, now: now)
 
             IslandPageTemplate(

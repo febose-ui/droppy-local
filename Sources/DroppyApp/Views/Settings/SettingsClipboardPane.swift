@@ -117,7 +117,7 @@ struct ClipboardPane: View {
             SSection(title: L10n.s("Encryption")) {
                 SCard {
                     SRow(title: L10n.s("Encrypt history"), help: Self.encryptionHelp) {
-                        SSwitch(isOn: encryptionBinding)
+                        SSwitch(isOn: encryptionBinding, label: L10n.s("Encrypt history"))
                             .accessibilityLabel(L10n.s("Encrypt history"))
                     }
                     if clipboard.historyUnavailable {

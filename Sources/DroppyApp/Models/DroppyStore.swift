@@ -24,6 +24,8 @@ final class DroppyStore: ObservableObject {
     /// that wouldn't open).
     @Published var notes: [IslandNote] {
         didSet {
+            notesRevision &+= 1
+            invalidatePinnedNoteCache()
             if let notesDatabase {
                 notesDatabase.save(notes)
             } else if let data = try? JSONEncoder().encode(notes) {
@@ -31,6 +33,7 @@ final class DroppyStore: ObservableObject {
             }
         }
     }
+    private(set) var notesRevision: UInt64 = 0
     private let notesDatabase: NotesDatabase?
 
     /// Waits for pending note writes; called on quit.
@@ -40,7 +43,10 @@ final class DroppyStore: ObservableObject {
         didSet { defaults.set(menuIcon.rawValue, forKey: "islandMenuIcon") }
     }
     @Published var showPinnedNote: Bool {
-        didSet { defaults.set(showPinnedNote, forKey: "showPinnedNote") }
+        didSet {
+            invalidatePinnedNoteCache()
+            defaults.set(showPinnedNote, forKey: "showPinnedNote")
+        }
     }
     @Published var hoverToExpand: Bool {
         didSet { defaults.set(hoverToExpand, forKey: "hoverToExpand") }
@@ -86,7 +92,10 @@ final class DroppyStore: ObservableObject {
         }
     }
     @Published var pinnedNoteID: UUID? {
-        didSet { defaults.set(pinnedNoteID?.uuidString, forKey: "pinnedNoteID") }
+        didSet {
+            invalidatePinnedNoteCache()
+            defaults.set(pinnedNoteID?.uuidString, forKey: "pinnedNoteID")
+        }
     }
     /// Homework the user has ticked off, by timetable entry ID. Droppy never
     /// writes back to StudyEnhanced or Canvas; this is local only.
@@ -125,6 +134,7 @@ final class DroppyStore: ObservableObject {
     }
     private var localTasksRevision: UInt64 = 0
     private var allHomeworkCache: (canvas: [CalendarEntry], localRevision: UInt64, merged: [CalendarEntry])?
+    private var calendarHomeworkCache: (calendarID: ObjectIdentifier, homeworkRevision: UInt64, localRevision: UInt64, merged: [CalendarEntry])?
 
     /// Canvas deadlines and local tasks together, soonest first.
     func allHomework(_ canvas: [CalendarEntry]) -> [CalendarEntry] {
@@ -135,6 +145,22 @@ final class DroppyStore: ObservableObject {
         }
         let merged = HomeworkBoard.sorted(canvas + localTasks.map(HomeworkBoard.entry(for:)))
         allHomeworkCache = (canvas, localTasksRevision, merged)
+        return merged
+    }
+
+    /// O(1) revision-checked merged homework for SwiftUI views observing a
+    /// `CalendarService`, avoiding deep `[CalendarEntry]` equality scans per body.
+    func allHomework(from calendar: CalendarService) -> [CalendarEntry] {
+        let calID = ObjectIdentifier(calendar)
+        let hwRev = calendar.homeworkRevision
+        if let cache = calendarHomeworkCache,
+           cache.calendarID == calID,
+           cache.homeworkRevision == hwRev,
+           cache.localRevision == localTasksRevision {
+            return cache.merged
+        }
+        let merged = allHomework(calendar.homework)
+        calendarHomeworkCache = (calID, hwRev, localTasksRevision, merged)
         return merged
     }
 
@@ -166,16 +192,38 @@ final class DroppyStore: ObservableObject {
         completedHomework.remove(entry.id)
     }
 
+    private var cachedPinnedNote: IslandNote?
+    private var pinnedNoteCacheValid = false
+
+    private func invalidatePinnedNoteCache() {
+        pinnedNoteCacheValid = false
+        cachedPinnedNote = nil
+    }
+
     var starredNotes: [IslandNote] {
         notes.filter { $0.isImportant }
     }
 
     var pinnedNote: IslandNote? {
         guard showPinnedNote else { return nil }
-        let eligible = notes.filter {
-            $0.isImportant && !$0.isCompleted && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if pinnedNoteCacheValid { return cachedPinnedNote }
+        var fallback: IslandNote?
+        var exact: IslandNote?
+        let targetID = pinnedNoteID
+        for note in notes {
+            guard note.isImportant, !note.isCompleted,
+                  note.text.contains(where: { !$0.isWhitespace && !$0.isNewline }) else { continue }
+            if fallback == nil { fallback = note }
+            if let targetID, note.id == targetID {
+                exact = note
+                break
+            }
+            if targetID == nil { break }
         }
-        return eligible.first { $0.id == pinnedNoteID } ?? eligible.first
+        let resolved = exact ?? fallback
+        cachedPinnedNote = resolved
+        pinnedNoteCacheValid = true
+        return resolved
     }
 
     /// Must follow the left wing's priority in `IslandCompactPill`: player,

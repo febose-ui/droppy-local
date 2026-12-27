@@ -21,6 +21,7 @@ public final class ClipboardService: ObservableObject {
             filteredCacheIDs = []
             narrowingResult = []
             todaysFilesCacheItems = []
+            todaysFilesCacheIDs = []
             // A cleared or locked history must not leave searchable text
             // alive until the next search.
             if items.isEmpty { searchDocumentCache = [] }
@@ -104,6 +105,7 @@ public final class ClipboardService: ObservableObject {
     }
     var todaysFilesCacheKey: TodaysFilesCacheKey?
     var todaysFilesCacheItems: [ClipboardItem] = []
+    var todaysFilesCacheIDs: [UUID] = []
     var countCacheRevision: UInt64?
     var countCache: [ClipboardItemType: Int] = [:]
     var searchDocumentRevision: UInt64?
@@ -125,6 +127,7 @@ public final class ClipboardService: ObservableObject {
     var pendingRemovals: [PendingRemoval] = []
     var pendingCaptures = 0
     let imagesFolder: URL
+    let standardizedImagesFolderURL: URL
     var clearUndoSnapshot: [ClipboardItem] = []
     var clearUndoTimer: Timer?
     let fileProbe: ClipFileProbe
@@ -156,6 +159,7 @@ public final class ClipboardService: ObservableObject {
                     .appendingPathComponent("ClipImages", isDirectory: true)
                 : FileManager.default.temporaryDirectory.appendingPathComponent("DroppyClipImages-\(UUID().uuidString)", isDirectory: true)
         }
+        standardizedImagesFolderURL = imagesFolder.standardizedFileURL
         // Encryption is opt-in and only ever switched by an explicit Settings
         // action. A missing/unusable Keychain key is reported, never invented.
         let enabled = defaults.bool(forKey: Self.encryptionEnabledKey)
@@ -191,17 +195,25 @@ public final class ClipboardService: ObservableObject {
 
     public func addItem(_ item: ClipboardItem) {
         // Re-adding a saved clip moves it to the top but keeps its pin, favorite and tag.
-        let kept = items.first { $0.hasSameContent(as: item) }
-        items.removeAll { $0.hasSameContent(as: item) }
+        var next = items
+        var kept: ClipboardItem?
+        next.removeAll { existing in
+            if existing.hasSameContent(as: item) {
+                if kept == nil { kept = existing }
+                return true
+            }
+            return false
+        }
         var stored = item
         if let kept {
             stored.isPinned = kept.isPinned
             stored.isStarred = kept.isStarred
             stored.tag = kept.tag
         }
-        items.insert(stored, at: 0)
+        next.insert(stored, at: 0)
+        items = next
         trim()
-        enforceSizeCap(protecting: [stored.id])
+        enforceSizeCap(protecting: [stored.id], saveOnEvict: false)
         saveItems()
     }
 
@@ -211,11 +223,39 @@ public final class ClipboardService: ObservableObject {
     public func addFiles(_ urls: [URL]) {
         var seen = Set<URL>()
         let unique = urls.filter { $0.isFileURL && seen.insert($0).inserted }
+        guard !unique.isEmpty else { return }
+        // Single batched mutation + single encode/write instead of N full
+        // history rewrites when dropping a multi-file batch.
+        var next = items
+        var firstAddedID: UUID?
         for url in unique.reversed() {
             let isImage = UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false
-            addItem(ClipboardItem(type: isImage ? .images : .files, text: url.path, detail: "Added file",
-                                  fileIDs: ClipboardItem.identities(of: [url.path])))
+            var stored = ClipboardItem(
+                type: isImage ? .images : .files,
+                text: url.path,
+                detail: "Added file",
+                fileIDs: ClipboardItem.identities(of: [url.path])
+            )
+            var kept: ClipboardItem?
+            next.removeAll { existing in
+                if existing.hasSameContent(as: stored) {
+                    if kept == nil { kept = existing }
+                    return true
+                }
+                return false
+            }
+            if let kept {
+                stored.isPinned = kept.isPinned
+                stored.isStarred = kept.isStarred
+                stored.tag = kept.tag
+            }
+            next.insert(stored, at: 0)
+            firstAddedID = stored.id
         }
+        items = next
+        trim()
+        enforceSizeCap(protecting: firstAddedID.map { [$0] } ?? [], saveOnEvict: false)
+        saveItems()
     }
 
     /// Files dropped on Clips, the open island or the closed notch, in drop order.

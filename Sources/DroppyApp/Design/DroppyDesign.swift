@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import os
 import SwiftUI
 
 // MARK: - Tokens
@@ -97,23 +98,43 @@ enum DroppyUI {
 /// Inter and Inter Tight, bundled from getdroppy.app and registered for this
 /// process at launch. Falls back to the system font if they can't load.
 enum DroppyFonts {
-    enum Family: String, CaseIterable {
+    enum Family: String, CaseIterable, Hashable, Sendable {
         case inter = "Inter"
         case interTight = "Inter Tight"
     }
 
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var cache = BoundedCache<String, Font>(maximumEntries: 64)
-    nonisolated(unsafe) private static var registered = false
+    private struct FontKey: Hashable, Sendable {
+        let family: Family
+        let sizeBits: UInt64
+        let axis: Int
 
-    static func register() {
-        lock.lock(); defer { lock.unlock() }
-        guard !registered else { return }
-        registered = true
+        init(family: Family, size: CGFloat, axis: Int) {
+            self.family = family
+            let normalized = size == 0 ? 0.0 : Double(size)
+            self.sizeBits = normalized.bitPattern
+            self.axis = axis
+        }
+    }
+
+    private struct State: Sendable {
+        var registered = false
+        var cache = BoundedCache<FontKey, Font>(maximumEntries: 64)
+    }
+
+    private static let state = OSAllocatedUnfairLock(initialState: State())
+    @MainActor private static var nsCache = BoundedCache<FontKey, NSFont>(maximumEntries: 64)
+
+    private static func registerFontsIfNeeded(_ state: inout State) {
+        guard !state.registered else { return }
+        state.registered = true
         for file in ["inter-latin", "inter-tight-latin"] {
             guard let url = DropletArtwork.resourceURL(named: file, extension: "ttf", subdirectory: "Fonts") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
+    }
+
+    static func register() {
+        state.withLock { registerFontsIfNeeded(&$0) }
     }
 
     static func prewarmRegistration() {
@@ -165,29 +186,60 @@ enum DroppyFonts {
         }
     }
 
-    static func font(_ family: Family, size: CGFloat, weight: Font.Weight) -> Font {
-        register()
-        let key = "\(family.rawValue)|\(size)|\(axisValue(weight))"
-        lock.lock(); defer { lock.unlock() }
-        if let cached = cache[key] { return cached }
+    private static func makeNSFont(_ family: Family, size: CGFloat, axis: Int, weight: Font.Weight) -> NSFont {
         // Variable fonts: set the weight axis directly; asking for a named
         // style would only ever find the default instance.
         let wght = 0x7767_6874 // 'wght'
         let descriptor = NSFontDescriptor(fontAttributes: [
             .family: family.rawValue,
-            .variation: [NSNumber(value: wght): NSNumber(value: axisValue(weight))],
+            .variation: [NSNumber(value: wght): NSNumber(value: Double(axis))],
         ])
-        let font: Font
         if let nsFont = NSFont(descriptor: descriptor, size: size), nsFont.familyName == family.rawValue {
-            font = Font(nsFont)
-        } else {
-            font = .system(size: size, weight: weight)
+            return nsFont
         }
-        cache.insert(font, forKey: key)
-        return font
+        return NSFont.systemFont(ofSize: size, weight: nsWeight(weight))
     }
 
-    private static func axisValue(_ weight: Font.Weight) -> Double {
+    static func font(_ family: Family, size: CGFloat, weight: Font.Weight) -> Font {
+        let axis = axisValue(weight)
+        let key = FontKey(family: family, size: size, axis: axis)
+        return state.withLock { current in
+            registerFontsIfNeeded(&current)
+            if let cached = current.cache[key] { return cached }
+            let resolved = makeNSFont(family, size: size, axis: axis, weight: weight)
+            let font = resolved.familyName == family.rawValue ? Font(resolved) : .system(size: size, weight: weight)
+            current.cache.insert(font, forKey: key)
+            return font
+        }
+    }
+
+    @MainActor
+    static func nsFont(_ family: Family, size: CGFloat, weight: Font.Weight) -> NSFont {
+        let axis = axisValue(weight)
+        let key = FontKey(family: family, size: size, axis: axis)
+        if let cached = nsCache[key] { return cached }
+        register()
+        let resolved = makeNSFont(family, size: size, axis: axis, weight: weight)
+        nsCache.insert(resolved, forKey: key)
+        return resolved
+    }
+
+    private static func nsWeight(_ weight: Font.Weight) -> NSFont.Weight {
+        switch weight {
+        case .ultraLight: .ultraLight
+        case .thin: .thin
+        case .light: .light
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        case .bold: .bold
+        case .heavy: .heavy
+        case .black: .black
+        default: .regular
+        }
+    }
+
+    private static func axisValue(_ weight: Font.Weight) -> Int {
         switch weight {
         case .ultraLight: 200
         case .thin: 250

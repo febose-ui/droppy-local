@@ -1,5 +1,6 @@
 import AppKit
 import CoreFoundation
+import Darwin
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,6 +16,9 @@ extension ClipboardService {
         case "1 month": age = 30 * 86400
         default: return
         }
+        // Fast-path reject before allocating a full `kept` array when nothing
+        // has expired (the common case on every capture and display pass).
+        guard items.contains(where: { !$0.isPinned && now.timeIntervalSince($0.date) >= age }) else { return }
         var kept: [ClipboardItem] = []
         kept.reserveCapacity(items.count)
         var dropped: [ClipboardItem] = []
@@ -132,10 +136,10 @@ extension ClipboardService {
     /// the user's own file (an added/dropped image) is never "ours" and its
     /// bytes are not part of our footprint, so the guard matches `deleteOwnImage`.
     func ownImageURL(_ item: ClipboardItem) -> URL? {
-        guard item.detail == Self.copiedImageDetail,
-              URL(fileURLWithPath: item.text).deletingLastPathComponent().standardizedFileURL == imagesFolder.standardizedFileURL
-        else { return nil }
-        return URL(fileURLWithPath: item.text)
+        guard item.detail == Self.copiedImageDetail else { return nil }
+        let url = URL(fileURLWithPath: item.text)
+        guard url.deletingLastPathComponent().standardizedFileURL == standardizedImagesFolderURL else { return nil }
+        return url
     }
 
     /// Stored bytes for one clip: every persisted string payload plus the
@@ -145,16 +149,22 @@ extension ClipboardService {
     /// while appearing to fit the cap. A missing image file counts as 0.
     func storedFootprint(_ item: ClipboardItem) -> Int64 {
         var bytes = Int64(item.text.utf8.count)
-        for payload in [item.detail, item.previewBase64, item.richRTFBase64,
-                        item.sourceBundleID, item.tag] {
-            if let payload { bytes += Int64(payload.utf8.count) }
+        if let detail = item.detail { bytes += Int64(detail.utf8.count) }
+        if let preview = item.previewBase64 { bytes += Int64(preview.utf8.count) }
+        if let rtf = item.richRTFBase64 { bytes += Int64(rtf.utf8.count) }
+        if let source = item.sourceBundleID { bytes += Int64(source.utf8.count) }
+        if let tag = item.tag { bytes += Int64(tag.utf8.count) }
+        if let filePaths = item.filePaths {
+            for payload in filePaths { bytes += Int64(payload.utf8.count) }
         }
-        for payload in item.filePaths ?? [] { bytes += Int64(payload.utf8.count) }
-        for payload in item.fileIDs ?? [] { bytes += Int64(payload.utf8.count) }
-        if let url = ownImageURL(item),
-           let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-           let size = attributes[.size] as? NSNumber {
-            bytes += size.int64Value
+        if let fileIDs = item.fileIDs {
+            for payload in fileIDs { bytes += Int64(payload.utf8.count) }
+        }
+        if let url = ownImageURL(item) {
+            var info = stat()
+            if stat(url.path, &info) == 0, info.st_size > 0 {
+                bytes += Int64(info.st_size)
+            }
         }
         return bytes
     }
@@ -163,19 +173,22 @@ extension ClipboardService {
     /// cap. `protecting` is the clip just captured: its own arrival must never
     /// evict it, even if it alone is larger than the cap. The age retention and
     /// the entry-count limit stay independent — this only looks at bytes.
-    func enforceSizeCap(protecting: Set<UUID> = []) {
+    func enforceSizeCap(protecting: Set<UUID> = [], saveOnEvict: Bool = true) {
         guard let capBytes = sizeCapBytes else { return }
+        // Fast pass: sum footprints with zero heap allocations. Only allocate
+        // and sort eviction candidates in the rare case the cap is exceeded.
         var total: Int64 = 0
-        var evictable: [(offset: Int, item: ClipboardItem, footprint: Int64)] = []
-        evictable.reserveCapacity(items.count)
-        for (offset, item) in items.enumerated() {
-            let footprint = storedFootprint(item)
-            total += footprint
-            if !item.isPinned && !protecting.contains(item.id) {
-                evictable.append((offset, item, footprint))
-            }
+        for item in items {
+            total += storedFootprint(item)
         }
         guard total > capBytes else { return }
+
+        var evictable: [(offset: Int, item: ClipboardItem, footprint: Int64)] = []
+        evictable.reserveCapacity(items.count)
+        for (offset, item) in items.enumerated() where !item.isPinned && !protecting.contains(item.id) {
+            evictable.append((offset, item, storedFootprint(item)))
+        }
+        guard !evictable.isEmpty else { return }
 
         // Oldest first by capture date; the original index breaks ties so the
         // order is deterministic. Pinned clips and the protected newcomer(s)
@@ -193,7 +206,7 @@ extension ClipboardService {
         }
         guard !evictedIDs.isEmpty else { return }
         items.removeAll { evictedIDs.contains($0.id) }
-        saveItems()
+        if saveOnEvict { saveItems() }
     }
 
     public func toggleStar(_ item: ClipboardItem) {

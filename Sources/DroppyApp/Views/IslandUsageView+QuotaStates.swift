@@ -27,8 +27,23 @@ extension IslandUsageView {
                         emptyFilterCard(activeProvider: activeProvider)
                     }
                 } else {
-                    ForEach(groups) { group in
-                        quotaGroup(group, referenceDate: snap.fetchedAt, cooling: cooling)
+                    let needsClock = groups.contains { group in
+                        group.accounts.contains { account in
+                            account.windows.contains { $0.resetAt != nil || $0.remainingSeconds != nil }
+                        }
+                    }
+                    let labelNow = snapshotNow ?? Date()
+                    if needsClock {
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            let tickNow = snapshotNow ?? context.date
+                            ForEach(groups) { group in
+                                quotaGroup(group, referenceDate: snap.fetchedAt, cooling: cooling, now: tickNow, labelNow: labelNow)
+                            }
+                        }
+                    } else {
+                        ForEach(groups) { group in
+                            quotaGroup(group, referenceDate: snap.fetchedAt, cooling: cooling, now: labelNow, labelNow: labelNow)
+                        }
                     }
                 }
             } else if cliProxy.isLoading {

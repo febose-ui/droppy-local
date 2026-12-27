@@ -305,8 +305,8 @@ final class Relay10SoakAndHostileEnvTests: XCTestCase {
         let extremePast = Date(timeIntervalSince1970: -1e25)
         let extremeFuture = Date(timeIntervalSince1970: 1e25)
         let now = Date(timeIntervalSince1970: 1_700_000_000)
-        XCTAssertFalse(NoteDates.ago(extremePast, now: now).isEmpty)
-        XCTAssertEqual(NoteDates.ago(extremeFuture, now: now), "just now")
+        XCTAssertFalse(NoteDue.ago(extremePast, now: now).isEmpty)
+        XCTAssertEqual(NoteDue.ago(extremeFuture, now: now), "just now")
         XCTAssertFalse(ClipKind.ago(extremePast, now: now).isEmpty)
         XCTAssertEqual(ClipKind.ago(extremeFuture, now: now), "Just now")
         for invalid in [-10.0, -.infinity, .infinity, .nan] {
@@ -345,5 +345,109 @@ final class Relay10SoakAndHostileEnvTests: XCTestCase {
         let validLock = locksDir.appendingPathComponent("good-session.lock")
         try "4242\n".write(to: validLock, atomically: true, encoding: .utf8)
         XCTAssertEqual(DevinAgentReader.lockPID(session: "good-session", home: home), 4242)
+    }
+
+    func testBatchedClipboardAddFilesPreservesOrderMetadataAndSingleRevision() throws {
+        let dir = try makeTempFolder("batched-add-files")
+        let files = (0..<12).map { dir.appendingPathComponent("doc-\($0).txt") }
+        for (idx, file) in files.enumerated() {
+            try "payload-\(idx)".write(to: file, atomically: true, encoding: .utf8)
+        }
+        let defaults = TestDefaults.make().defaults
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+
+        // Pre-seed one pinned + tagged file to ensure batched re-add preserves metadata.
+        service.addFiles([files[3]])
+        XCTAssertEqual(service.items.count, 1)
+        service.togglePin(service.items[0])
+        service.toggleStar(service.items[0])
+        service.setTag("Work", on: service.items[0])
+
+        let revisionBefore = service.itemsRevision
+        service.addFiles(files + [files[0], files[3]])
+        XCTAssertEqual(service.itemsRevision, revisionBefore + 1, "batched addFiles must mutate items once")
+        XCTAssertEqual(service.items.map(\.text), files.map(\.path), "drop order must be preserved without duplicates")
+        let readded = try XCTUnwrap(service.items.first { $0.text == files[3].path })
+        XCTAssertTrue(readded.isPinned)
+        XCTAssertTrue(readded.isStarred)
+        XCTAssertEqual(readded.tag, "Work")
+    }
+
+    func testPinnedNoteCacheInvalidatesAcrossAllMutations() {
+        let defaults = TestDefaults.make().defaults
+        let store = DroppyStore(defaults: defaults)
+        XCTAssertNil(store.pinnedNote)
+
+        let first = store.addNote(text: "First important", isImportant: true)
+        let second = store.addNote(text: "Second important", isImportant: true)
+        XCTAssertEqual(store.pinnedNote?.id, first.id)
+
+        store.pinnedNoteID = second.id
+        XCTAssertEqual(store.pinnedNote?.id, second.id)
+
+        store.toggleNoteCompleted(second.id)
+        XCTAssertEqual(store.pinnedNote?.id, first.id)
+
+        store.showPinnedNote = false
+        XCTAssertNil(store.pinnedNote)
+
+        store.showPinnedNote = true
+        XCTAssertEqual(store.pinnedNote?.id, first.id)
+
+        store.updateNote(id: first.id) { $0.text = "Updated first" }
+        XCTAssertEqual(store.pinnedNote?.text, "Updated first")
+    }
+
+    func testCachedBlackGradientStopsMatchUnboundedCalculation() {
+        for finish in IslandFinish.allCases {
+            let expected = finish.blackStops(topInset: 32, height: 394)
+            let cached = finish.cachedBlackGradientStops(topInset: 32, height: 394)
+            XCTAssertEqual(cached.count, expected.count)
+            for (stop, raw) in zip(cached, expected) {
+                XCTAssertEqual(stop.location, raw.location, accuracy: 0.0001)
+            }
+        }
+    }
+
+    func testLightweightSettingsControlsRespectAXStateAndBindings() {
+        let sw = DroppySwitchControl(width: 28, height: 16)
+        sw.accessibilityTitle = "Auto-collapse"
+        XCTAssertTrue(sw.isAccessibilityElement())
+        XCTAssertEqual(sw.accessibilityRole(), .checkBox)
+        XCTAssertEqual(sw.accessibilitySubrole(), .switch)
+        XCTAssertEqual(sw.accessibilityValue() as? NSNumber, 0)
+        var switchState = false
+        sw.onToggle = { next in
+            switchState = next
+            return switchState
+        }
+        XCTAssertTrue(sw.accessibilityPerformPress())
+        XCTAssertTrue(sw.isOn)
+        XCTAssertEqual(sw.accessibilityValue() as? NSNumber, 1)
+
+        // Rejected toggle (e.g. encryption failure) must keep visual/AX state synchronized.
+        sw.onToggle = { _ in true }
+        XCTAssertTrue(sw.accessibilityPerformPress())
+        XCTAssertTrue(sw.isOn)
+
+        sw.isEnabled = false
+        XCTAssertFalse(sw.acceptsFirstResponder)
+        XCTAssertFalse(sw.accessibilityPerformPress())
+
+        let cb = DroppyCheckboxControl(title: "Menu bar icon")
+        XCTAssertTrue(cb.isAccessibilityElement())
+        XCTAssertEqual(cb.accessibilityRole(), .checkBox)
+        XCTAssertEqual(cb.accessibilityTitle(), "Menu bar icon")
+        XCTAssertGreaterThan(cb.intrinsicContentSize.width, DroppyCheckboxControl.boxSize)
+        cb.isOn = true
+        // Last-visibility-icon guard rejecting `false` must stay checked.
+        cb.onToggle = { _ in true }
+        XCTAssertTrue(cb.accessibilityPerformPress())
+        XCTAssertTrue(cb.isOn)
+
+        let f1 = DroppyFonts.nsFont(.inter, size: 12.5, weight: .regular)
+        let f2 = DroppyFonts.nsFont(.inter, size: 12.5, weight: .regular)
+        XCTAssertEqual(f1.fontName, f2.fontName)
+        XCTAssertEqual(f1.pointSize, f2.pointSize)
     }
 }

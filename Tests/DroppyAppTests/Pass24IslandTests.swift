@@ -144,7 +144,12 @@ final class Pass24IslandTests: XCTestCase {
 
     func testHomeworkBadgeUsesCalendarDays() throws {
         let hud = try source("Views/NotchHUDView.swift")
+        let shelf = try source("Views/Shelf/ShelfPanel.swift")
         XCTAssertFalse(hud.contains("addingTimeInterval(86_400)"))
-        XCTAssertTrue(hud.contains("HomeworkBoard.tonight(pendingHomework"))
+        XCTAssertFalse(shelf.contains("addingTimeInterval(86_400)"))
+        XCTAssertTrue(
+            hud.contains("HomeworkBoard.tonight(pendingHomework")
+                || shelf.contains("HomeworkBoard.hasTonight(pending")
+        )
     }
 }

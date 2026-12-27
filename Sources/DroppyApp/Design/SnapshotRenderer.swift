@@ -16,7 +16,7 @@ enum SnapshotRenderer {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
 
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.prohibited)
         app.appearance = NSAppearance(named: snapshotColorScheme() == .dark ? .darkAqua : .aqua)
 
         let previewDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotPreview").path ?? "DroppyApp.SnapshotPreview"
