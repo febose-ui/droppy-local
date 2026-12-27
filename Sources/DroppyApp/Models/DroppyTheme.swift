@@ -177,13 +177,13 @@ enum LiquidGlassRim {
     static func panel(highContrast: Bool = DroppyUI.increasedContrast) -> LinearGradient {
         LinearGradient(
             stops: [
-                .init(color: .white.opacity(highContrast ? 0.68 : 0.36), location: 0),
-                .init(color: .white.opacity(highContrast ? 0.38 : 0.11), location: 0.28),
-                .init(color: .white.opacity(highContrast ? 0.34 : 0.08), location: 0.74),
-                .init(color: .white.opacity(highContrast ? 0.56 : 0.24), location: 1),
+                .init(color: .white.opacity(highContrast ? 0.74 : 0.50), location: 0),
+                .init(color: .white.opacity(highContrast ? 0.42 : 0.16), location: 0.22),
+                .init(color: .white.opacity(highContrast ? 0.34 : 0.08), location: 0.72),
+                .init(color: .white.opacity(highContrast ? 0.60 : 0.30), location: 1),
             ],
-            startPoint: .top,
-            endPoint: .bottom
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 
@@ -191,23 +191,23 @@ enum LiquidGlassRim {
         if highlighted, let tint {
             return LinearGradient(
                 stops: [
-                    .init(color: tint.opacity(highContrast ? 0.72 : 0.50), location: 0),
-                    .init(color: tint.opacity(highContrast ? 0.45 : 0.22), location: 0.45),
-                    .init(color: tint.opacity(highContrast ? 0.52 : 0.30), location: 1),
+                    .init(color: tint.opacity(highContrast ? 0.80 : 0.62), location: 0),
+                    .init(color: .white.opacity(highContrast ? 0.50 : 0.24), location: 0.35),
+                    .init(color: tint.opacity(highContrast ? 0.54 : 0.32), location: 1),
                 ],
-                startPoint: .top,
-                endPoint: .bottom
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         }
         return LinearGradient(
             stops: [
-                .init(color: .white.opacity(highContrast ? 0.54 : 0.24), location: 0),
-                .init(color: .white.opacity(highContrast ? 0.30 : 0.08), location: 0.38),
-                .init(color: .white.opacity(highContrast ? 0.28 : 0.06), location: 0.78),
-                .init(color: .white.opacity(highContrast ? 0.42 : 0.14), location: 1),
+                .init(color: .white.opacity(highContrast ? 0.60 : 0.34), location: 0),
+                .init(color: .white.opacity(highContrast ? 0.32 : 0.11), location: 0.34),
+                .init(color: .white.opacity(highContrast ? 0.28 : 0.06), location: 0.74),
+                .init(color: .white.opacity(highContrast ? 0.46 : 0.20), location: 1),
             ],
-            startPoint: .top,
-            endPoint: .bottom
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 
@@ -215,33 +215,35 @@ enum LiquidGlassRim {
         if let tint {
             return LinearGradient(
                 stops: [
-                    .init(color: tint.opacity(highContrast ? 0.72 : 0.48), location: 0),
-                    .init(color: .white.opacity(highContrast ? 0.42 : 0.18), location: 1),
+                    .init(color: tint.opacity(highContrast ? 0.82 : 0.62), location: 0),
+                    .init(color: .white.opacity(highContrast ? 0.48 : 0.26), location: 0.48),
+                    .init(color: tint.opacity(highContrast ? 0.58 : 0.36), location: 1),
                 ],
-                startPoint: .top,
-                endPoint: .bottom
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         }
         return LinearGradient(
             stops: [
-                .init(color: .white.opacity(highContrast ? 0.58 : 0.30), location: 0),
-                .init(color: .white.opacity(highContrast ? 0.32 : 0.10), location: 1),
+                .init(color: .white.opacity(highContrast ? 0.66 : 0.44), location: 0),
+                .init(color: .white.opacity(highContrast ? 0.36 : 0.14), location: 0.45),
+                .init(color: .white.opacity(highContrast ? 0.48 : 0.22), location: 1),
             ],
-            startPoint: .top,
-            endPoint: .bottom
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 }
 
 /// Real macOS 26 Liquid Glass shell for floating windows (Menu Bar Popup,
 /// Pulse Launcher, Floating Basket, Floating Player, Screenshot HUD). Uses
-/// `NSGlassEffectView` behind a dark smoked optical veil so text stays legible
-/// over bright wallpapers while catching overhead light and ambient tint.
-/// Automatically flattens to an opaque surface under Reduce Transparency.
+/// `NSGlassEffectView` behind a light smoked optical veil so the desktop
+/// genuinely refracts through while text stays legible with a crystalline
+/// overhead catchlight. Automatically flattens under Reduce Transparency.
 struct LiquidGlassPanelSurface: View {
     let cornerRadius: CGFloat
     var tint: Color? = nil
-    var veilOpacity: Double = 0.62
+    var veilOpacity: Double = 0.38
     var opaqueFill: Color = DroppyUI.window
     var rimAccent: Color? = nil
     var rimLineWidth: CGFloat = 1
@@ -257,14 +259,14 @@ struct LiquidGlassPanelSurface: View {
             if useGlass {
                 GlassBackdrop(cornerRadius: cornerRadius)
                 shape.fill(DroppyUI.Palette.canvasBlack.opacity(veilOpacity))
-                // Top overhead specular catchlight across the upper bevel.
+                // Crystalline overhead bevel catchlight + delicate lower edge bounce.
                 shape.fill(
                     LinearGradient(
                         stops: [
-                            .init(color: .white.opacity(0.11), location: 0),
-                            .init(color: .white.opacity(0.03), location: 0.24),
-                            .init(color: .clear, location: 0.55),
-                            .init(color: .white.opacity(0.03), location: 1),
+                            .init(color: .white.opacity(0.16), location: 0),
+                            .init(color: .white.opacity(0.05), location: 0.16),
+                            .init(color: .clear, location: 0.48),
+                            .init(color: .white.opacity(0.045), location: 1),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -272,17 +274,17 @@ struct LiquidGlassPanelSurface: View {
                 )
                 if let tint {
                     RadialGradient(
-                        colors: [tint.opacity(0.13), .clear],
-                        center: UnitPoint(x: 0.18, y: 0.04),
+                        colors: [tint.opacity(0.16), .clear],
+                        center: UnitPoint(x: 0.16, y: 0.04),
                         startRadius: 4,
-                        endRadius: 300
+                        endRadius: 320
                     )
                     .blendMode(.plusLighter)
                     RadialGradient(
-                        colors: [tint.opacity(0.08), .clear],
+                        colors: [tint.opacity(0.09), .clear],
                         center: UnitPoint(x: 0.88, y: 0.96),
                         startRadius: 4,
-                        endRadius: 260
+                        endRadius: 280
                     )
                     .blendMode(.plusLighter)
                 }
@@ -302,15 +304,14 @@ struct LiquidGlassPanelSurface: View {
     }
 }
 
-/// Crystalline frosted glass capsule/rounded pill wrapper for controls sitting
-/// inside a Liquid Glass shell (avoiding nested `NSGlassEffectView` compositing
-/// artifacts while keeping real specular depth). Flattens cleanly under Reduce
-/// Transparency.
+/// Crystalline translucent glass capsule/rounded pill for controls inside a
+/// Liquid Glass shell (avoids nested `NSGlassEffectView` compositing blowout
+/// while delivering true specular depth and luminosity).
 struct LiquidGlassPillStyle<S: InsettableShape>: ViewModifier {
     let shape: S
     var tint: Color? = nil
     var interactive: Bool = true
-    var darkVeil: Double = 0.22
+    var darkVeil: Double = 0.14
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
@@ -323,14 +324,24 @@ struct LiquidGlassPillStyle<S: InsettableShape>: ViewModifier {
             content
                 .background {
                     ZStack {
-                        shape.fill(.ultraThinMaterial)
-                        shape.fill(DroppyUI.Palette.canvasBlack.opacity(darkVeil))
+                        shape.fill(DroppyUI.Palette.canvasBlack.opacity(min(darkVeil, 0.18)))
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: (tint ?? Color.white).opacity(tint == nil ? 0.16 : 0.30), location: 0),
-                                    .init(color: (tint ?? Color.white).opacity(tint == nil ? 0.05 : 0.12), location: 0.52),
-                                    .init(color: Color.white.opacity(0.03), location: 1),
+                                    .init(color: (tint ?? Color.white).opacity(tint == nil ? 0.22 : 0.36), location: 0),
+                                    .init(color: (tint ?? Color.white).opacity(tint == nil ? 0.09 : 0.16), location: 0.48),
+                                    .init(color: (tint ?? Color.white).opacity(tint == nil ? 0.05 : 0.10), location: 1),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        // Sharp top specular glint along the upper rim of the pill.
+                        shape.fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .white.opacity(0.18), location: 0),
+                                    .init(color: .clear, location: 0.36),
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -340,7 +351,7 @@ struct LiquidGlassPillStyle<S: InsettableShape>: ViewModifier {
                     .clipShape(shape)
                 }
                 .overlay {
-                    shape.strokeBorder(LiquidGlassRim.pill(tint: tint), lineWidth: 0.75)
+                    shape.strokeBorder(LiquidGlassRim.pill(tint: tint), lineWidth: 0.8)
                         .allowsHitTesting(false)
                 }
         } else {
@@ -389,9 +400,9 @@ struct GlassSnapshotStandIn: View {
                 .frame(width: GlassSnapshot.canvas.width, height: GlassSnapshot.canvas.height, alignment: .top)
                 .clipped()
                 .offset(x: -frame.minX, y: -frame.minY)
-                // Already frosted by the renderer (Core Image); this is the
-                // dark glass's own tint.
-                .overlay(Color.black.opacity(0.28))
+                // Already frosted by the renderer (Core Image); a light dark
+                // glass tint lets vibrant wallpaper light breathe through.
+                .overlay(Color.black.opacity(0.16))
         }
         .clipped()
     }

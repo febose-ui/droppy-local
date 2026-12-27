@@ -61,18 +61,18 @@ extension IslandClipboardView {
                     let useGlass = !reduceTransparency && !snapshotReduceTransparency
                     ZStack {
                         if useGlass {
-                            shape.fill(.ultraThinMaterial)
-                            shape.fill(DroppyUI.Palette.deepCardSurface.opacity(0.66))
+                            shape.fill(DroppyUI.Palette.deepCardSurface.opacity(0.28))
+                            shape.fill(Color.white.opacity(kind == .code ? 0.04 : 0.06))
                         } else {
                             shape.fill(DroppyUI.Palette.deepCardSurface)
                         }
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: Color.white.opacity(useGlass ? (kind == .code ? 0.065 : 0.095) : 0.045), location: 0),
-                                    .init(color: Color.white.opacity(useGlass ? 0.02 : 0.01), location: 0.38),
-                                    .init(color: Color.clear, location: 0.72),
-                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0), location: 1),
+                                    .init(color: Color.white.opacity(useGlass ? (kind == .code ? 0.09 : 0.13) : 0.045), location: 0),
+                                    .init(color: Color.white.opacity(useGlass ? 0.03 : 0.01), location: 0.34),
+                                    .init(color: Color.clear, location: 0.68),
+                                    .init(color: Color.white.opacity(useGlass ? 0.04 : 0), location: 1),
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing

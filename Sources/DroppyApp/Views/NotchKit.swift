@@ -292,8 +292,11 @@ struct NotchSurface: ViewModifier {
             .background {
                 ZStack {
                     if useGlass {
-                        shape.fill(.ultraThinMaterial)
-                        shape.fill(Color(hex: "#0A0B10").opacity(highlighted ? 0.62 : 0.56))
+                        // Airy translucent Liquid Glass: light enough for the refracted
+                        // desktop behind the shell to glow through, smoked just enough
+                        // for crisp white typography.
+                        shape.fill(Color(hex: "#0A0C12").opacity(highlighted ? 0.28 : 0.22))
+                        shape.fill(Color.white.opacity(highlighted ? 0.085 : 0.055))
                     } else {
                         shape.fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.90 : 0.84))
                     }
@@ -301,23 +304,23 @@ struct NotchSurface: ViewModifier {
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: base.opacity(0.20), location: 0),
-                                    .init(color: base.opacity(0.07), location: 0.55),
-                                    .init(color: base.opacity(0.03), location: 1),
+                                    .init(color: base.opacity(0.26), location: 0),
+                                    .init(color: base.opacity(0.11), location: 0.50),
+                                    .init(color: base.opacity(0.05), location: 1),
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                     } else {
-                        // Diagonal top specular highlight + gentle bottom edge lift.
+                        // Diagonal top specular highlight + gentle bottom refraction lift.
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: Color.white.opacity(useGlass ? 0.095 : 0.05), location: 0),
-                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0.015), location: 0.35),
-                                    .init(color: Color.clear, location: 0.72),
-                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0), location: 1),
+                                    .init(color: Color.white.opacity(useGlass ? 0.13 : 0.05), location: 0),
+                                    .init(color: Color.white.opacity(useGlass ? 0.035 : 0.015), location: 0.30),
+                                    .init(color: Color.clear, location: 0.68),
+                                    .init(color: Color.white.opacity(useGlass ? 0.04 : 0), location: 1),
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing

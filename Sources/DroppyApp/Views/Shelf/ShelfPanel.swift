@@ -186,16 +186,16 @@ struct ShelfPanel: View {
                 endPoint: .bottom
             )
             if finish.isGlass {
-                // Balanced readability veil so Liquid Glass refracts clearly while text stays crisp.
-                DroppyUI.Palette.shelfGlassFloor.opacity(0.36)
+                // Light smoked floor so true Liquid Glass refracts cleanly while text stays crisp.
+                DroppyUI.Palette.shelfGlassFloor.opacity(0.14)
                     .allowsHitTesting(false)
-                // Soft inner glass sheen catching overhead light under the notch melt.
+                // Crystalline overhead glass sheen under the notch melt + lower rim bounce.
                 LinearGradient(
                     stops: [
-                        .init(color: .clear, location: 0.12),
-                        .init(color: .white.opacity(0.065), location: 0.28),
-                        .init(color: .clear, location: 0.62),
-                        .init(color: .white.opacity(0.045), location: 1),
+                        .init(color: .clear, location: 0.10),
+                        .init(color: .white.opacity(0.11), location: 0.24),
+                        .init(color: .clear, location: 0.56),
+                        .init(color: .white.opacity(0.07), location: 1),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -336,10 +336,15 @@ struct ShelfPanel: View {
             ZStack {
                 if effectiveGlass {
                     GlassBackdrop(cornerRadius: PagerStyle.shapeCorner)
-                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.48))
+                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.24))
                     pagerShape.fill(
                         LinearGradient(
-                            colors: [.white.opacity(0.11), .clear, .white.opacity(0.03)],
+                            stops: [
+                                .init(color: .white.opacity(0.18), location: 0),
+                                .init(color: .white.opacity(0.04), location: 0.38),
+                                .init(color: .clear, location: 0.72),
+                                .init(color: .white.opacity(0.06), location: 1),
+                            ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
