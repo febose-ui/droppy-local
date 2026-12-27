@@ -12,6 +12,8 @@ import XCTest
 final class CoverageBehaviorTests: XCTestCase {
     private func liveCenter() -> LiveActivityCenter {
         let defaults = TestDefaults.make().defaults
+        // Keep unit tests deterministic even when the owner has a fullscreen app open.
+        defaults.set("Show all", forKey: SettingsKey.liveFullscreen)
         for key in [LiveActivityKeys.downloads, LiveActivityKeys.bluetoothBattery,
                     LiveActivityKeys.screenRecording, LiveActivityKeys.wifiName] {
             defaults.set(true, forKey: LiveActivityKeys.full(key))

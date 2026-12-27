@@ -409,9 +409,19 @@ struct IslandClipboardView: View {
                 }
                 .accessibilityLabel(L10n.s("Search clips"))
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5.5)
-        .notchSurface(tint: searchFocused ? Self.tint : nil, highlighted: searchFocused, corner: 9)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 6)
+        .background {
+            Capsule(style: .continuous)
+                .fill(Color.black.opacity(searchFocused ? 0.38 : 0.28))
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            searchFocused ? LiquidGlassRim.pill(tint: Self.tint) : LiquidGlassRim.card(),
+                            lineWidth: 0.6
+                        )
+                }
+        }
         .animation(ListMotion.animation(.easeOut(duration: 0.14), reduceMotion: reduceMotion), value: searchFocused)
     }
 

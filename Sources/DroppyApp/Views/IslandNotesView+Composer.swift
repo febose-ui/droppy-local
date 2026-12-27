@@ -86,9 +86,19 @@ extension IslandNotesView {
                 .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(height: 36)
-        .notchSurface(tint: editing == .draft ? DroppyUI.caution : nil, highlighted: editing == .draft, corner: 11)
+        .background {
+            Capsule(style: .continuous)
+                .fill(Color.black.opacity(editing == .draft ? 0.36 : 0.26))
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            editing == .draft ? LiquidGlassRim.pill(tint: DroppyUI.caution) : LiquidGlassRim.card(),
+                            lineWidth: 0.6
+                        )
+                }
+        }
         .animation(ListMotion.animation(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: editing == .draft)
         .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: trimmedDraft.isEmpty)
         .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: draftMatch?.phrase)
@@ -141,9 +151,19 @@ extension IslandNotesView {
                 .accessibilityLabel(L10n.s("Clear search"))
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(height: 30)
-        .notchSurface(tint: editing == .search ? DroppyUI.caution : nil, highlighted: editing == .search, corner: 10)
+        .background {
+            Capsule(style: .continuous)
+                .fill(Color.black.opacity(editing == .search ? 0.36 : 0.26))
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            editing == .search ? LiquidGlassRim.pill(tint: DroppyUI.caution) : LiquidGlassRim.card(),
+                            lineWidth: 0.6
+                        )
+                }
+        }
     }
 
     var emptyState: some View {

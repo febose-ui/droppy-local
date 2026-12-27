@@ -187,20 +187,29 @@ extension DropRecipesQuickView {
                 }
 
                 Button(action: onOpenSettings) {
-                    Text(L10n.s("Open Recipe Editor…"))
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(DroppyUI.Palette.usageInk)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 26)
-                        .background(
-                            LinearGradient(
-                                colors: [DroppyUI.mint, DroppyUI.mint.opacity(0.86)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            in: Capsule(style: .continuous)
-                        )
-                        .contentShape(Capsule())
+                    HStack(spacing: 5) {
+                        Text(L10n.s("Open Recipe Editor…"))
+                            .font(DroppyUI.bodyFont(.semibold))
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(colorScheme == .dark ? .white : Color.primary)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 27)
+                    .background {
+                        if colorScheme == .dark {
+                            Color.clear.liquidGlassPill(in: Capsule(style: .continuous), tint: DroppyUI.amber, interactive: true, darkVeil: 0.22)
+                        } else {
+                            Capsule(style: .continuous)
+                                .fill(DroppyUI.amber.opacity(0.16))
+                                .overlay {
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(DroppyUI.amber.opacity(0.42), lineWidth: 0.75)
+                                }
+                        }
+                    }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -228,20 +237,29 @@ extension DropRecipesQuickView {
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(action: onOpenSettings) {
-                    Text(L10n.s("Open Recipe Editor…"))
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(DroppyUI.Palette.usageInk)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 26)
-                        .background(
-                            LinearGradient(
-                                colors: [DroppyUI.mint, DroppyUI.mint.opacity(0.86)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            in: Capsule(style: .continuous)
-                        )
-                        .contentShape(Capsule())
+                    HStack(spacing: 5) {
+                        Text(L10n.s("Open Recipe Editor…"))
+                            .font(DroppyUI.bodyFont(.semibold))
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(colorScheme == .dark ? .white : Color.primary)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 27)
+                    .background {
+                        if colorScheme == .dark {
+                            Color.clear.liquidGlassPill(in: Capsule(style: .continuous), tint: DroppyUI.mint, interactive: true, darkVeil: 0.22)
+                        } else {
+                            Capsule(style: .continuous)
+                                .fill(DroppyUI.mint.opacity(0.18))
+                                .overlay {
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(DroppyUI.mint.opacity(0.45), lineWidth: 0.75)
+                                }
+                        }
+                    }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .frame(maxWidth: .infinity, alignment: .leading)

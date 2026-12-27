@@ -238,9 +238,23 @@ struct IslandHomeworkView: View {
                 .frame(height: 30)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(minHeight: 30)
-        .notchSurface(tint: composing ? DroppyUI.amber : nil, highlighted: composing, corner: 10)
+        .background {
+            if Self.composerStacks() {
+                Color.clear.notchSurface(tint: composing ? DroppyUI.amber : nil, highlighted: composing, corner: 14)
+            } else {
+                Capsule(style: .continuous)
+                    .fill(Color.black.opacity(composing ? 0.36 : 0.26))
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .strokeBorder(
+                                composing ? LiquidGlassRim.pill(tint: DroppyUI.amber) : LiquidGlassRim.card(),
+                                lineWidth: 0.6
+                            )
+                    }
+            }
+        }
         .onChange(of: draft) { _, _ in island.lastInteraction = Date() }
         // Typing a task with the pointer off the panel used to let the island
         // collapse and take the half-typed task with it; every other field

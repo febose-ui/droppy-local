@@ -156,7 +156,10 @@ extension SnapshotRenderer {
         let input = CIImage(cgImage: cg)
         let output = input.clampedToExtent()
             .applyingGaussianBlur(sigma: Double(cg.width) / image.size.width * 14)
-            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.4])
+            .applyingFilter("CIColorControls", parameters: [
+                kCIInputSaturationKey: 1.65,
+                kCIInputBrightnessKey: 0.02,
+            ])
             .cropped(to: input.extent)
         guard let result = ciContext.createCGImage(output, from: input.extent) else { return nil }
         return NSImage(cgImage: result, size: image.size)

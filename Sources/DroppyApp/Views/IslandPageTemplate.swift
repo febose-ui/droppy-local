@@ -54,19 +54,50 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     }
 
     /// The leading mark always occupies the same column, whether it is a live
-    /// mood orb or the page's colour pip, so titles do not shift between tabs.
+    /// mood orb or a translucent Liquid Glass icon squircle, so titles never
+    /// shift between tabs.
     @ViewBuilder
     private var headerMark: some View {
         if let headerOrb {
             MoodOrb(mood: headerOrb, size: 13)
         } else {
-            // A small colour signature, so each page has its own accent
-            // even where there is no live mood orb to show.
-            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                .fill(LinearGradient(colors: [iconTint, iconTint.opacity(0.35)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: 4, height: 15)
-                .shadow(color: iconTint.opacity(0.45), radius: 4, y: 0)
+            let badgeShape = RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+            ZStack {
+                badgeShape
+                    .fill(
+                        LinearGradient(
+                            colors: [iconTint.opacity(0.32), iconTint.opacity(0.14)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                badgeShape
+                    .fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(0.24), location: 0),
+                                .init(color: .clear, location: 0.45),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                badgeShape
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.42), iconTint.opacity(0.34), .white.opacity(0.12)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.6
+                    )
+                Image(systemName: icon)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(iconTint)
+            }
+            .frame(width: 24, height: 24)
+            .shadow(color: iconTint.opacity(0.30), radius: 6, y: 1)
+            .accessibilityHidden(true)
         }
     }
 

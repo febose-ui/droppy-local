@@ -14,13 +14,24 @@ struct LauncherCommandTile: View {
                 )
             }
         } label: {
-            CommandTileFrame(title: L10n.s("Pulse"), symbol: "bolt.fill", tint: DroppyUI.amber, badge: L10n.s("request")) {
-                Text(L10n.s("Quick launcher · open request sent"))
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .help(L10n.s("Quick launcher · open request sent"))
+            CommandTileFrame(title: L10n.s("Pulse"), symbol: "bolt.fill", tint: DroppyUI.amber) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.s("Quick launcher · open request sent"))
+                        .font(DroppyUI.bodyFont())
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(L10n.s("Quick launcher · open request sent"))
+                    HStack {
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DroppyUI.amber)
+                            .frame(width: 26, height: 26)
+                            .liquidGlassPill(in: Circle(), tint: DroppyUI.amber, interactive: false, darkVeil: 0.22)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
         }
         .buttonStyle(DroppyPressStyle())

@@ -328,17 +328,35 @@ struct CommandCenterBoard: View {
                             }
                         }
                     case .grid:
-                        LazyVGrid(
-                            columns: Array(repeating: GridItem(.flexible(), spacing: 8),
-                                           count: CommandCenterMetrics.gridColumns(scale: typeScale)),
-                            spacing: 8
-                        ) {
-                            ForEach(visibleTiles) { tile in
-                                CommandCenterTileView(tile: tile, store: store)
-                                    .id(tile)
+                        let cols = CommandCenterMetrics.gridColumns(scale: typeScale)
+                        if cols == 2, visibleTiles.count > 1, visibleTiles.count % 2 == 1, let trailing = visibleTiles.last {
+                            let paired = Array(visibleTiles.dropLast())
+                            VStack(spacing: 8) {
+                                LazyVGrid(
+                                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2),
+                                    spacing: 8
+                                ) {
+                                    ForEach(paired) { tile in
+                                        CommandCenterTileView(tile: tile, store: store)
+                                            .id(tile)
+                                    }
+                                }
+                                .environment(\.commandCenterFillTileHeight, true)
+                                CommandCenterTileView(tile: trailing, store: store)
+                                    .id(trailing)
                             }
+                        } else {
+                            LazyVGrid(
+                                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: cols),
+                                spacing: 8
+                            ) {
+                                ForEach(visibleTiles) { tile in
+                                    CommandCenterTileView(tile: tile, store: store)
+                                        .id(tile)
+                                }
+                            }
+                            .environment(\.commandCenterFillTileHeight, true)
                         }
-                        .environment(\.commandCenterFillTileHeight, true)
                     case .focus:
                         ScrollView(.horizontal, showsIndicators: false) {
                             LazyHStack(alignment: .top, spacing: 8) {

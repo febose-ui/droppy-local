@@ -214,9 +214,9 @@ struct NoteEditorCard: View {
                     if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].done.toggle() }
                 }
             } label: {
-                Image(systemName: item.done ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 12))
-                    .foregroundStyle(item.done ? DroppyUI.success : .white.opacity(0.4))
+                Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(item.done ? DroppyUI.success : .white.opacity(0.36))
                     .frame(width: 22, height: 24)
                     .contentShape(Rectangle())
             }

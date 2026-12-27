@@ -55,14 +55,15 @@ extension BasketContent {
                         .accessibilityHidden(true)
                 }
                 .font(DroppyUI.bodyFont(.medium))
-                .padding(.vertical, 4)
-                .padding(.horizontal, 8)
+                .foregroundStyle(.white.opacity(0.88))
+                .padding(.vertical, 5)
+                .padding(.horizontal, 11)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.black.opacity(0.26))
+                    Capsule(style: .continuous)
+                        .fill(Color.black.opacity(0.28))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5)
+                            Capsule(style: .continuous)
+                                .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.55)
                         }
                 )
             }
@@ -71,20 +72,26 @@ extension BasketContent {
             Button {
                 startReview(items: store.items, scope: .basket, label: L10n.s("Whole Basket"))
             } label: {
-                Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
-                    .font(DroppyUI.bodyFont(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .liquidGlassPill(
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous),
-                        tint: DroppyUI.mint,
-                        interactive: true,
-                        darkVeil: 0.16
-                    )
+                HStack(spacing: 6) {
+                    Image(systemName: "wand.and.sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DroppyUI.mint)
+                        .accessibilityHidden(true)
+                    Text(L10n.s("Review in Drop Recipes"))
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(.white)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .liquidGlassPill(
+                    in: Capsule(style: .continuous),
+                    tint: DroppyUI.mint,
+                    interactive: true,
+                    darkVeil: 0.22
+                )
             }
             .buttonStyle(DroppyPressStyle())
-            .modifier(HoverSheen(radius: 8, amount: 0.06))
-            .foregroundStyle(DroppyUI.mint)
+            .modifier(HoverSheen(radius: 99, amount: 0.06))
             .accessibilityLabel(L10n.s("Review in Drop Recipes"))
             .disabled(reviewInProgress)
             if reviewInProgress {

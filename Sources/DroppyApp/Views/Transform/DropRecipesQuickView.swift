@@ -222,6 +222,7 @@ struct DropRecipesQuickView: View {
                 Text(L10n.s("Run saved image batches without opening Settings."))
                     .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
+                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 6)
@@ -303,14 +304,19 @@ struct DropRecipesQuickView: View {
             .background {
                 if active {
                     if isDark {
-                        Color.clear.liquidGlassPill(in: Capsule(style: .continuous), tint: DroppyUI.mint, interactive: false, darkVeil: 0.12)
+                        ZStack {
+                            Color.clear.liquidGlassPill(in: Capsule(style: .continuous), tint: DroppyUI.mint, interactive: false, darkVeil: 0.16)
+                            Capsule(style: .continuous)
+                                .fill(Color.white.opacity(0.08))
+                        }
                     } else {
                         Capsule(style: .continuous)
-                            .fill(DropRecipeWorkflowUI.accent.opacity(0.18))
+                            .fill(Color.white.opacity(0.82))
                             .overlay {
                                 Capsule(style: .continuous)
-                                    .strokeBorder(DropRecipeWorkflowUI.accent.opacity(0.45), lineWidth: 0.85)
+                                    .strokeBorder(DropRecipeWorkflowUI.accent.opacity(0.35), lineWidth: 0.75)
                             }
+                            .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
                     }
                 }
             }

@@ -96,10 +96,10 @@ struct AttachmentChip: View {
                 .help(L10n.s("Remove from the note"))
             }
         }
-        .padding(.horizontal, 6)
-        .frame(height: 20)
+        .padding(.horizontal, 8)
+        .frame(height: 21)
         .frame(maxWidth: 160, alignment: .leading)
-        .background(DroppyUI.Palette.attachmentBlue.opacity(0.1), in: Capsule())
+        .liquidGlassPill(in: Capsule(style: .continuous), tint: DroppyUI.Palette.attachmentBlue, interactive: true, darkVeil: 0.24)
         .fixedSize(horizontal: true, vertical: false)
         .onHover { hovering = $0 }
     }

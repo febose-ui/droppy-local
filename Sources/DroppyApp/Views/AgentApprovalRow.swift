@@ -53,22 +53,27 @@ private struct ApprovalCommand: View {
 
     var body: some View {
         let shell = AlwaysAllowRule.isShell(request.tool)
-        Text((shell ? "$ " : "\(request.tool) \u{00B7} ") + request.command)
-            .font(NotchType.mono(11.5))
-            .foregroundStyle(DroppyUI.text.opacity(0.92))
-            .lineLimit(2)
-            .truncationMode(.middle)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, DroppyUI.Space.m)
-            .padding(.vertical, DroppyUI.Space.s + 1)
-            .background(Color.black.opacity(0.46), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-            }
-            .accessibilityLabel(L10n.f("Wants to run %@", request.command))
-            .help(request.command)
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(shell ? "$ " : "\(request.tool) \u{00B7} ")
+                .foregroundStyle(DroppyUI.amber.opacity(0.85))
+            Text(request.command)
+                .foregroundStyle(DroppyUI.text.opacity(0.95))
+        }
+        .font(NotchType.mono(11.5))
+        .lineLimit(2)
+        .truncationMode(.middle)
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DroppyUI.Space.m)
+        .padding(.vertical, DroppyUI.Space.s + 1)
+        .background(Color.black.opacity(0.38), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.55)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.f("Wants to run %@", request.command))
+        .help(request.command)
     }
 }
 
@@ -267,7 +272,7 @@ private struct ChoiceButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: 28)
             .background {
-                let shape = RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                let shape = Capsule(style: .continuous)
                 switch style {
                 case .allow:
                     ZStack {
@@ -280,20 +285,20 @@ private struct ChoiceButton: View {
                         )
                         shape.fill(
                             LinearGradient(
-                                colors: [.white.opacity(hovering ? 0.24 : 0.16), .clear],
+                                colors: [.white.opacity(hovering ? 0.28 : 0.20), .clear],
                                 startPoint: .top,
                                 endPoint: .center
                             )
                         )
                     }
-                    .shadow(color: AgentDisplayState.done.tint.opacity(0.22), radius: 6, y: 2)
+                    .shadow(color: AgentDisplayState.done.tint.opacity(0.28), radius: 8, y: 2)
                 case .always:
-                    Color.clear.liquidGlassPill(in: shape, interactive: true, darkVeil: hovering ? 0.22 : 0.30)
+                    Color.clear.liquidGlassPill(in: shape, interactive: true, darkVeil: hovering ? 0.18 : 0.24)
                 case .deny:
-                    Color.clear.liquidGlassPill(in: shape, tint: DroppyUI.test, interactive: true, darkVeil: hovering ? 0.24 : 0.34)
+                    Color.clear.liquidGlassPill(in: shape, tint: DroppyUI.test, interactive: true, darkVeil: hovering ? 0.20 : 0.28)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering = $0 }

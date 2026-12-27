@@ -186,17 +186,17 @@ struct ShelfPanel: View {
                 endPoint: .bottom
             )
             if finish.isGlass {
-                // Deep obsidian optical floor so true Liquid Glass refracts cleanly without milky haze.
-                DroppyUI.Palette.shelfGlassFloor.opacity(0.22)
+                // Translucent obsidian floor letting vibrant refracted light shine through.
+                DroppyUI.Palette.shelfGlassFloor.opacity(0.16)
                     .allowsHitTesting(false)
-                // Tight specular lip under the notch melt + whisper lower edge reflection.
+                // Curved meniscus sheen under the notch melt + lower rim caustic bounce.
                 LinearGradient(
                     stops: [
                         .init(color: .clear, location: 0.12),
-                        .init(color: .white.opacity(0.06), location: 0.20),
-                        .init(color: .clear, location: 0.36),
-                        .init(color: .clear, location: 0.90),
-                        .init(color: .white.opacity(0.035), location: 1),
+                        .init(color: .white.opacity(0.08), location: 0.20),
+                        .init(color: .clear, location: 0.34),
+                        .init(color: .clear, location: 0.88),
+                        .init(color: .white.opacity(0.055), location: 1),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -234,11 +234,9 @@ struct ShelfPanel: View {
         .overlay {
             if isDropTargeted {
                 outline.stroke(accent.opacity(0.8), lineWidth: 1.5)
-            } else if effectiveGlass {
-                // Whisper-thin specular edge so the glass silhouette gleams without chalky outlines.
-                outline.stroke(LiquidGlassRim.panel(), lineWidth: 0.5)
             } else {
-                outline.stroke(LiquidGlassRim.panel(), lineWidth: 0.5)
+                // Corner-focused specular glass edge.
+                outline.stroke(LiquidGlassRim.panel(), lineWidth: 0.75)
             }
         }
         .simultaneousGesture(
@@ -289,17 +287,14 @@ struct ShelfPanel: View {
     /// The pager's own numbers: one row of equal buttons, one selection cap,
     /// one hairline divider. Kept together so the bar stays one system.
     private enum PagerStyle {
-        static let rowInset: CGFloat = 3
+        static let rowInset: CGFloat = 5
         static let itemSpacing: CGFloat = 1
         static let iconSize: CGFloat = 11.5
         static let iconHeight: CGFloat = 14
         static let captionSize: CGFloat = 8.5
         static let minButtonWidth: CGFloat = 32
-        static let selectionCorner: CGFloat = 11
-        static let hoverCorner: CGFloat = 12
         static let dividerHeight: CGFloat = 14
         static let dividerInset: CGFloat = 2
-        static let shapeCorner: CGFloat = 15
     }
 
     @ViewBuilder
@@ -335,15 +330,16 @@ struct ShelfPanel: View {
         .background {
             ZStack {
                 if effectiveGlass {
-                    GlassBackdrop(cornerRadius: PagerStyle.shapeCorner)
-                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.38))
+                    GlassBackdrop(cornerRadius: ShelfMetrics.pagerHeight / 2)
+                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.30))
                     pagerShape.fill(
                         LinearGradient(
                             stops: [
-                                .init(color: .white.opacity(0.14), location: 0),
-                                .init(color: .clear, location: 0.24),
-                                .init(color: .clear, location: 0.86),
-                                .init(color: .white.opacity(0.035), location: 1),
+                                .init(color: .white.opacity(0.22), location: 0),
+                                .init(color: .white.opacity(0.04), location: 0.18),
+                                .init(color: .clear, location: 0.46),
+                                .init(color: .clear, location: 0.84),
+                                .init(color: .white.opacity(0.06), location: 1),
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -370,8 +366,9 @@ struct ShelfPanel: View {
         // never poke past the rounded ends.
         .clipShape(pagerShape)
         .overlay {
-            pagerShape.strokeBorder(LiquidGlassRim.panel(), lineWidth: 0.5)
+            pagerShape.strokeBorder(LiquidGlassRim.panel(), lineWidth: 0.75)
         }
+        .shadow(color: .black.opacity(0.32), radius: 14, y: 5)
         .environment(\.colorScheme, .dark)
     }
 
@@ -415,8 +412,8 @@ struct ShelfPanel: View {
         }.id(item.id)
     }
 
-    private var pagerShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: PagerStyle.shapeCorner, style: .continuous)
+    private var pagerShape: Capsule {
+        Capsule(style: .continuous)
     }
 
     private func pagerButton(id: String, symbol: String, title: String, caption: String, isActive: Bool, badge: Bool = false, tint: Color = DroppyUI.accent, spread: Bool = false, action: @escaping () -> Void) -> some View {
@@ -428,7 +425,7 @@ struct ShelfPanel: View {
                     .overlay(alignment: .topTrailing) {
                         PagerBadgeDot(id: id, staticBadge: badge, store: store)
                     }
-                    .foregroundStyle(isActive ? tint : .white.opacity(0.62))
+                    .foregroundStyle(isActive ? tint : .white.opacity(0.66))
                 // Captions drop out at large Dynamic Type sizes: eight scaled
                 // captions cannot fit the fixed-width pager. The icons carry the
                 // meaning and the accessibility label keeps the caption regardless.
@@ -439,22 +436,21 @@ struct ShelfPanel: View {
                         .minimumScaleFactor(0.82)
                         .truncationMode(.tail)
                         .allowsTightening(true)
-                        .foregroundStyle(isActive ? .white : .white.opacity(0.62))
+                        .foregroundStyle(isActive ? .white : .white.opacity(0.64))
                 }
             }
             .padding(.horizontal, 2)
             .frame(minWidth: PagerStyle.minButtonWidth, maxWidth: spread ? .infinity : nil)
-            .frame(height: ShelfMetrics.pagerHeight - 6)
+            .frame(height: ShelfMetrics.pagerHeight - 8)
             .background {
                 if isActive {
-                    let selectionShape = RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
                     Color.clear
-                        .liquidGlassPill(in: selectionShape, tint: tint, interactive: false, darkVeil: 0.14)
+                        .liquidGlassPill(in: Capsule(style: .continuous), tint: tint, interactive: false, darkVeil: 0.16)
                         .matchedGeometryEffect(id: "pagerSelection", in: pagerSelection)
                 }
             }
-            .modifier(HoverSheen(radius: PagerStyle.hoverCorner, amount: isActive ? 0 : 0.05))
-            .contentShape(Rectangle())
+            .modifier(HoverSheen(radius: 99, amount: isActive ? 0 : 0.06))
+            .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(IslandAccessibility.pager(caption: caption, badge: badge))

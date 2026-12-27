@@ -14,8 +14,8 @@ enum NotchMetrics {
     static let headerHeight: CGFloat = 34
     /// The leading mark's slot. An orb page and a pip page keep the same
     /// column, so every page title starts on the same x.
-    static let headerMarkSlot: CGFloat = 20
-    static let headerSpacing: CGFloat = 8
+    static let headerMarkSlot: CGFloat = 24
+    static let headerSpacing: CGFloat = 9
     static let headerTitleSize: CGFloat = 15.5
     static let headerSubtitleSize: CGFloat = 9.5
     /// The subtitle's line is reserved even when a page has none, so the
@@ -28,7 +28,7 @@ enum NotchMetrics {
     static let hairlineWidth: CGFloat = 0.5
     static let hairlineOpacity: Double = 0.11
     static let surfaceCorner: CGFloat = DroppyUI.rTile
-    static let surfaceStroke: CGFloat = 0.5
+    static let surfaceStroke: CGFloat = 0.6
     static let cardPadding: CGFloat = 12
 }
 
@@ -292,10 +292,9 @@ struct NotchSurface: ViewModifier {
             .background {
                 ZStack {
                     if useGlass {
-                        // Deep translucent obsidian Liquid Glass: zero milky white
-                        // wash, letting refracted desktop colour breathe beneath
-                        // razor-sharp typography.
-                        shape.fill(Color(hex: "#06070B").opacity(highlighted ? 0.44 : 0.34))
+                        // Translucent obsidian Liquid Glass lens: crisp clarity,
+                        // vibrant refracted desktop beneath, razor-sharp text.
+                        shape.fill(Color(hex: "#080A10").opacity(highlighted ? 0.38 : 0.28))
                     } else {
                         shape.fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.90 : 0.84))
                     }
@@ -303,24 +302,24 @@ struct NotchSurface: ViewModifier {
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: base.opacity(0.20), location: 0),
-                                    .init(color: base.opacity(0.08), location: 0.48),
-                                    .init(color: base.opacity(0.03), location: 1),
+                                    .init(color: base.opacity(0.24), location: 0),
+                                    .init(color: base.opacity(0.10), location: 0.45),
+                                    .init(color: base.opacity(0.04), location: 1),
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                     } else {
-                        // Razor-tight top-edge specular lip only (no mid-card haze).
+                        // Curved meniscus top specular glint + faint bottom caustic lift.
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: Color.white.opacity(useGlass ? 0.09 : 0.04), location: 0),
-                                    .init(color: Color.white.opacity(useGlass ? 0.02 : 0.01), location: 0.08),
-                                    .init(color: Color.clear, location: 0.22),
+                                    .init(color: Color.white.opacity(useGlass ? 0.13 : 0.04), location: 0),
+                                    .init(color: Color.white.opacity(useGlass ? 0.03 : 0.01), location: 0.07),
+                                    .init(color: Color.clear, location: 0.20),
                                     .init(color: Color.clear, location: 0.88),
-                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0), location: 1),
+                                    .init(color: Color.white.opacity(useGlass ? 0.04 : 0), location: 1),
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
