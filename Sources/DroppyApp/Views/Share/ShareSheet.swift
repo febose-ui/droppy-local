@@ -165,7 +165,7 @@ struct ShareSheet: View {
             LiquidGlassPanelSurface(
                 cornerRadius: DroppyUI.rPanel,
                 tint: DroppyUI.accent,
-                veilOpacity: 0.38,
+                veilOpacity: 0.44,
                 opaqueFill: DroppyUI.window
             )
         }

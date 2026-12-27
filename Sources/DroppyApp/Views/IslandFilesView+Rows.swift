@@ -175,24 +175,23 @@ extension IslandFilesView {
             quickLookButton(item, url: url)
             actionMenu(item, url: url, batchSelected: batchSelected)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .notchSurface(tint: selected ? Self.tint : nil, highlighted: selected, corner: 11)
-        .modifier(HoverSheen(radius: 11, amount: 0.05))
-        .overlay {
-            if selected || missing {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(selected ? Self.tint.opacity(0.75) : DroppyUI.amber.opacity(0.35),
-                                  lineWidth: selected ? 1 : 0.75)
-                    .allowsHitTesting(false)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background {
+            if selected {
+                Self.tint.opacity(0.14)
+            } else if missing {
+                DroppyUI.amber.opacity(0.08)
             }
         }
+        .modifier(HoverSheen(radius: 0, amount: 0.05))
         .overlay(alignment: .leading) {
             if selected {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                     .fill(Self.tint)
-                    .frame(width: 3)
+                    .frame(width: 2.5)
                     .padding(.vertical, 7)
+                    .padding(.leading, 2)
                     .allowsHitTesting(false)
             }
         }
@@ -267,10 +266,10 @@ extension IslandFilesView {
             FilePreviewWindow.shared.show(url)
         } label: {
             Image(systemName: "eye")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.82))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.65))
                 .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
-                .liquidGlassPill(in: Circle(), interactive: true, darkVeil: 0.18)
+                .modifier(HoverSheen(radius: 14, amount: 0.09))
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())

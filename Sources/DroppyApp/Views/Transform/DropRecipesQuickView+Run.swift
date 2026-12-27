@@ -5,7 +5,7 @@ import SwiftUI
 extension DropRecipesQuickView {
     @ViewBuilder
     var runContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             if !session.phase.isRunning {
                 DropRecipeTransferCard(session: session)
                 DropRecipeSavedDraftCard(session: session)

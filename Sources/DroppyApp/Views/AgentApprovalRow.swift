@@ -62,9 +62,10 @@ private struct ApprovalCommand: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, DroppyUI.Space.m)
             .padding(.vertical, DroppyUI.Space.s + 1)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .background(Color.black.opacity(0.46), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
             }
             .accessibilityLabel(L10n.f("Wants to run %@", request.command))
             .help(request.command)
@@ -126,9 +127,11 @@ private struct ApprovalKeys: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .strokeBorder(DroppyUI.amber.opacity(focused ? 0.7 : 0.3), lineWidth: 1)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: focused)
+                if focused {
+                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                        .strokeBorder(DroppyUI.amber.opacity(0.65), lineWidth: 0.75)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: focused)
+                }
             }
             .focusable()
             .focusEffectDisabled()
@@ -277,25 +280,17 @@ private struct ChoiceButton: View {
                         )
                         shape.fill(
                             LinearGradient(
-                                colors: [.white.opacity(hovering ? 0.28 : 0.18), .clear],
+                                colors: [.white.opacity(hovering ? 0.24 : 0.16), .clear],
                                 startPoint: .top,
                                 endPoint: .center
                             )
                         )
-                        shape.strokeBorder(
-                            LinearGradient(
-                                colors: [.white.opacity(0.45), .white.opacity(0.10)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 0.75
-                        )
                     }
-                    .shadow(color: AgentDisplayState.done.tint.opacity(0.24), radius: 6, y: 2)
+                    .shadow(color: AgentDisplayState.done.tint.opacity(0.22), radius: 6, y: 2)
                 case .always:
-                    Color.clear.liquidGlassPill(in: shape, interactive: true, darkVeil: hovering ? 0.12 : 0.18)
+                    Color.clear.liquidGlassPill(in: shape, interactive: true, darkVeil: hovering ? 0.22 : 0.30)
                 case .deny:
-                    Color.clear.liquidGlassPill(in: shape, tint: DroppyUI.test, interactive: true, darkVeil: hovering ? 0.14 : 0.22)
+                    Color.clear.liquidGlassPill(in: shape, tint: DroppyUI.test, interactive: true, darkVeil: hovering ? 0.24 : 0.34)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))

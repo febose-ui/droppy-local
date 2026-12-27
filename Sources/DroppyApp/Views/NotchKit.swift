@@ -28,7 +28,7 @@ enum NotchMetrics {
     static let hairlineWidth: CGFloat = 0.5
     static let hairlineOpacity: Double = 0.11
     static let surfaceCorner: CGFloat = DroppyUI.rTile
-    static let surfaceStroke: CGFloat = 0.75
+    static let surfaceStroke: CGFloat = 0.5
     static let cardPadding: CGFloat = 12
 }
 
@@ -292,11 +292,10 @@ struct NotchSurface: ViewModifier {
             .background {
                 ZStack {
                     if useGlass {
-                        // Airy translucent Liquid Glass: light enough for the refracted
-                        // desktop behind the shell to glow through, smoked just enough
-                        // for crisp white typography.
-                        shape.fill(Color(hex: "#0A0C12").opacity(highlighted ? 0.28 : 0.22))
-                        shape.fill(Color.white.opacity(highlighted ? 0.085 : 0.055))
+                        // Deep translucent obsidian Liquid Glass: zero milky white
+                        // wash, letting refracted desktop colour breathe beneath
+                        // razor-sharp typography.
+                        shape.fill(Color(hex: "#06070B").opacity(highlighted ? 0.44 : 0.34))
                     } else {
                         shape.fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.90 : 0.84))
                     }
@@ -304,26 +303,27 @@ struct NotchSurface: ViewModifier {
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: base.opacity(0.26), location: 0),
-                                    .init(color: base.opacity(0.11), location: 0.50),
-                                    .init(color: base.opacity(0.05), location: 1),
+                                    .init(color: base.opacity(0.20), location: 0),
+                                    .init(color: base.opacity(0.08), location: 0.48),
+                                    .init(color: base.opacity(0.03), location: 1),
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                     } else {
-                        // Diagonal top specular highlight + gentle bottom refraction lift.
+                        // Razor-tight top-edge specular lip only (no mid-card haze).
                         shape.fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: Color.white.opacity(useGlass ? 0.13 : 0.05), location: 0),
-                                    .init(color: Color.white.opacity(useGlass ? 0.035 : 0.015), location: 0.30),
-                                    .init(color: Color.clear, location: 0.68),
-                                    .init(color: Color.white.opacity(useGlass ? 0.04 : 0), location: 1),
+                                    .init(color: Color.white.opacity(useGlass ? 0.09 : 0.04), location: 0),
+                                    .init(color: Color.white.opacity(useGlass ? 0.02 : 0.01), location: 0.08),
+                                    .init(color: Color.clear, location: 0.22),
+                                    .init(color: Color.clear, location: 0.88),
+                                    .init(color: Color.white.opacity(useGlass ? 0.025 : 0), location: 1),
                                 ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+                                startPoint: .top,
+                                endPoint: .bottom
                             )
                         )
                     }

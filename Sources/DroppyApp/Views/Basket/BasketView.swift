@@ -73,7 +73,7 @@ struct BasketContent: View {
             LiquidGlassPanelSurface(
                 cornerRadius: 24,
                 tint: isDropTargeted ? DroppyUI.accent : nil,
-                veilOpacity: 0.38,
+                veilOpacity: 0.44,
                 opaqueFill: DroppyUI.Palette.canvasBlack,
                 rimAccent: isDropTargeted ? DroppyUI.accent : nil
             )

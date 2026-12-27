@@ -12,8 +12,8 @@ extension BasketContent {
                     style: StrokeStyle(lineWidth: 1.25, dash: isDropTargeted ? [] : [6, 5])
                 )
             } else {
-                well.fill(Color.black.opacity(0.14))
-                well.strokeBorder(LiquidGlassRim.card(), lineWidth: 0.75)
+                well.fill(Color.black.opacity(0.24))
+                well.strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5)
             }
             if store.items.isEmpty { emptyState } else { files }
             if let dropResult {

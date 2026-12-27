@@ -56,8 +56,15 @@ extension BasketContent {
                 }
                 .font(DroppyUI.bodyFont(.medium))
                 .padding(.vertical, 4)
-                .padding(.horizontal, 7)
-                .notchSurface(corner: 8)
+                .padding(.horizontal, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.black.opacity(0.26))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5)
+                        }
+                )
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.s("Choose recipe"))

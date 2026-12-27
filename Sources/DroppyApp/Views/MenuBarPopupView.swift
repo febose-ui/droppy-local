@@ -79,7 +79,7 @@ struct MenuBarPopupView: View {
             LiquidGlassPanelSurface(
                 cornerRadius: 22,
                 tint: store.accentColor,
-                veilOpacity: 0.38,
+                veilOpacity: 0.44,
                 opaqueFill: DroppyUI.window
             )
         }
@@ -189,10 +189,10 @@ struct MenuBarPopupView: View {
                 .padding(.vertical, 9)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(Color.black.opacity(0.66))
+                        .fill(Color.black.opacity(0.76))
                         .overlay {
                             Capsule(style: .continuous)
-                                .strokeBorder(LiquidGlassRim.pill(), lineWidth: 0.75)
+                                .strokeBorder(LiquidGlassRim.pill(), lineWidth: 0.5)
                         }
                 )
             }

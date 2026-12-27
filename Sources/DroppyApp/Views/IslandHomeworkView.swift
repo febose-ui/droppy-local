@@ -136,7 +136,7 @@ struct IslandHomeworkView: View {
             .padding(.vertical, 4)
             .background(DroppyUI.amber.opacity(showTonight ? 0.9 : 0.14), in: Capsule())
             .overlay {
-                Capsule().strokeBorder(DroppyUI.amber.opacity(showTonight ? 0 : 0.2), lineWidth: 1)
+                Capsule().strokeBorder(DroppyUI.amber.opacity(showTonight ? 0 : 0.22), lineWidth: 0.5)
             }
             .clipShape(Capsule())
             .frame(minHeight: 28)

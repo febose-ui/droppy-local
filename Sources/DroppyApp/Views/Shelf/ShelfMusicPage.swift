@@ -139,7 +139,7 @@ struct ShelfMusicPage: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.85)
+                        .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.5)
                 }
                 .shadow(color: (player.source != nil ? tint : DroppyUI.Palette.scheduleBlue).opacity(player.isPlaying ? 0.48 : 0.28), radius: 12, y: 4)
                 // Paused, the artwork settles back a little, as in Music itself.

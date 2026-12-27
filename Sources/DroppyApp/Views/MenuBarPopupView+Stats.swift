@@ -52,7 +52,7 @@ struct MenuBarStatsStrip: View {
     private func cpuItem(percent: Int) -> some View {
         statItem(
             icon: "cpu",
-            tint: accentColor,
+            tint: DroppyUI.textSecondary,
             text: L10n.f("%lld%% CPU", percent)
         )
     }
@@ -60,7 +60,7 @@ struct MenuBarStatsStrip: View {
     private var memoryItem: some View {
         statItem(
             icon: "memorychip",
-            tint: DroppyUI.activity,
+            tint: DroppyUI.textSecondary,
             text: stats.memory.formatted
         )
     }

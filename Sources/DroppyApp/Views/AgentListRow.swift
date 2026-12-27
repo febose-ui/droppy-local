@@ -90,18 +90,10 @@ struct AgentSectionHeading: View {
                                 )
                                 Capsule().fill(
                                     LinearGradient(
-                                        colors: [.white.opacity(0.22), .clear],
+                                        colors: [.white.opacity(0.20), .clear],
                                         startPoint: .top,
                                         endPoint: .center
                                     )
-                                )
-                                Capsule().strokeBorder(
-                                    LinearGradient(
-                                        colors: [.white.opacity(0.45), .white.opacity(0.12)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 0.75
                                 )
                             }
                         }
@@ -208,26 +200,10 @@ struct AgentListRow: View {
     @State private var hovering = false
 
     var body: some View {
-        let quiet = row.state == .done || row.state == .observing
         Button(action: open) {
             AgentRowSummary(row: row, now: now)
                 .padding(DroppyUI.Space.m)
-                .notchSurface(tint: row.state.tint, highlighted: hovering)
-                .overlay(alignment: .leading) {
-                    if !quiet {
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(row.state.tint)
-                            .frame(width: 2.5, height: 26)
-                            .shadow(color: row.state.tint.opacity(0.5), radius: 4)
-                            .padding(.leading, 3)
-                    }
-                }
-                .overlay {
-                    if row.state == .errored {
-                        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                            .strokeBorder(DroppyUI.test.opacity(0.38), lineWidth: 1)
-                    }
-                }
+                .notchSurface(tint: row.state.tint, highlighted: hovering || row.state == .errored)
                 .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())

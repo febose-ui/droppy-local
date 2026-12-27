@@ -183,9 +183,6 @@ struct WhatsNewView: View {
                     } else {
                         Capsule()
                             .fill(Color.accentColor)
-                            .overlay {
-                                Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
-                            }
                     }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -201,7 +198,7 @@ struct WhatsNewView: View {
                 LiquidGlassPanelSurface(
                     cornerRadius: 0,
                     tint: DroppyUI.accent,
-                    veilOpacity: 0.38,
+                    veilOpacity: 0.44,
                     opaqueFill: DroppyUI.window
                 )
             } else if flat {

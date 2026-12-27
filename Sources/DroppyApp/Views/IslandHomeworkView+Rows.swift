@@ -68,15 +68,30 @@ extension IslandHomeworkView {
                                 .padding(.vertical, 6)
                         }
                     }
-                    ForEach(snapshot.flatRows) { item in
+                    let flatRows = snapshot.flatRows
+                    ForEach(Array(flatRows.enumerated()), id: \.element.id) { index, item in
                         switch item {
                         case .header(let bucket, let count):
                             sectionHeader(L10n.s(bucket.title), count: count,
-                                          tint: bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary)
+                                          tint: bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary,
+                                          isFirst: index == 0)
                                 .transition(ListMotion.fade)
                         case .entry(let entry):
-                            row(entry, now: now)
-                                .transition(ListMotion.row)
+                            let showDivider: Bool = {
+                                guard index > 0, case .entry(let prev) = flatRows[index - 1] else { return false }
+                                let prevOverdue = HomeworkBoard.rowUrgency(isDone: store.isDone(prev), due: prev.start, now: now) == .overdue
+                                let currOverdue = HomeworkBoard.rowUrgency(isDone: store.isDone(entry), due: entry.start, now: now) == .overdue
+                                return !prevOverdue && !currOverdue
+                            }()
+                            VStack(spacing: 0) {
+                                if showDivider {
+                                    NotchHairline()
+                                        .padding(.leading, 38)
+                                        .padding(.trailing, 8)
+                                }
+                                row(entry, now: now)
+                            }
+                            .transition(ListMotion.row)
                         }
                     }
                     if !snapshot.done.isEmpty {
@@ -100,9 +115,17 @@ extension IslandHomeworkView {
                         .accessibilityValue(showDone ? L10n.s("Expanded") : L10n.s("Collapsed"))
                         .padding(.top, 4)
                         if showDone {
-                            ForEach(snapshot.done.sorted { $0.start > $1.start }) {
-                                row($0, now: now)
-                                    .transition(ListMotion.row)
+                            let sortedDone = snapshot.done.sorted { $0.start > $1.start }
+                            ForEach(Array(sortedDone.enumerated()), id: \.element.id) { index, doneItem in
+                                VStack(spacing: 0) {
+                                    if index > 0 {
+                                        NotchHairline()
+                                            .padding(.leading, 38)
+                                            .padding(.trailing, 8)
+                                    }
+                                    row(doneItem, now: now)
+                                }
+                                .transition(ListMotion.row)
                             }
                         }
                     }
@@ -120,11 +143,12 @@ extension IslandHomeworkView {
         }
     }
 
-    private func sectionHeader(_ title: String, count: Int, tint: Color) -> some View {
+    private func sectionHeader(_ title: String, count: Int, tint: Color, isFirst: Bool = false) -> some View {
         sectionLabel(title, count: count, tint: tint)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 6)
-            .padding(.bottom, 1)
+            .padding(.top, isFirst ? 2 : 10)
+            .padding(.bottom, 3)
+            .padding(.horizontal, 4)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -185,7 +209,7 @@ extension IslandHomeworkView {
                 .buttonStyle(DroppyPressStyle())
             }
         }
-        .padding(.leading, 49)
+        .padding(.leading, 38)
         .padding(.trailing, 4)
         .padding(.top, 4)
         .padding(.bottom, 4)
@@ -204,7 +228,8 @@ extension IslandHomeworkView {
     /// brief is a real keyboard-focusable button. Keeping one layout prevents
     /// the accessible state from shifting or truncating text differently.
     private func titleAndDetail(item: CalendarEntry, subject: String, isDone: Bool, showsBrief: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let color = Color(hex: HomeworkBoard.colorHex(forSubject: subject))
+        return VStack(alignment: .leading, spacing: 2) {
             Text(item.homeworkDisplayTitle)
                 .font(DroppyUI.emphasisFont(.semibold))
                 .strikethrough(isDone)
@@ -215,6 +240,10 @@ extension IslandHomeworkView {
                 .fixedSize(horizontal: false, vertical: true)
                 .help(item.homeworkDisplayTitle)
             HStack(spacing: 5) {
+                Circle()
+                    .fill(color.opacity(isDone ? 0.35 : 0.92))
+                    .frame(width: 5.5, height: 5.5)
+                    .accessibilityHidden(true)
                 if item.isAssessment {
                     Text(L10n.s("TEST"))
                         .font(DroppyUI.captionFont(.bold))
@@ -253,12 +282,7 @@ extension IslandHomeworkView {
         let showsBrief = hasBrief && expandedBrief == item.id
 
         return VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 9) {
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(color.opacity(isDone ? 0.35 : 1))
-                .frame(width: 3, height: 26)
-                .shadow(color: color.opacity(isDone ? 0 : 0.4), radius: 4)
-
+        HStack(spacing: 8) {
             Button {
                 withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)) {
                     store.toggleHomeworkDone(item)
@@ -267,7 +291,7 @@ extension IslandHomeworkView {
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 15))
-                    .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
+                    .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.36))
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
@@ -325,10 +349,15 @@ extension IslandHomeworkView {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.vertical, 4)
-        .padding(.horizontal, 10)
-        .notchSurface(tint: isOverdue ? DroppyUI.test : nil, highlighted: isOverdue, corner: 10)
-        .modifier(HoverSheen(radius: 10, amount: 0.04))
+        .padding(.vertical, 5)
+        .padding(.horizontal, isOverdue ? 8 : 4)
+        .background {
+            if isOverdue {
+                Color.clear.notchSurface(tint: DroppyUI.test, highlighted: true, corner: 10)
+            }
+        }
+        .padding(.vertical, isOverdue ? 2 : 0)
+        .modifier(HoverSheen(radius: 10, amount: 0.055))
         .animation(ListMotion.animation(ListMotion.quick, reduceMotion: reduceMotion), value: hovered == item.id)
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }

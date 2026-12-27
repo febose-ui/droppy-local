@@ -87,15 +87,14 @@ struct NoteRow: View {
                 .allowsHitTesting(showsControls)
                 .accessibilityHidden(!showsControls)
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
         .padding(.horizontal, 10)
         .notchSurface(tint: isShown ? DroppyUI.caution : nil,
-                      highlighted: hovering || isSelected, corner: 12)
+                      highlighted: isShown || hovering || isSelected, corner: 12)
         .overlay {
-            if isSelected || isShown {
+            if isSelected {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : DroppyUI.caution.opacity(0.4),
-                                  lineWidth: 1)
+                    .strokeBorder(Color.white.opacity(0.32), lineWidth: 0.75)
             }
         }
         .onHover { hovering = $0 }

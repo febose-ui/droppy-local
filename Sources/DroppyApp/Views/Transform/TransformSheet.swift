@@ -38,7 +38,7 @@ struct TransformSheet: View {
             LiquidGlassPanelSurface(
                 cornerRadius: 16,
                 tint: DroppyUI.mint,
-                veilOpacity: 0.38,
+                veilOpacity: 0.44,
                 opaqueFill: DroppyUI.window
             )
         }
@@ -198,10 +198,10 @@ struct TransformSheet: View {
                     Color.clear.notchSurface()
                 } else {
                     RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous)
-                        .fill(Color.white.opacity(0.025))
+                        .fill(Color.black.opacity(0.18))
                         .overlay {
                             RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.6)
+                                .strokeBorder(Color.white.opacity(0.05), lineWidth: 0.5)
                         }
                 }
             }

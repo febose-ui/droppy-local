@@ -186,16 +186,17 @@ struct ShelfPanel: View {
                 endPoint: .bottom
             )
             if finish.isGlass {
-                // Light smoked floor so true Liquid Glass refracts cleanly while text stays crisp.
-                DroppyUI.Palette.shelfGlassFloor.opacity(0.14)
+                // Deep obsidian optical floor so true Liquid Glass refracts cleanly without milky haze.
+                DroppyUI.Palette.shelfGlassFloor.opacity(0.22)
                     .allowsHitTesting(false)
-                // Crystalline overhead glass sheen under the notch melt + lower rim bounce.
+                // Tight specular lip under the notch melt + whisper lower edge reflection.
                 LinearGradient(
                     stops: [
-                        .init(color: .clear, location: 0.10),
-                        .init(color: .white.opacity(0.11), location: 0.24),
-                        .init(color: .clear, location: 0.56),
-                        .init(color: .white.opacity(0.07), location: 1),
+                        .init(color: .clear, location: 0.12),
+                        .init(color: .white.opacity(0.06), location: 0.20),
+                        .init(color: .clear, location: 0.36),
+                        .init(color: .clear, location: 0.90),
+                        .init(color: .white.opacity(0.035), location: 1),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -234,11 +235,10 @@ struct ShelfPanel: View {
             if isDropTargeted {
                 outline.stroke(accent.opacity(0.8), lineWidth: 1.5)
             } else if effectiveGlass {
-                // Glass catches light on its lower edge and shoulders; a flat
-                // hairline would read as a sticker.
-                outline.stroke(LiquidGlassRim.panel(), lineWidth: 1)
+                // Whisper-thin specular edge so the glass silhouette gleams without chalky outlines.
+                outline.stroke(LiquidGlassRim.panel(), lineWidth: 0.5)
             } else {
-                outline.stroke(LiquidGlassRim.panel(), lineWidth: 0.85)
+                outline.stroke(LiquidGlassRim.panel(), lineWidth: 0.5)
             }
         }
         .simultaneousGesture(
@@ -336,14 +336,14 @@ struct ShelfPanel: View {
             ZStack {
                 if effectiveGlass {
                     GlassBackdrop(cornerRadius: PagerStyle.shapeCorner)
-                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.24))
+                    pagerShape.fill(DroppyUI.Palette.shelfPagerSurface.opacity(0.38))
                     pagerShape.fill(
                         LinearGradient(
                             stops: [
-                                .init(color: .white.opacity(0.18), location: 0),
-                                .init(color: .white.opacity(0.04), location: 0.38),
-                                .init(color: .clear, location: 0.72),
-                                .init(color: .white.opacity(0.06), location: 1),
+                                .init(color: .white.opacity(0.14), location: 0),
+                                .init(color: .clear, location: 0.24),
+                                .init(color: .clear, location: 0.86),
+                                .init(color: .white.opacity(0.035), location: 1),
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -370,7 +370,7 @@ struct ShelfPanel: View {
         // never poke past the rounded ends.
         .clipShape(pagerShape)
         .overlay {
-            pagerShape.strokeBorder(LiquidGlassRim.panel(), lineWidth: 0.85)
+            pagerShape.strokeBorder(LiquidGlassRim.panel(), lineWidth: 0.5)
         }
         .environment(\.colorScheme, .dark)
     }

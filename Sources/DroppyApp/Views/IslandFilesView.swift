@@ -237,40 +237,50 @@ struct IslandFilesView: View {
     }
 
     private func content(_ currentFiles: [ClipboardItem], fileIDs: [UUID]) -> some View {
-        VStack(spacing: 6) {
-            if !currentFiles.isEmpty { scopeStrip }
-            Group {
-                if clipboard.historyUnavailable {
-                    ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
-                } else if currentFiles.isEmpty {
-                    EmptyState(
-                        icon: "tray",
-                        title: L10n.s("No files today"),
-                        subtitle: L10n.s("Drop files here or on the notch for Clips.\nThe floating tray is separate from this list.")
-                    )
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 4) {
-                            ForEach(currentFiles) { item in
-                                fileRow(item)
-                                    .transition(ListMotion.row)
+        Group {
+            if clipboard.historyUnavailable {
+                ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
+            } else if currentFiles.isEmpty {
+                EmptyState(
+                    icon: "tray",
+                    title: L10n.s("No files today"),
+                    subtitle: L10n.s("Drop files here or on the notch for Clips.\nThe floating tray is separate from this list.")
+                )
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 8) {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(currentFiles.enumerated()), id: \.element.id) { index, item in
+                                VStack(spacing: 0) {
+                                    if index > 0 {
+                                        NotchHairline()
+                                            .padding(.leading, 56)
+                                            .padding(.trailing, 10)
+                                    }
+                                    fileRow(item)
+                                }
+                                .transition(ListMotion.row)
                             }
                         }
-                        .padding(2)
-                        .padding(.bottom, 20)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .notchSurface(corner: 14)
                         .listMotion(value: fileIDs)
+
+                        scopeStrip
+                            .opacity(0.75)
                     }
-                    .bottomScrollFade(18)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if !selectionOrder.isEmpty, !selectedFiles.isEmpty {
-                            selectionStrip
-                                .padding(.top, 4)
-                                .transition(selectionTransition)
-                        }
+                    .padding(.top, 2)
+                    .padding(.bottom, 20)
+                }
+                .bottomScrollFade(18)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !selectionOrder.isEmpty, !selectedFiles.isEmpty {
+                        selectionStrip
+                            .padding(.top, 4)
+                            .transition(selectionTransition)
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

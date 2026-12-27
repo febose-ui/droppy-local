@@ -30,7 +30,7 @@ public struct ScreenshotHUDView: View {
         .background {
             LiquidGlassPanelSurface(
                 cornerRadius: 22,
-                veilOpacity: 0.36,
+                veilOpacity: 0.42,
                 opaqueFill: DroppyUI.window
             )
             .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
@@ -56,7 +56,7 @@ public struct ScreenshotHUDView: View {
                 .fill(DroppyUI.Palette.hudSurface)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.75)
+                        .strokeBorder(LiquidGlassRim.card(), lineWidth: 0.5)
                 )
 
             if let img = monitor.latestScreenshot?.image {

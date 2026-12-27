@@ -76,7 +76,7 @@ struct DropRecipesQuickView: View {
             && !session.hasUnresolvedTransfer && session.draftState != .unreadable
     }
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     var displayPreferences = DroppyDisplayPreferences()
@@ -91,7 +91,7 @@ struct DropRecipesQuickView: View {
             Divider().opacity(0.25)
             ScrollViewReader { scrollProxy in
                 ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Color.clear.frame(height: 0).id("recentTop")
                         if let persistenceError = selectedTab == .recent
                             ? historyStore.editError ?? historyStore.runError : historyStore.runError {
@@ -107,7 +107,8 @@ struct DropRecipesQuickView: View {
                             recentContent
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
                 }
                 .onChange(of: jobScopeRequest) { _, request in
                     guard request != nil else { return }
@@ -127,7 +128,7 @@ struct DropRecipesQuickView: View {
                 LiquidGlassPanelSurface(
                     cornerRadius: 0,
                     tint: DroppyUI.mint,
-                    veilOpacity: 0.42,
+                    veilOpacity: 0.46,
                     opaqueFill: Color(nsColor: .windowBackgroundColor)
                 )
             } else if flat {
@@ -135,7 +136,7 @@ struct DropRecipesQuickView: View {
             } else {
                 ZStack {
                     GlassBackdrop(cornerRadius: 0)
-                    Color(nsColor: .windowBackgroundColor).opacity(0.80)
+                    Color(nsColor: .windowBackgroundColor).opacity(0.84)
                 }
             }
         }
@@ -208,7 +209,8 @@ struct DropRecipesQuickView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        let isDark = colorScheme == .dark
+        return HStack(spacing: 10) {
             Image(systemName: "wand.and.stars")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(DroppyUI.mint)
@@ -226,15 +228,30 @@ struct DropRecipesQuickView: View {
             Button(action: onOpenSettings) {
                 Label(L10n.s("Edit Recipes…"), systemImage: "slider.horizontal.3")
                     .font(DroppyUI.bodyFont(.medium))
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 26)
+                    .background {
+                        if isDark {
+                            Color.clear.liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.26)
+                        } else {
+                            Capsule(style: .continuous)
+                                .fill(Color.primary.opacity(0.06))
+                                .overlay {
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 0.75)
+                                }
+                        }
+                    }
+                    .contentShape(Capsule())
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(DroppyPressStyle())
             .help(L10n.s("Open Drop Recipes in Settings"))
             .accessibilityLabel(L10n.s("Edit recipes in Settings"))
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 28)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
     }
 
     private var tabBar: some View {
@@ -254,16 +271,16 @@ struct DropRecipesQuickView: View {
         .background {
             if isDark {
                 Capsule(style: .continuous)
-                    .fill(Color.black.opacity(0.22))
-                    .overlay { Capsule(style: .continuous).strokeBorder(LiquidGlassRim.card(), lineWidth: 0.7) }
+                    .fill(Color.black.opacity(0.34))
+                    .overlay { Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5) }
             } else {
                 Capsule(style: .continuous)
                     .fill(DropRecipeWorkflowUI.quietFill)
-                    .overlay { Capsule(style: .continuous).strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 0.85) }
+                    .overlay { Capsule(style: .continuous).strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 0.75) }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
     }
 
     private func tabButton(_ tab: Tab, title: String, symbol: String, shortcut: KeyEquivalent) -> some View {
@@ -307,7 +324,8 @@ struct DropRecipesQuickView: View {
     // MARK: - Footer status
 
     private var footerBar: some View {
-        HStack(spacing: 8) {
+        let isDark = colorScheme == .dark
+        return HStack(spacing: 8) {
             Circle()
                 .fill(footerStatus.tint)
                 .frame(width: 6, height: 6)
@@ -321,13 +339,31 @@ struct DropRecipesQuickView: View {
                 .accessibilityLabel(footerStatus.text)
             Spacer(minLength: 6)
             if let onClose {
-                Button(L10n.s("Close"), action: onClose)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help(L10n.s("Close"))
+                Button(action: onClose) {
+                    Text(L10n.s("Close"))
+                        .font(DroppyUI.bodyFont(.medium))
+                        .foregroundStyle(Color.primary)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 24)
+                        .background {
+                            if isDark {
+                                Color.clear.liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.26)
+                            } else {
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                                    .overlay {
+                                        Capsule(style: .continuous)
+                                            .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 0.75)
+                                    }
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help(L10n.s("Close"))
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.vertical, 8)
     }
 

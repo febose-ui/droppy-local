@@ -193,7 +193,7 @@ struct FloatingPlayerView: View {
                 LiquidGlassPanelSurface(
                     cornerRadius: model.size.cornerRadius,
                     tint: player.artworkTint ?? DroppyUI.Palette.scheduleBlue,
-                    veilOpacity: 0.36,
+                    veilOpacity: 0.42,
                     opaqueFill: Color.black
                 )
             }
@@ -323,17 +323,17 @@ struct FloatingPlayerView: View {
                     )
                 }
                 .overlay(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(.black.opacity(0.45))
-                        .frame(width: 22, height: 22)
+                    Circle()
+                        .fill(.black.opacity(0.46))
+                        .frame(width: 24, height: 24)
                         .overlay {
                             Image(systemName: "music.note")
-                                .font(.system(size: 9.5, weight: .bold))
-                                .foregroundStyle(.white)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.92))
                         }
                         .overlay {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.5)
+                            Circle()
+                                .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
                         }
                         .padding(12)
                         .accessibilityHidden(true)

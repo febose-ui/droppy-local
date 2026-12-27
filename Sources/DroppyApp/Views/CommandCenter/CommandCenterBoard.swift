@@ -126,8 +126,8 @@ struct CommandCenterBoard: View {
             .background {
                 if usesTranslucentChrome {
                     Capsule(style: .continuous)
-                        .fill(Color.black.opacity(0.22))
-                        .overlay { Capsule(style: .continuous).strokeBorder(LiquidGlassRim.card(), lineWidth: 0.7) }
+                        .fill(Color.black.opacity(0.34))
+                        .overlay { Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5) }
                 } else {
                     Capsule(style: .continuous).fill(DroppyUI.cardSunken)
                 }
@@ -186,10 +186,9 @@ struct CommandCenterBoard: View {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
-                .frame(width: 30, height: 24)
-                .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 7))
-                .modifier(HoverSheen(radius: 7, amount: 0.06))
+                .frame(width: 26, height: 24)
+                .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 12))
+                .modifier(HoverSheen(radius: 12, amount: 0.08))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -245,8 +244,8 @@ struct CommandCenterBoard: View {
         .background {
             if usesTranslucentChrome {
                 Capsule(style: .continuous)
-                    .fill(Color.black.opacity(0.22))
-                    .overlay { Capsule(style: .continuous).strokeBorder(LiquidGlassRim.card(), lineWidth: 0.7) }
+                    .fill(Color.black.opacity(0.34))
+                    .overlay { Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5) }
             } else {
                 Capsule(style: .continuous)
                     .fill(DroppyUI.cardSunken)

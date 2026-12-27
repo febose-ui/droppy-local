@@ -51,7 +51,7 @@ struct LauncherView: View {
             LiquidGlassPanelSurface(
                 cornerRadius: DroppyUI.rWindow,
                 tint: DroppyUI.accent,
-                veilOpacity: 0.38,
+                veilOpacity: 0.44,
                 opaqueFill: DroppyUI.Palette.launcherBackground
             )
         }

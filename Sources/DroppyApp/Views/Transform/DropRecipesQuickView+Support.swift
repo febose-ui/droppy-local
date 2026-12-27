@@ -88,18 +88,30 @@ extension DropRecipesQuickView {
                             Image(systemName: "chevron.up.chevron.down")
                                 .font(.system(size: 8, weight: .semibold))
                         }
-                        .foregroundStyle(Color.secondary)
-                        .padding(.horizontal, 8)
+                        .foregroundStyle(Color.primary.opacity(0.84))
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 5)
-                        .background(DropRecipeWorkflowUI.quietFill, in: Capsule())
+                        .background {
+                            if colorScheme == .dark {
+                                Color.clear.liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.26)
+                            } else {
+                                Capsule(style: .continuous)
+                                    .fill(DropRecipeWorkflowUI.quietFill)
+                                    .overlay {
+                                        Capsule(style: .continuous)
+                                            .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 0.75)
+                                    }
+                            }
+                        }
                         .contentShape(Capsule())
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .accessibilityLabel(L10n.s("Selected recipe"))
                 }
-                .padding(12)
+                .padding(10)
 
                 Divider().opacity(0.25)
 
@@ -128,8 +140,8 @@ extension DropRecipesQuickView {
                             .foregroundStyle(DroppyUI.amber)
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
                 .help(recipe.destinationURL?.path ?? L10n.s("Choose a destination before running this recipe."))
             }
         }
@@ -137,13 +149,13 @@ extension DropRecipesQuickView {
 
     func setupGuidanceCard(recipe: DropRecipe, issues: [DropRecipe.ValidationIssue]) -> some View {
         DropRecipeWorkflowCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
                     Image(systemName: "folder.badge.gearshape")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(DroppyUI.amber)
-                        .frame(width: 28, height: 28)
-                        .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .frame(width: 26, height: 26)
+                        .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .accessibilityHidden(true)
                     Text(recipe.hasDestinationPath
                          ? L10n.s("Destination needs attention")
@@ -158,7 +170,7 @@ extension DropRecipesQuickView {
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 4) {
                         ForEach(issues, id: \.self) { issue in
                             HStack(alignment: .top, spacing: 6) {
                                 Image(systemName: "exclamationmark.circle.fill")
@@ -174,13 +186,26 @@ extension DropRecipesQuickView {
                     }
                 }
 
-                Button(L10n.s("Open Recipe Editor…"), action: onOpenSettings)
-                    .buttonStyle(.borderedProminent)
-                    .tint(DroppyUI.mint)
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: onOpenSettings) {
+                    Text(L10n.s("Open Recipe Editor…"))
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(DroppyUI.Palette.usageInk)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 26)
+                        .background(
+                            LinearGradient(
+                                colors: [DroppyUI.mint, DroppyUI.mint.opacity(0.86)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            in: Capsule(style: .continuous)
+                        )
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(12)
+            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -202,13 +227,26 @@ extension DropRecipesQuickView {
                     .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(L10n.s("Open Recipe Editor…"), action: onOpenSettings)
-                    .buttonStyle(.borderedProminent)
-                    .tint(DroppyUI.mint)
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: onOpenSettings) {
+                    Text(L10n.s("Open Recipe Editor…"))
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(DroppyUI.Palette.usageInk)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 26)
+                        .background(
+                            LinearGradient(
+                                colors: [DroppyUI.mint, DroppyUI.mint.opacity(0.86)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            in: Capsule(style: .continuous)
+                        )
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(12)
+            .padding(11)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

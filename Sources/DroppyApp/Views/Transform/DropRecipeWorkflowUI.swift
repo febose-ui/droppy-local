@@ -134,25 +134,27 @@ struct DropRecipeDropZone: View {
     @Binding var isTargeted: Bool
     let onDrop: ([NSItemProvider]) -> Bool
     let onChooseFiles: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let isDark = colorScheme == .dark
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
             // A ZStack rather than an overlay on a fixed-height shape: the
             // prompt and the two-line hint grow with Dynamic Type and long
             // recipe names/translations instead of clipping.
             ZStack {
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                     .strokeBorder(
-                        isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(0.2),
-                        style: StrokeStyle(lineWidth: isTargeted ? 2 : 1.25, dash: isTargeted ? [] : [7, 5])
+                        isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(isDark ? 0.16 : 0.2),
+                        style: StrokeStyle(lineWidth: isTargeted ? 1.5 : 1, dash: isTargeted ? [] : [6, 5])
                     )
                     .background(
                         RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                            .fill(isTargeted ? DroppyUI.mint.opacity(0.1) : DropRecipeWorkflowUI.quietFill)
+                            .fill(isTargeted ? DroppyUI.mint.opacity(0.1) : (isDark ? Color.black.opacity(0.24) : DropRecipeWorkflowUI.quietFill))
                     )
-                VStack(spacing: 5) {
+                VStack(spacing: compact ? 3 : 5) {
                     Image(systemName: isTargeted ? "arrow.down.doc.fill" : "wand.and.stars")
-                        .font(DroppyUI.font(compact ? 17 : 20, .semibold))
+                        .font(.system(size: compact ? 14 : 18, weight: .semibold))
                         .foregroundStyle(isTargeted ? DropRecipeWorkflowUI.accent : Color.primary)
                         .accessibilityHidden(true)
                     Text(L10n.f("Drop PNG or JPEG files for %@", recipeName))
@@ -168,10 +170,10 @@ struct DropRecipeDropZone: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, DroppyUI.Space.ml)
-                .padding(.vertical, DroppyUI.Space.m)
+                .padding(.vertical, compact ? 7 : DroppyUI.Space.m)
                 .allowsHitTesting(false)
             }
-            .frame(minHeight: compact ? 98 : 112)
+            .frame(minHeight: compact ? 68 : 108)
             .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
             .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: onDrop)
             .accessibilityElement(children: .combine)
@@ -181,10 +183,25 @@ struct DropRecipeDropZone: View {
             HStack(spacing: 8) {
                 Button(action: onChooseFiles) {
                     Label(L10n.s("Choose screenshots…"), systemImage: "photo.on.rectangle.angled")
-                        .font(DroppyUI.emphasisFont(.medium))
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(Color.primary)
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: 28)
+                        .background {
+                            if isDark {
+                                Color.clear.liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.26)
+                            } else {
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                                    .overlay {
+                                        Capsule(style: .continuous)
+                                            .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 0.75)
+                                    }
+                            }
+                        }
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
+                .buttonStyle(DroppyPressStyle())
                 Spacer(minLength: 0)
             }
         }
