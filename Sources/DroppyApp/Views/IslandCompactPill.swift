@@ -22,11 +22,19 @@ struct IslandCompactPill: View {
     @ObservedObject private var agents = AgentMonitor.shared
     /// Live Timer droplet countdown, fed by `TimerDropletService.onTick`.
     @ObservedObject private var timerPill = TimerPillMirror.shared
-    /// The distinct apps doing the work, in the order they last changed.
+    /// The distinct apps doing the work (up to 3 shown on the pill), in the order they last changed.
     private var workingTools: [AgentSession.Tool] {
-        var seen = Set<AgentSession.Tool>()
-        // T3 Code threads show the agent doing the work (Claude, Codex…).
-        return agents.sessions.filter(\.isWorking).map { $0.via ?? $0.tool }.filter { seen.insert($0).inserted }
+        var result: [AgentSession.Tool] = []
+        result.reserveCapacity(3)
+        for session in agents.sessions where session.isWorking {
+            // T3 Code threads show the agent doing the work (Claude, Codex…).
+            let tool = session.via ?? session.tool
+            if !result.contains(tool) {
+                result.append(tool)
+                if result.count == 3 { break }
+            }
+        }
+        return result
     }
     @ObservedObject private var hub = AgentHub.shared
     @AppStorage(SettingsKey.liveAgents, store: .droppy) private var showAgents = true
@@ -126,7 +134,7 @@ struct IslandCompactPill: View {
                         // A Menu flattens its label to text, so the orbs sit in a
                         // plain button that opens the Agents page; the chevron
                         // beside it lists the sessions and switches to their apps.
-                        let waitingCount = agents.sessions.filter { $0.waitingFor != nil }.count
+                        let waitingCount = agents.sessions.reduce(0) { $0 + ($1.waitingFor != nil ? 1 : 0) }
                         Button(action: onOpenAgents) {
                             // Icons and a count; the task is in the tooltip and
                             // the menu, so the pill stays tight to the notch.

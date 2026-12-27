@@ -60,44 +60,47 @@ public struct DroppyRulerSlider: View {
                 let pointerX = width * CGFloat(normalized)
 
                 ZStack(alignment: .bottom) {
-                    // Background tick marks
-                    HStack(alignment: .bottom, spacing: 0) {
-                        let totalTicks = Int((range.upperBound - range.lowerBound) / step)
-                        let tickSpacing = totalTicks > 0 ? (width / CGFloat(totalTicks)) : 4.0
+                    // Single GPU Canvas for all tick marks and major labels
+                    // instead of 100+ SwiftUI view-tree nodes rebuilt per drag tick.
+                    Canvas { context, canvasSize in
+                        let safeStep = step.isFinite && step > 0 ? step : 1.0
+                        let safeMajor = max(1, Int(majorStep.rounded()))
+                        let totalTicks = max(1, Int(((range.upperBound - range.lowerBound) / safeStep).rounded()))
+                        let tickSpacing = canvasSize.width / CGFloat(totalTicks)
+                        let labelFont = DroppyUI.captionFont(.semibold)
 
-                        ForEach(0...totalTicks, id: \.self) { i in
-                            let tickVal = range.lowerBound + Double(i) * step
-                            let isMajor = (Int(tickVal) % Int(majorStep) == 0)
-                            // The end columns sit half outside the faded edges, so
-                            // their labels showed as clipped stubs; the readout
-                            // already gives the exact value.
+                        for i in 0...totalTicks {
+                            let tickVal = range.lowerBound + Double(i) * safeStep
+                            let roundedVal = Int(tickVal.rounded())
+                            let isMajor = (roundedVal % safeMajor == 0)
                             let isEnd = i == 0 || i == totalTicks
                             let isVisibleNumber = isMajor && !isEnd && (i % 2 == 0 || totalTicks <= 20)
+                            let centerX = CGFloat(i) * tickSpacing
 
-                            VStack(spacing: 3) {
-                                if isVisibleNumber {
-                                    Text("\(Int(tickVal))")
-                                        .font(DroppyUI.captionFont(.semibold))
+                            let tickW: CGFloat = isMajor ? 1.5 : 1.0
+                            let tickH: CGFloat = isMajor ? 14.0 : 9.0
+                            let tickRect = CGRect(
+                                x: centerX - tickW * 0.5,
+                                y: canvasSize.height - tickH,
+                                width: tickW,
+                                height: tickH
+                            )
+                            context.fill(
+                                Path(roundedRect: tickRect, cornerRadius: 1),
+                                with: .color(activeColor.opacity(isMajor ? 0.9 : 0.45))
+                            )
+
+                            if isVisibleNumber, abs(tickVal - clampedValue) >= majorStep * 0.35 {
+                                let resolved = context.resolve(
+                                    Text("\(roundedVal)")
+                                        .font(labelFont)
                                         .foregroundStyle(activeColor.opacity(0.75))
-                                        // The pointer stands over this row; hide the
-                                        // number it would cut through.
-                                        .opacity(abs(tickVal - clampedValue) < majorStep * 0.35 ? 0 : 1)
-                                        // Ticks are narrower than "100"; let the label
-                                        // overflow its column instead of wrapping digits.
-                                        .fixedSize()
-                                        .frame(width: max(1, tickSpacing), height: 10)
-                                } else {
-                                    Spacer().frame(height: 10)
-                                }
-
-                                RoundedRectangle(cornerRadius: 1)
-                                    .fill(activeColor.opacity(isMajor ? 0.9 : 0.45))
-                                    .frame(width: isMajor ? 1.5 : 1, height: isMajor ? 14 : 9)
+                                )
+                                context.draw(resolved, at: CGPoint(x: centerX, y: canvasSize.height - 23), anchor: .center)
                             }
-                            .frame(width: max(1, tickSpacing))
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .mask(
                         LinearGradient(
                             stops: [
@@ -162,17 +165,15 @@ public struct DroppyRulerSlider: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                // A recessed pane of the island's glass, not an opaque slab
-                // sitting on it: dim enough for the ticks, the desktop still
-                // shows through.
-                .fill(Color.black.opacity(0.26))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5)
-                )
-        )
+        .background {
+            LiquidGlassPanelSurface(
+                cornerRadius: 20,
+                tint: activeColor,
+                veilOpacity: 0.56,
+                opaqueFill: DroppyUI.window
+            )
+            .shadow(color: .black.opacity(0.42), radius: 14, y: 5)
+        }
         // The ruler is drawn from shapes, so VoiceOver needs the whole control
         // exposed as one adjustable element with a spoken value.
         .accessibilityElement(children: .ignore)

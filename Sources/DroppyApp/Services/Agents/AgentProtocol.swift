@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // The NotchAgent wire format: one JSON object per line over the Unix socket at
 // `/tmp/notchagent.sock`. A hook connects, sends one line, reads one line back
@@ -178,35 +179,48 @@ enum AgentWire {
 
     private struct Envelope: Decodable { let type: String }
 
-    static func decode(_ line: Data) -> AgentMessage? {
-        guard !line.isEmpty, line.count <= maxLineBytes else { return nil }
+    private static let decoderLock: OSAllocatedUnfairLock<UncheckedSendableBox<JSONDecoder>> = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let type = try? decoder.decode(Envelope.self, from: line).type else { return nil }
-        switch type {
-        case "register": return (try? decoder.decode(AgentRegistration.self, from: line)).map(AgentMessage.register)
-        case "telemetry": return (try? decoder.decode(AgentTelemetry.self, from: line)).map(AgentMessage.telemetry)
-        case "approval_request": return (try? decoder.decode(ApprovalRequest.self, from: line)).map(AgentMessage.approvalRequest)
-        case "approval_decision": return (try? decoder.decode(ApprovalDecision.self, from: line)).map(AgentMessage.approvalDecision)
-        case "steer": return (try? decoder.decode(SteerCommand.self, from: line)).map(AgentMessage.steer)
-        case "ack": return (try? decoder.decode(AgentAck.self, from: line)).map(AgentMessage.ack)
-        default: return nil
+        return OSAllocatedUnfairLock(initialState: UncheckedSendableBox(decoder))
+    }()
+
+    private static let encoderLock: OSAllocatedUnfairLock<UncheckedSendableBox<JSONEncoder>> = {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return OSAllocatedUnfairLock(initialState: UncheckedSendableBox(encoder))
+    }()
+
+    static func decode(_ line: Data) -> AgentMessage? {
+        guard !line.isEmpty, line.count <= maxLineBytes else { return nil }
+        return decoderLock.withLock { box in
+            let decoder = box.value
+            guard let type = try? decoder.decode(Envelope.self, from: line).type else { return nil }
+            switch type {
+            case "register": return (try? decoder.decode(AgentRegistration.self, from: line)).map(AgentMessage.register)
+            case "telemetry": return (try? decoder.decode(AgentTelemetry.self, from: line)).map(AgentMessage.telemetry)
+            case "approval_request": return (try? decoder.decode(ApprovalRequest.self, from: line)).map(AgentMessage.approvalRequest)
+            case "approval_decision": return (try? decoder.decode(ApprovalDecision.self, from: line)).map(AgentMessage.approvalDecision)
+            case "steer": return (try? decoder.decode(SteerCommand.self, from: line)).map(AgentMessage.steer)
+            case "ack": return (try? decoder.decode(AgentAck.self, from: line)).map(AgentMessage.ack)
+            default: return nil
+            }
         }
     }
 
     /// One line, newline included.
     static func encode(_ message: AgentMessage) -> Data {
-        let encoder = JSONEncoder()
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let payload: Data?
-        switch message {
-        case .register(let value): payload = try? encoder.encode(value)
-        case .telemetry(let value): payload = try? encoder.encode(value)
-        case .approvalRequest(let value): payload = try? encoder.encode(value)
-        case .approvalDecision(let value): payload = try? encoder.encode(value)
-        case .steer(let value): payload = try? encoder.encode(value)
-        case .ack(let value): payload = try? encoder.encode(value)
+        let payload: Data? = encoderLock.withLock { box in
+            let encoder = box.value
+            switch message {
+            case .register(let value): return try? encoder.encode(value)
+            case .telemetry(let value): return try? encoder.encode(value)
+            case .approvalRequest(let value): return try? encoder.encode(value)
+            case .approvalDecision(let value): return try? encoder.encode(value)
+            case .steer(let value): return try? encoder.encode(value)
+            case .ack(let value): return try? encoder.encode(value)
+            }
         }
         guard let payload,
               var object = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any] else { return Data("{}\n".utf8) }

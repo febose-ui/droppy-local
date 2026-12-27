@@ -232,9 +232,10 @@ final class NotesDatabase: @unchecked Sendable {
     /// The rows as notes, on the queue.
     private func currentNotes() -> [IslandNote] {
         var notes: [IslandNote] = []
+        let decoder = JSONDecoder()
         query("SELECT data FROM notes ORDER BY sort_index, created_at") { statement in
             if let json = Self.text(statement, 0), let data = json.data(using: .utf8),
-               let note = try? JSONDecoder().decode(IslandNote.self, from: data) { notes.append(note) }
+               let note = try? decoder.decode(IslandNote.self, from: data) { notes.append(note) }
         }
         return notes
     }

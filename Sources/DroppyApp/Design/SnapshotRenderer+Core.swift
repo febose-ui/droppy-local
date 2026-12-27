@@ -146,6 +146,8 @@ extension SnapshotRenderer {
         return NSImage(cgImage: slice, size: size)
     }
 
+    private static let ciContext = CIContext()
+
     /// Blurred and a little saturated, as glass bends the light behind it.
     /// Done in Core Image because the capture below (`cacheDisplay`) skips
     /// Core Animation filters, so a SwiftUI `.blur` would never show.
@@ -156,7 +158,7 @@ extension SnapshotRenderer {
             .applyingGaussianBlur(sigma: Double(cg.width) / image.size.width * 14)
             .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.4])
             .cropped(to: input.extent)
-        guard let result = CIContext().createCGImage(output, from: input.extent) else { return nil }
+        guard let result = ciContext.createCGImage(output, from: input.extent) else { return nil }
         return NSImage(cgImage: result, size: image.size)
     }
 
