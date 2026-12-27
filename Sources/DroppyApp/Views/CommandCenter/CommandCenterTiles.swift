@@ -1,6 +1,17 @@
 import AppKit
 import SwiftUI
 
+private struct CommandCenterFillTileHeightKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var commandCenterFillTileHeight: Bool {
+        get { self[CommandCenterFillTileHeightKey.self] }
+        set { self[CommandCenterFillTileHeightKey.self] = newValue }
+    }
+}
+
 /// The shared shell every command-centre tile is drawn in. A tile is a small
 /// dark card with a glyph, a title and one fact line; nothing here carries a
 /// vendor name, logo or artwork.
@@ -11,6 +22,7 @@ struct CommandTileFrame<Content: View>: View {
     var badge: String? = nil
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.commandCenterFillTileHeight) private var fillHeight
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -44,7 +56,12 @@ struct CommandTileFrame<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 64 * DroppyUI.typeScale(for: dynamicTypeSize), alignment: .leading)
+        .frame(
+            maxWidth: .infinity,
+            minHeight: 64 * DroppyUI.typeScale(for: dynamicTypeSize),
+            maxHeight: fillHeight ? .infinity : nil,
+            alignment: fillHeight ? .topLeading : .leading
+        )
         .notchSurface()
     }
 }

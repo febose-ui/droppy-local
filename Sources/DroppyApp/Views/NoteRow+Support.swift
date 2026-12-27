@@ -25,7 +25,7 @@ struct DueChip: View {
             Image(systemName: urgency == .overdue ? "exclamationmark.circle.fill" : "calendar")
                 .font(.system(size: 9.5, weight: .semibold))
             Text(label)
-                .font(.system(size: 10.5, weight: urgency == .overdue || urgency == .today ? .semibold : .medium).monospacedDigit())
+                .font(DroppyUI.captionFont(urgency == .overdue || urgency == .today ? .semibold : .medium).monospacedDigit())
         }
         .foregroundStyle(tint)
         .fixedSize()
@@ -168,7 +168,9 @@ struct HandoffChooser: View {
                         .frame(height: 28)
                         .background(canStart ? DroppyUI.amber : DroppyUI.card, in: Capsule())
                         .overlay {
-                            Capsule().strokeBorder(Color.white.opacity(canStart ? 0.22 : 0.09), lineWidth: 0.75)
+                            if !canStart {
+                                Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                            }
                         }
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -179,12 +181,16 @@ struct HandoffChooser: View {
         .padding(14)
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(DroppyUI.Palette.handoffSurface.opacity(0.66))
+                .fill(DroppyUI.Palette.handoffSurface.opacity(0.92))
         }
         .notchSurface(corner: 14)
-        .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
+        .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
         .frame(maxHeight: .infinity, alignment: .center)
-        .background(Color.black.opacity(0.55).onTapGesture(perform: onCancel))
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.black.opacity(0.42))
+                .onTapGesture(perform: onCancel)
+        }
         .onAppear {
             if let previous = note.handoff.flatMap({ AgentSession.Tool(rawValue: $0.tool) }) { tool = previous }
             if !installed.contains(tool), let first = installed.first { tool = first }

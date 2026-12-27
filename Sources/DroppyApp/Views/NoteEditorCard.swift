@@ -55,7 +55,7 @@ struct NoteEditorCard: View {
     private var bodyFocused: Bool { focusedField == .body(note.id) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
@@ -99,10 +99,13 @@ struct NoteEditorCard: View {
             }
 
             ZStack(alignment: .topLeading) {
-                // A field surface that lifts while the body has the keyboard,
-                // so focus is visible without a border around the whole card.
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(.white.opacity(bodyFocused ? 0.065 : 0.03))
+                // Deep obsidian recessed well that subtly lifts while focused.
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.black.opacity(bodyFocused ? 0.42 : 0.30))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.white.opacity(bodyFocused ? 0.16 : 0.07), lineWidth: 0.5)
+                    }
                     .allowsHitTesting(false)
                 if body_.isEmpty {
                     Text(L10n.s("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)"))
@@ -110,7 +113,7 @@ struct NoteEditorCard: View {
                         .foregroundStyle(.white.opacity(0.28))
                         .lineLimit(2)
                         .padding(.leading, 6)
-                        .padding(.top, 1)
+                        .padding(.top, 2)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -122,13 +125,12 @@ struct NoteEditorCard: View {
                     .focused(focus, equals: .body(note.id))
                     .onExitCommand(perform: escape)
                     .accessibilityLabel(L10n.s("Note body"))
-                    .padding(.horizontal, 3)
-                    .padding(.vertical, 1)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
             }
-            // Kept short so the checklist and the Save/Add-item row stay inside
-            // the island's fixed page height when a note opens; a long body
-            // scrolls inside this field rather than clipping the card.
-            .frame(minHeight: 34, maxHeight: 68)
+            // Kept compact so the checklist and the Save/Add-item row stay above
+            // the bottom scroll fade when a note opens; longer text scrolls inside.
+            .frame(minHeight: 30, maxHeight: 52)
             .padding(.leading, 36)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: bodyFocused)
 
@@ -180,12 +182,14 @@ struct NoteEditorCard: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .padding(.horizontal, 10)
-        .notchSurface(tint: DroppyUI.amber, highlighted: cardFocused, corner: 12)
+        .notchSurface(tint: DroppyUI.amber, highlighted: true, corner: 12)
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(DroppyUI.amber.opacity(cardFocused ? 0.55 : 0.32), lineWidth: 1)
+            if cardFocused {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(DroppyUI.amber.opacity(0.55), lineWidth: 0.75)
+            }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: cardFocused)
         .onAppear { body_ = note.body }
@@ -253,7 +257,7 @@ struct NoteEditorCard: View {
             .accessibilityLabel(L10n.s("Remove checklist item"))
             .help(L10n.s("Remove item"))
         }
-        .frame(height: 24)
+        .frame(height: 22)
         .onHover { hoveredItem = $0 ? item.id : (hoveredItem == item.id ? nil : hoveredItem) }
     }
 

@@ -69,7 +69,7 @@ struct AttachmentChip: View {
                 HStack(spacing: 4) {
                     Image(systemName: missing ? "questionmark.folder" : symbol).font(.system(size: 9, weight: .semibold))
                     Text(missing ? L10n.f("%@ \u{00B7} missing", displayTitle) : displayTitle)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }

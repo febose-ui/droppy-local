@@ -28,13 +28,15 @@ func agentRowHelp(_ row: AgentRowModel) -> String {
 
 extension View {
     /// The frosted Liquid Glass look every sheet over the Agents list shares.
+    /// Deep smoked obsidian keeps underlying session rows from ghosting through.
     func agentSheetChrome() -> some View {
         padding(DroppyUI.Space.l)
             .background {
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .fill(DroppyUI.panel.opacity(0.62))
+                    .fill(DroppyUI.panel.opacity(0.92))
             }
             .notchSurface(corner: DroppyUI.rTile)
+            .shadow(color: .black.opacity(0.55), radius: 18, y: 8)
     }
 }
 

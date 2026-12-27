@@ -338,15 +338,18 @@ struct CommandCenterBoard: View {
                                     .id(tile)
                             }
                         }
+                        .environment(\.commandCenterFillTileHeight, true)
                     case .focus:
                         ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(spacing: 8) {
+                            LazyHStack(alignment: .top, spacing: 8) {
                                 ForEach(visibleTiles) { tile in
                                     CommandCenterTileView(tile: tile, store: store)
                                         .frame(width: 228)
                                         .id(tile)
                                 }
                             }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .environment(\.commandCenterFillTileHeight, true)
                             .padding(.bottom, 2)
                         }
                     }

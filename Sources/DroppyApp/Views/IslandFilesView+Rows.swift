@@ -179,22 +179,12 @@ extension IslandFilesView {
         .padding(.vertical, 7)
         .background {
             if selected {
-                Self.tint.opacity(0.14)
+                Self.tint.opacity(0.15)
             } else if missing {
                 DroppyUI.amber.opacity(0.08)
             }
         }
         .modifier(HoverSheen(radius: 0, amount: 0.05))
-        .overlay(alignment: .leading) {
-            if selected {
-                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                    .fill(Self.tint)
-                    .frame(width: 2.5)
-                    .padding(.vertical, 7)
-                    .padding(.leading, 2)
-                    .allowsHitTesting(false)
-            }
-        }
         .contentShape(Rectangle())
         .onTapGesture {
             selectedID = item.id

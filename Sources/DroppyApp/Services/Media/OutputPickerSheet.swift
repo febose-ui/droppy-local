@@ -114,7 +114,12 @@ struct OutputPickerContent: View {
         }
         .padding(DroppyUI.Space.m)
         .frame(width: 280)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(DroppyUI.panel.opacity(0.88))
+        }
         .notchSurface(corner: 16)
+        .shadow(color: .black.opacity(0.55), radius: 18, y: 8)
         // The island is black in either system appearance; draw for dark.
         .environment(\.colorScheme, .dark)
     }
@@ -148,12 +153,11 @@ struct OutputPickerContent: View {
             .background {
                 let rowShape = RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                 if isCurrent {
-                    Color.clear.liquidGlassPill(in: rowShape, tint: DroppyUI.success, interactive: false, darkVeil: 0.18)
-                } else {
-                    rowShape.fill(.white.opacity(0.045))
-                        .overlay { rowShape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
+                    Color.clear.liquidGlassPill(in: rowShape, tint: DroppyUI.success, interactive: false, darkVeil: 0.24)
                 }
             }
+            .modifier(HoverSheen(radius: DroppyUI.rSmall, amount: isCurrent ? 0 : 0.06))
+            .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(isCurrent ? L10n.f("%@, current output", name) : name)

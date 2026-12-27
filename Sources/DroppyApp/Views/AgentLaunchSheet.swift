@@ -175,7 +175,7 @@ struct AgentLaunchSheet: View {
     }
 
     private var worktreeToggle: some View {
-        Toggle(isOn: $ownWorktree) {
+        HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(L10n.s("Run in its own worktree"))
                     .font(DroppyUI.emphasisFont(.medium))
@@ -186,11 +186,14 @@ struct AgentLaunchSheet: View {
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 4)
+            Toggle("", isOn: $ownWorktree)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .disabled(!isRepo)
+                .accessibilityLabel(L10n.s("Run in its own worktree"))
         }
-        .toggleStyle(.switch)
-        .controlSize(.mini)
-        .disabled(!isRepo)
-        .accessibilityLabel(L10n.s("Run in its own worktree"))
     }
 
     private var footer: some View {
@@ -215,7 +218,9 @@ struct AgentLaunchSheet: View {
                     .frame(height: 28)
                     .background(canStart ? DroppyUI.amber : DroppyUI.card, in: Capsule())
                     .overlay {
-                        Capsule().strokeBorder(Color.white.opacity(canStart ? 0 : 0.09), lineWidth: 0.75)
+                        if !canStart {
+                            Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                        }
                     }
                     .fixedSize()
             }

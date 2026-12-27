@@ -83,7 +83,12 @@ extension IslandNotesView {
                 .transition(handoffTransition)
             }
         }
-        .onReceive(agents.$sessions) { sessions in
+        .task {
+            let hasHandoffs = handoffNoteID != nil || store.notes.contains(where: { $0.handoff != nil })
+            guard hasHandoffs else { return }
+            recordFinishedHandoffs(agents.sessions)
+        }
+        .onReceive(agents.$sessions.dropFirst()) { sessions in
             let hasHandoffs = handoffNoteID != nil || store.notes.contains(where: { $0.handoff != nil })
             guard hasHandoffs else { return }
             let digest = sessions.map { "\($0.id):\($0.isWorking ? "w" : "i")" }.joined(separator: "|")

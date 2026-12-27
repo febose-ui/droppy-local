@@ -249,10 +249,11 @@ struct IslandFilesView: View {
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 8) {
+                        let firstID = currentFiles.first?.id
                         LazyVStack(spacing: 0) {
-                            ForEach(Array(currentFiles.enumerated()), id: \.element.id) { index, item in
+                            ForEach(currentFiles) { item in
                                 VStack(spacing: 0) {
-                                    if index > 0 {
+                                    if item.id != firstID {
                                         NotchHairline()
                                             .padding(.leading, 56)
                                             .padding(.trailing, 10)

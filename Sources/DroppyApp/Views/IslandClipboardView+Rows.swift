@@ -110,17 +110,18 @@ extension IslandClipboardView {
             .accessibilityLabel(L10n.f("More options for %@", title))
             .help(L10n.s("More options for this clip"))
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .modifier(HoverRowStyle(base: item.isPinned ? 0.07 : 0.035, radius: 9))
-        .overlay {
-            if keyboardSelected || missing {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(keyboardSelected ? Self.tint.opacity(0.85) : DroppyUI.amber.opacity(0.35),
-                                  lineWidth: keyboardSelected ? 1.25 : 0.75)
-                    .allowsHitTesting(false)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background {
+            if keyboardSelected {
+                Self.tint.opacity(0.15)
+            } else if missing {
+                DroppyUI.amber.opacity(0.08)
+            } else if item.isPinned {
+                Self.tint.opacity(0.06)
             }
         }
+        .modifier(HoverSheen(radius: 0, amount: 0.05))
         .background { shareAnchor(item) }
         .contentShape(Rectangle())
         .onTapGesture { copy(item) }

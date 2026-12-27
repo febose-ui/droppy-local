@@ -338,14 +338,25 @@ struct IslandClipboardView: View {
                 }
             }
         } else {
+            let firstID = filtered.first?.id
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(spacing: 4) {
+                    LazyVStack(spacing: 0) {
                         ForEach(filtered) { item in
-                            clipRow(item)
-                                .id(item.id)
+                            VStack(spacing: 0) {
+                                if item.id != firstID {
+                                    NotchHairline()
+                                        .padding(.leading, 32)
+                                        .padding(.trailing, 10)
+                                }
+                                clipRow(item)
+                            }
+                            .id(item.id)
                         }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .notchSurface(corner: 14)
+                    .padding(.top, 2)
                     .padding(.bottom, 16)
                 }
                 .bottomScrollFade(18)

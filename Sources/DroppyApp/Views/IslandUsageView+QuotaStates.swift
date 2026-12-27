@@ -303,8 +303,8 @@ extension IslandUsageView {
         .foregroundStyle(.white.opacity(0.95))
         .padding(.horizontal, 11)
         .frame(height: 24)
-        .background(Color.white.opacity(0.14), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
+        .liquidGlassPill(in: Capsule(style: .continuous), interactive: true, darkVeil: 0.24)
+        .contentShape(Capsule(style: .continuous))
     }
 
     var loadingPlaceholders: some View {
